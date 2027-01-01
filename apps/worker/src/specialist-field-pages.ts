@@ -1,5 +1,6 @@
 import {
   evaluateReferencedIssueSpecialists,
+  prepareReferencedIssueSpecialistsInput,
   type ReferencedIssueRoutingInput,
   type SpecialistsFieldRead,
 } from './referenced-issue-specialists.js';
@@ -36,36 +37,14 @@ function cancelled(signal?: AbortSignal): void {
 
 /** Collect a complete coherent inventory before delegating to the private routing helper. */
 export async function evaluateReferencedIssueSpecialistsPages(input: ReferencedIssuePagesInput) {
-  const projectId = input.projectId;
-  const fieldId = input.fieldId;
-  const binding = { ...input.binding };
-  const associations = {
-    binding: { ...input.associations.binding },
-    referencedIssueNumbers: [...input.associations.referencedIssueNumbers],
-    closingIssueNumbers: [...input.associations.closingIssueNumbers],
-    itemByIssue: new Map(input.associations.itemByIssue),
-  };
-  const mapping = input.mapping.map((entry) => ({ ...entry }));
-  const floor = structuredClone(input.floor);
-  const maxReadAgeMs = input.maxReadAgeMs;
-  const now = input.now;
-  const maxPages = input.maxPages;
-  const readPage = input.readPage;
-  const signal = input.signal;
+  const { maxPages, readPage, signal } = input;
 
   if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 1000)
     throw new Error('invalid Specialists page bound');
 
-  const issues = new Set([
-    ...associations.referencedIssueNumbers,
-    ...associations.closingIssueNumbers,
-  ]);
-  const itemIds = [...issues].map((issueNumber) => associations.itemByIssue.get(issueNumber)!);
-  if (
-    itemIds.some((itemId) => typeof itemId !== 'string' || itemId.length === 0) ||
-    new Set(itemIds).size !== itemIds.length
-  )
-    throw new Error('missing or ambiguous Project item association');
+  const prepared = prepareReferencedIssueSpecialistsInput(input);
+  const { projectId, fieldId, binding, associations, mapping, floor, maxReadAgeMs, now, itemIds } =
+    prepared;
 
   const cursors = new Set<string>();
   const observedItems = new Map<string, SpecialistsFieldRead['items'][number]>();

@@ -1,0 +1,7 @@
+# Specialists association preflight
+
+The direct and paginated referenced issue readers share one input preparation step. Before invoking a reader, it validates the repository ID as a safe positive numeric identity, the positive safe pull number and full head SHA, and exact equality between the requested review binding and the association binding. Associated issue numbers must be positive safe integers; the deduplicated union of referenced and closing issues is capped at 1,000. Every selected issue must resolve to a distinct, valid Project item ID. Trusted option mappings must have valid IDs and be one-to-one in both directions.
+
+Preparation captures the binding, associations, option mapping, issue to item pairs, read limits, and routing floor into owned values. Page reads receive fresh copies of the captured item ID list. Invalid scope, identities, counts, or mappings therefore fail before either reader can run, and caller mutations during asynchronous reads cannot change the validated routing floor or requested inventory.
+
+After preflight, the direct reader requires one complete observation. The paginated reader requires a coherent complete inventory within its page cap, then delegates the same prepared snapshot to the shared routing evaluation. Referenced and closing issue overlap is deduplicated, and empty selections leave baseline mandatory agents intact. These checks cover local injected reader ports; they do not establish authentication or live GitHub Projects transport behavior, and they do not change routing policy.
