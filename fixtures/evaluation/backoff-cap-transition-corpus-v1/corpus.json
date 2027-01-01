@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "one-attempt-short",
+      "identity": "parcel.dispatch",
+      "before": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 2 },
+      "after": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 4, "multiplier": 2 },
+      "beforeDelays": [8, 16, 32, 64],
+      "afterDelays": [8, 16, 32],
+      "expected": [
+        {
+          "code": "cap-became-unreachable",
+          "identity": "parcel.dispatch",
+          "beforeFirstCappedRetryIndex": 4,
+          "beforeLastActualDelay": 64,
+          "afterStatus": "unreachable",
+          "afterLastActualDelay": 32
+        }
+      ]
+    },
+    {
+      "id": "exact-last-retry",
+      "identity": "parcel.dispatch",
+      "before": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 6, "multiplier": 2 },
+      "after": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 2 },
+      "beforeDelays": [8, 16, 32, 64, 64],
+      "afterDelays": [8, 16, 32, 64],
+      "expected": []
+    },
+    {
+      "id": "reachability-restored",
+      "identity": "parcel.dispatch",
+      "before": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 4, "multiplier": 2 },
+      "after": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 2 },
+      "beforeDelays": [8, 16, 32],
+      "afterDelays": [8, 16, 32, 64],
+      "expected": []
+    },
+    {
+      "id": "already-short",
+      "identity": "parcel.dispatch",
+      "before": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 1.5 },
+      "after": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 4, "multiplier": 2 },
+      "beforeDelays": [8, 12, 18, 27],
+      "afterDelays": [8, 16, 32],
+      "expected": []
+    },
+    {
+      "id": "slower-growth",
+      "identity": "parcel.track",
+      "before": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 2 },
+      "after": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 1.5 },
+      "beforeDelays": [8, 16, 32, 64],
+      "afterDelays": [8, 12, 18, 27],
+      "expected": [
+        {
+          "code": "cap-became-unreachable",
+          "identity": "parcel.track",
+          "beforeFirstCappedRetryIndex": 4,
+          "beforeLastActualDelay": 64,
+          "afterStatus": "unreachable",
+          "afterLastActualDelay": 27
+        }
+      ]
+    },
+    {
+      "id": "faster-growth",
+      "identity": "parcel.track",
+      "before": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 2 },
+      "after": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 2.5 },
+      "beforeDelays": [8, 16, 32, 64],
+      "afterDelays": [8, 20, 50, 64],
+      "expected": []
+    },
+    {
+      "id": "constant-below-cap",
+      "identity": "parcel.track",
+      "before": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 2 },
+      "after": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 1 },
+      "beforeDelays": [8, 16, 32, 64],
+      "afterDelays": [8, 8, 8, 8],
+      "expected": [
+        {
+          "code": "cap-became-unreachable",
+          "identity": "parcel.track",
+          "beforeFirstCappedRetryIndex": 4,
+          "beforeLastActualDelay": 64,
+          "afterStatus": "unreachable",
+          "afterLastActualDelay": 8
+        }
+      ]
+    },
+    {
+      "id": "immediate-cap-lost",
+      "identity": "locker.reserve",
+      "before": { "initialDelay": 32, "maxDelay": 32, "maxAttempts": 3, "multiplier": 1 },
+      "after": { "initialDelay": 32, "maxDelay": 64, "maxAttempts": 3, "multiplier": 1 },
+      "beforeDelays": [32, 32],
+      "afterDelays": [32, 32],
+      "expected": [
+        {
+          "code": "cap-became-unreachable",
+          "identity": "locker.reserve",
+          "beforeFirstCappedRetryIndex": 1,
+          "beforeLastActualDelay": 32,
+          "afterStatus": "unreachable",
+          "afterLastActualDelay": 32
+        }
+      ]
+    },
+    {
+      "id": "immediate-cap-kept",
+      "identity": "locker.reserve",
+      "before": { "initialDelay": 64, "maxDelay": 64, "maxAttempts": 3, "multiplier": 1 },
+      "after": { "initialDelay": 64, "maxDelay": 64, "maxAttempts": 2, "multiplier": 1 },
+      "beforeDelays": [64, 64],
+      "afterDelays": [64],
+      "expected": []
+    },
+    {
+      "id": "retries-disabled",
+      "identity": "locker.reserve",
+      "before": { "initialDelay": 64, "maxDelay": 64, "maxAttempts": 2, "multiplier": 1 },
+      "after": { "initialDelay": 64, "maxDelay": 64, "maxAttempts": 1, "multiplier": 1 },
+      "beforeDelays": [64],
+      "afterDelays": [],
+      "expected": [
+        {
+          "code": "cap-became-unreachable",
+          "identity": "locker.reserve",
+          "beforeFirstCappedRetryIndex": 1,
+          "beforeLastActualDelay": 64,
+          "afterStatus": "no-retries"
+        }
+      ]
+    },
+    {
+      "id": "already-disabled",
+      "identity": "locker.reserve",
+      "before": { "initialDelay": 64, "maxDelay": 64, "maxAttempts": 1, "multiplier": 1 },
+      "after": { "initialDelay": 32, "maxDelay": 64, "maxAttempts": 1, "multiplier": 1 },
+      "beforeDelays": [],
+      "afterDelays": [],
+      "expected": []
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "full-jitter",
+      "identity": "parcel.route",
+      "before": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 2 },
+      "after": {
+        "initialDelay": 8,
+        "maxDelay": 64,
+        "maxAttempts": 4,
+        "multiplier": 2,
+        "jitter": "full"
+      },
+      "reason": "indeterminate-jitter"
+    },
+    {
+      "id": "unresolved-defaults",
+      "identity": "parcel.route",
+      "before": { "initialDelay": 8, "maxDelay": 64, "maxAttempts": 5, "multiplier": 2 },
+      "after": {
+        "initialDelay": 8,
+        "maxDelay": 64,
+        "maxAttempts": 4,
+        "multiplier": 2,
+        "defaultsResolved": false
+      },
+      "reason": "missing-evidence"
+    }
+  ]
+}
