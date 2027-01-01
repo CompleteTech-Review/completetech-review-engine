@@ -1,0 +1,600 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "divergent-scoped-upgrade-with-duplicates",
+      "kind": "defect",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "2222222222222222222222222222222222222222"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/http-client",
+          "manifest": "services/worker/package-lock.json",
+          "action": "removed",
+          "version": "1.4.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/http-client",
+          "manifest": "services/worker/package-lock.json",
+          "action": "added",
+          "version": "2.1.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/http-client",
+          "manifest": "apps/web/package-lock.json",
+          "action": "removed",
+          "version": "1.4.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/http-client",
+          "manifest": "apps/web/package-lock.json",
+          "action": "added",
+          "version": "2.1.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/http-client",
+          "manifest": "apps/web/package-lock.json",
+          "action": "added",
+          "version": "2.1.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/http-client",
+          "manifest": "services/api/package-lock.json",
+          "action": "removed",
+          "version": "1.4.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/http-client",
+          "manifest": "services/api/package-lock.json",
+          "action": "added",
+          "version": "2.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "lodash",
+          "manifest": "apps/web/package-lock.json",
+          "action": "added",
+          "version": "4.17.21",
+          "source": "lockfile"
+        }
+      ],
+      "expectedSplits": [
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/http-client",
+          "origin": {
+            "version": "1.4.0",
+            "source": "lockfile"
+          },
+          "destinations": [
+            {
+              "version": "2.0.0",
+              "source": "lockfile",
+              "manifests": ["services/api/package-lock.json"]
+            },
+            {
+              "version": "2.1.0",
+              "source": "lockfile",
+              "manifests": ["apps/web/package-lock.json", "services/worker/package-lock.json"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simultaneous-source-and-version-divergence",
+      "kind": "defect",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "3333333333333333333333333333333333333333",
+        "headSha": "4444444444444444444444444444444444444444"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "ecosystem": "PyPI",
+          "packageName": "cryptokit",
+          "manifest": "services/billing/requirements.txt",
+          "action": "removed",
+          "version": "3.1.0",
+          "source": "pypi-mirror"
+        },
+        {
+          "ecosystem": "PyPI",
+          "packageName": "cryptokit",
+          "manifest": "services/billing/requirements.txt",
+          "action": "added",
+          "version": "3.3.0",
+          "source": "internal-wheelhouse"
+        },
+        {
+          "ecosystem": "PyPI",
+          "packageName": "cryptokit",
+          "manifest": "services/auth/requirements.txt",
+          "action": "removed",
+          "version": "3.1.0",
+          "source": "pypi-mirror"
+        },
+        {
+          "ecosystem": "PyPI",
+          "packageName": "cryptokit",
+          "manifest": "services/auth/requirements.txt",
+          "action": "added",
+          "version": "3.2.0",
+          "source": "pypi-mirror"
+        },
+        {
+          "ecosystem": "PyPI",
+          "packageName": "cryptokit",
+          "manifest": "jobs/batch/requirements.txt",
+          "action": "removed",
+          "version": "3.1.0",
+          "source": "pypi-mirror"
+        },
+        {
+          "ecosystem": "PyPI",
+          "packageName": "cryptokit",
+          "manifest": "jobs/batch/requirements.txt",
+          "action": "added",
+          "version": "3.2.0",
+          "source": "internal-wheelhouse"
+        }
+      ],
+      "expectedSplits": [
+        {
+          "ecosystem": "PyPI",
+          "packageName": "cryptokit",
+          "origin": {
+            "version": "3.1.0",
+            "source": "pypi-mirror"
+          },
+          "destinations": [
+            {
+              "version": "3.2.0",
+              "source": "internal-wheelhouse",
+              "manifests": ["jobs/batch/requirements.txt"]
+            },
+            {
+              "version": "3.2.0",
+              "source": "pypi-mirror",
+              "manifests": ["services/auth/requirements.txt"]
+            },
+            {
+              "version": "3.3.0",
+              "source": "internal-wheelhouse",
+              "manifests": ["services/billing/requirements.txt"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "separated-unrelated-origins-with-one-split",
+      "kind": "defect",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "5555555555555555555555555555555555555555",
+        "headSha": "6666666666666666666666666666666666666666"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "ecosystem": "Cargo",
+          "packageName": "serde",
+          "manifest": "crates/core/Cargo.lock",
+          "action": "removed",
+          "version": "1.0.190",
+          "source": "crates-io"
+        },
+        {
+          "ecosystem": "Cargo",
+          "packageName": "serde",
+          "manifest": "crates/core/Cargo.lock",
+          "action": "added",
+          "version": "1.0.210",
+          "source": "crates-io"
+        },
+        {
+          "ecosystem": "Cargo",
+          "packageName": "serde",
+          "manifest": "crates/edge/Cargo.lock",
+          "action": "removed",
+          "version": "1.0.190",
+          "source": "crates-io"
+        },
+        {
+          "ecosystem": "Cargo",
+          "packageName": "serde",
+          "manifest": "crates/edge/Cargo.lock",
+          "action": "added",
+          "version": "1.0.205",
+          "source": "crates-io"
+        },
+        {
+          "ecosystem": "Cargo",
+          "packageName": "serde",
+          "manifest": "crates/legacy/Cargo.lock",
+          "action": "removed",
+          "version": "1.0.180",
+          "source": "crates-io"
+        },
+        {
+          "ecosystem": "Cargo",
+          "packageName": "serde",
+          "manifest": "crates/legacy/Cargo.lock",
+          "action": "added",
+          "version": "1.0.210",
+          "source": "crates-io"
+        },
+        {
+          "ecosystem": "Cargo",
+          "packageName": "serde",
+          "manifest": "crates/airgap/Cargo.lock",
+          "action": "removed",
+          "version": "1.0.190",
+          "source": "vendor-mirror"
+        },
+        {
+          "ecosystem": "Cargo",
+          "packageName": "serde",
+          "manifest": "crates/airgap/Cargo.lock",
+          "action": "added",
+          "version": "1.0.210",
+          "source": "crates-io"
+        }
+      ],
+      "expectedSplits": [
+        {
+          "ecosystem": "Cargo",
+          "packageName": "serde",
+          "origin": {
+            "version": "1.0.190",
+            "source": "crates-io"
+          },
+          "destinations": [
+            {
+              "version": "1.0.205",
+              "source": "crates-io",
+              "manifests": ["crates/edge/Cargo.lock"]
+            },
+            {
+              "version": "1.0.210",
+              "source": "crates-io",
+              "manifests": ["crates/core/Cargo.lock"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uniform-upgrade-clean",
+      "kind": "clean",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "7777777777777777777777777777777777777777",
+        "headSha": "8888888888888888888888888888888888888888"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/logger",
+          "manifest": "apps/portal/package-lock.json",
+          "action": "removed",
+          "version": "1.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/logger",
+          "manifest": "apps/portal/package-lock.json",
+          "action": "added",
+          "version": "1.2.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/logger",
+          "manifest": "apps/admin/package-lock.json",
+          "action": "removed",
+          "version": "1.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/logger",
+          "manifest": "apps/admin/package-lock.json",
+          "action": "added",
+          "version": "1.2.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "PyPI",
+          "packageName": "requests",
+          "manifest": "services/a/requirements.txt",
+          "action": "removed",
+          "version": "2.31.0",
+          "source": "pypi"
+        },
+        {
+          "ecosystem": "PyPI",
+          "packageName": "requests",
+          "manifest": "services/a/requirements.txt",
+          "action": "added",
+          "version": "2.32.0",
+          "source": "internal-index"
+        },
+        {
+          "ecosystem": "PyPI",
+          "packageName": "requests",
+          "manifest": "services/b/requirements.txt",
+          "action": "removed",
+          "version": "2.31.0",
+          "source": "pypi"
+        },
+        {
+          "ecosystem": "PyPI",
+          "packageName": "requests",
+          "manifest": "services/b/requirements.txt",
+          "action": "added",
+          "version": "2.32.0",
+          "source": "internal-index"
+        }
+      ],
+      "expectedSplits": []
+    },
+    {
+      "id": "convergent-unrelated-origins-clean",
+      "kind": "clean",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "9999999999999999999999999999999999999999",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "ecosystem": "npm",
+          "packageName": "zlib-wrapper",
+          "manifest": "apps/one/package-lock.json",
+          "action": "removed",
+          "version": "1.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "zlib-wrapper",
+          "manifest": "apps/one/package-lock.json",
+          "action": "added",
+          "version": "2.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "zlib-wrapper",
+          "manifest": "apps/two/package-lock.json",
+          "action": "removed",
+          "version": "1.5.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "zlib-wrapper",
+          "manifest": "apps/two/package-lock.json",
+          "action": "added",
+          "version": "2.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "zlib-wrapper",
+          "manifest": "apps/three/package-lock.json",
+          "action": "removed",
+          "version": "1.0.0",
+          "source": "vendor"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "zlib-wrapper",
+          "manifest": "apps/three/package-lock.json",
+          "action": "added",
+          "version": "2.0.0",
+          "source": "lockfile"
+        }
+      ],
+      "expectedSplits": []
+    },
+    {
+      "id": "unpaired-changes-and-distinct-ecosystems-clean",
+      "kind": "clean",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "headSha": "cccccccccccccccccccccccccccccccccccccccc"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "ecosystem": "npm",
+          "packageName": "left-pad",
+          "manifest": "apps/alpha/package-lock.json",
+          "action": "removed",
+          "version": "1.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "left-pad",
+          "manifest": "apps/beta/package-lock.json",
+          "action": "added",
+          "version": "2.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "left-pad",
+          "manifest": "apps/gamma/package-lock.json",
+          "action": "added",
+          "version": "3.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "shared-name",
+          "manifest": "apps/node/package-lock.json",
+          "action": "removed",
+          "version": "1.0.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "shared-name",
+          "manifest": "apps/node/package-lock.json",
+          "action": "added",
+          "version": "2.0.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "Cargo",
+          "packageName": "shared-name",
+          "manifest": "crates/rust/Cargo.lock",
+          "action": "removed",
+          "version": "1.0.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "Cargo",
+          "packageName": "shared-name",
+          "manifest": "crates/rust/Cargo.lock",
+          "action": "added",
+          "version": "3.0.0",
+          "source": "dependency-review"
+        }
+      ],
+      "expectedSplits": []
+    },
+    {
+      "id": "incomplete-page-partial-upgrade",
+      "kind": "unknown",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "dddddddddddddddddddddddddddddddddddddddd",
+        "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "complete": false,
+      "changes": [
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/sdk",
+          "manifest": "apps/web/package-lock.json",
+          "action": "removed",
+          "version": "1.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/sdk",
+          "manifest": "apps/web/package-lock.json",
+          "action": "added",
+          "version": "2.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/sdk",
+          "manifest": "apps/api/package-lock.json",
+          "action": "removed",
+          "version": "1.0.0",
+          "source": "lockfile"
+        }
+      ],
+      "unknownReason": "incomplete page may omit paired additions or diverging manifests",
+      "expectedPartialSplits": []
+    },
+    {
+      "id": "incomplete-page-observed-split",
+      "kind": "unknown",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "headSha": "ffffffffffffffffffffffffffffffffffffffff"
+      },
+      "complete": false,
+      "changes": [
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/sdk",
+          "manifest": "apps/b/package-lock.json",
+          "action": "removed",
+          "version": "1.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/sdk",
+          "manifest": "apps/b/package-lock.json",
+          "action": "added",
+          "version": "2.1.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/sdk",
+          "manifest": "apps/a/package-lock.json",
+          "action": "removed",
+          "version": "1.0.0",
+          "source": "lockfile"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/sdk",
+          "manifest": "apps/a/package-lock.json",
+          "action": "added",
+          "version": "2.0.0",
+          "source": "lockfile"
+        }
+      ],
+      "unknownReason": "incomplete page retains partial split witness but remains inconclusive overall",
+      "expectedPartialSplits": [
+        {
+          "ecosystem": "npm",
+          "packageName": "@acme/sdk",
+          "origin": {
+            "version": "1.0.0",
+            "source": "lockfile"
+          },
+          "destinations": [
+            {
+              "version": "2.0.0",
+              "source": "lockfile",
+              "manifests": ["apps/a/package-lock.json"]
+            },
+            {
+              "version": "2.1.0",
+              "source": "lockfile",
+              "manifests": ["apps/b/package-lock.json"]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
