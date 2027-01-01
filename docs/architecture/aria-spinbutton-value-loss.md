@@ -1,0 +1,7 @@
+# ARIA spinbutton value loss
+
+`evaluateAriaSpinbuttonValueLoss` accepts two bounded, caller-normalized snapshots. Each snapshot contains observations for a control's tree scope, ID, editability, explicit input value, accessibility value and source location. The caller supplies a mapping version; the result carries that provenance unchanged and does not assign WCAG criteria.
+
+The detector reports a retained accessibility value only when the same editable control is present in both snapshots, its prior explicit input and accessibility values agreed, its explicit input value changed, and its current accessibility value still equals the prior value. Identity is the pair of tree scope and ID, so an ID reused in another tree does not match. Numeric comparisons use exact finite base-10 decimal strings and a shared comparison scale, so equivalent spellings such as `1.0` and `1.00` compare equal without floating-point rounding.
+
+Dynamic, unresolved, partial and formatted observations are inconclusive and increase the incomplete count. Localized strings are rejected as decimal observations; callers should mark them formatted or unresolved. Missing prior controls are incomplete. Preexisting mismatches and values whose accessibility value changed with the input do not produce this diagnostic. Inputs are limited to 1,000 controls per snapshot and 128 characters per decimal. Output is Tier 0 `static_tool` evidence, not a browser interaction, runtime assertion or compliance verdict. The module remains internal and has no shared export or production wiring.
