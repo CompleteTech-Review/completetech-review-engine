@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "duration-short-by-one",
+      "policies": [
+        {
+          "environment": "prod",
+          "resource": "prices",
+          "line": 10,
+          "expiry": [1, "h"],
+          "refreshAfter": [59, "m"],
+          "maxRefreshDuration": [59999, "ms"],
+          "milliseconds": [3600000, 3540000, 59999],
+          "label": "clean",
+          "relation": "finishes-before",
+          "expected": { "code": "positive-headroom", "completionMs": 3599999, "headroomMs": 1 }
+        }
+      ]
+    },
+    {
+      "id": "duration-exact",
+      "policies": [
+        {
+          "environment": "prod",
+          "resource": "prices",
+          "line": 10,
+          "expiry": [1, "h"],
+          "refreshAfter": [59, "m"],
+          "maxRefreshDuration": [60, "s"],
+          "milliseconds": [3600000, 3540000, 60000],
+          "label": "seeded",
+          "relation": "finishes-at",
+          "expected": { "code": "refresh-reaches-boundary", "completionMs": 3600000 }
+        }
+      ]
+    },
+    {
+      "id": "duration-over-by-one",
+      "policies": [
+        {
+          "environment": "prod",
+          "resource": "prices",
+          "line": 10,
+          "expiry": [1, "h"],
+          "refreshAfter": [59, "m"],
+          "maxRefreshDuration": [60001, "ms"],
+          "milliseconds": [3600000, 3540000, 60001],
+          "label": "seeded",
+          "relation": "finishes-after",
+          "expected": { "code": "refresh-reaches-boundary", "completionMs": 3600001 }
+        }
+      ]
+    },
+    {
+      "id": "start-with-one-to-spare",
+      "policies": [
+        {
+          "environment": "prod",
+          "resource": "stock",
+          "line": 20,
+          "expiry": [1, "m"],
+          "refreshAfter": [53999, "ms"],
+          "maxRefreshDuration": [6, "s"],
+          "milliseconds": [60000, 53999, 6000],
+          "label": "clean",
+          "relation": "finishes-before",
+          "expected": { "code": "positive-headroom", "completionMs": 59999, "headroomMs": 1 }
+        }
+      ]
+    },
+    {
+      "id": "start-for-exact-finish",
+      "policies": [
+        {
+          "environment": "prod",
+          "resource": "stock",
+          "line": 20,
+          "expiry": [1, "m"],
+          "refreshAfter": [54, "s"],
+          "maxRefreshDuration": [6, "s"],
+          "milliseconds": [60000, 54000, 6000],
+          "label": "seeded",
+          "relation": "finishes-at",
+          "expected": { "code": "refresh-reaches-boundary", "completionMs": 60000 }
+        }
+      ]
+    },
+    {
+      "id": "start-for-one-over",
+      "policies": [
+        {
+          "environment": "prod",
+          "resource": "stock",
+          "line": 20,
+          "expiry": [1, "m"],
+          "refreshAfter": [54001, "ms"],
+          "maxRefreshDuration": [6, "s"],
+          "milliseconds": [60000, 54001, 6000],
+          "label": "seeded",
+          "relation": "finishes-after",
+          "expected": { "code": "refresh-reaches-boundary", "completionMs": 60001 }
+        }
+      ]
+    },
+    {
+      "id": "start-at-expiry",
+      "policies": [
+        {
+          "environment": "prod",
+          "resource": "stock",
+          "line": 20,
+          "expiry": [1, "m"],
+          "refreshAfter": [60, "s"],
+          "maxRefreshDuration": [6, "s"],
+          "milliseconds": [60000, 60000, 6000],
+          "label": "seeded",
+          "relation": "starts-at",
+          "expected": { "code": "refresh-reaches-boundary", "completionMs": 66000 }
+        }
+      ]
+    },
+    {
+      "id": "start-after-expiry",
+      "policies": [
+        {
+          "environment": "prod",
+          "resource": "stock",
+          "line": 20,
+          "expiry": [1, "m"],
+          "refreshAfter": [60001, "ms"],
+          "maxRefreshDuration": [6, "s"],
+          "milliseconds": [60000, 60001, 6000],
+          "label": "seeded",
+          "relation": "starts-after",
+          "expected": { "code": "refresh-starts-after-expiry", "completionMs": 66001 }
+        }
+      ]
+    },
+    {
+      "id": "catalog-policies",
+      "policies": [
+        {
+          "environment": "prod",
+          "resource": "catalog-v2",
+          "line": 10,
+          "expiry": [2, "m"],
+          "refreshAfter": [61, "s"],
+          "maxRefreshDuration": [1, "m"],
+          "milliseconds": [120000, 61000, 60000],
+          "label": "seeded",
+          "relation": "finishes-after",
+          "expected": { "code": "refresh-reaches-boundary", "completionMs": 121000 }
+        },
+        {
+          "environment": "staging",
+          "resource": "catalog",
+          "line": 20,
+          "expiry": [2, "m"],
+          "refreshAfter": [59, "s"],
+          "maxRefreshDuration": [1, "m"],
+          "milliseconds": [120000, 59000, 60000],
+          "label": "clean",
+          "relation": "finishes-before",
+          "expected": { "code": "positive-headroom", "completionMs": 119000, "headroomMs": 1000 }
+        },
+        {
+          "environment": "prod",
+          "resource": "catalog",
+          "line": 30,
+          "expiry": [2, "m"],
+          "refreshAfter": [60, "s"],
+          "maxRefreshDuration": [1, "m"],
+          "milliseconds": [120000, 60000, 60000],
+          "label": "seeded",
+          "relation": "finishes-at",
+          "expected": { "code": "refresh-reaches-boundary", "completionMs": 120000 }
+        },
+        {
+          "environment": "staging",
+          "resource": "catalog-v2",
+          "line": 40,
+          "expiry": [2, "m"],
+          "refreshAfter": [61, "s"],
+          "maxRefreshDuration": "unknown",
+          "milliseconds": [120000, 61000, null],
+          "label": "inconclusive",
+          "relation": "unknown",
+          "expected": { "code": "timing-unavailable" }
+        },
+        {
+          "environment": "preview",
+          "resource": "catalog",
+          "line": 50,
+          "expiry": "unknown",
+          "refreshAfter": [60, "s"],
+          "maxRefreshDuration": [1, "m"],
+          "milliseconds": [null, 60000, 60000],
+          "label": "inconclusive",
+          "relation": "unknown",
+          "expected": { "code": "timing-unavailable" }
+        },
+        {
+          "environment": "preview",
+          "resource": "catalog-v2",
+          "line": 60,
+          "expiry": [2, "m"],
+          "refreshAfter": "unknown",
+          "maxRefreshDuration": [1, "m"],
+          "milliseconds": [120000, null, 60000],
+          "label": "inconclusive",
+          "relation": "unknown",
+          "expected": { "code": "timing-unavailable" }
+        }
+      ]
+    }
+  ]
+}
