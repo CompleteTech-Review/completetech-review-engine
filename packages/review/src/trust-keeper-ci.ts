@@ -20,6 +20,11 @@ const evidenceSchema = z.strictObject({
   outcome: z.enum(['reproduced', 'not_reproduced']),
 });
 
+function rankEvidenceLevel(finding: z.infer<typeof findingSchema>, strongestMatchRank: number) {
+  const currentRank = levels.indexOf(finding.evidenceLevel);
+  return levels[Math.max(currentRank, strongestMatchRank)]!;
+}
+
 /**
  * Pure assessment of independently verified correlations, never raw uploader or model claims.
  * The caller must establish authorization, source, outcome and finding correlation from trusted
@@ -43,13 +48,18 @@ export function assessTrustKeeperCi(
       item.tier > 0 &&
       item.outcome === 'reproduced',
   );
-  let rank = levels.indexOf(finding.evidenceLevel);
-  for (const item of matches) rank = Math.max(rank, item.source === 'runtime' ? 3 : 2);
+  let strongestMatchRank = -1;
+  for (const item of matches)
+    strongestMatchRank = Math.max(strongestMatchRank, item.source === 'runtime' ? 3 : 2);
   const message =
     matches.length === 0
       ? 'No matching CI evidence reproduced this finding.'
       : 'Matching CI evidence reproduced this finding.';
-  return { evidenceLevel: levels[rank]!, card: message, summary: message };
+  return {
+    evidenceLevel: rankEvidenceLevel(finding, strongestMatchRank),
+    card: message,
+    summary: message,
+  };
 }
 
 const snapshotSchema = z.strictObject({
@@ -71,36 +81,47 @@ export function assessTrustKeeperCiSnapshot(input: unknown) {
     if (finding.headSha !== scope.headSha) throw new Error('Finding head does not match scope');
   }
 
-  const currentEvidence = evidence.filter(
-    (item) =>
-      item.installationId === scope.installationId &&
-      item.repositoryId === scope.repositoryId &&
-      item.headSha === scope.headSha &&
-      item.tier > 0,
-  );
+  let hasCurrentEvidence = false;
+  const strongestReproductionByFinding = new Map<string, number>();
+  for (const item of evidence) {
+    if (
+      item.installationId !== scope.installationId ||
+      item.repositoryId !== scope.repositoryId ||
+      item.headSha !== scope.headSha ||
+      item.tier === 0
+    )
+      continue;
+    hasCurrentEvidence = true;
+    if (item.outcome !== 'reproduced') continue;
+    const rank = item.source === 'runtime' ? 3 : 2;
+    const priorRank = strongestReproductionByFinding.get(item.findingId) ?? -1;
+    if (rank > priorRank) strongestReproductionByFinding.set(item.findingId, rank);
+  }
   const assessed = findings.map((finding) => {
-    const result = assessTrustKeeperCi(scope, finding, currentEvidence);
-    const reproduced = currentEvidence.some(
-      (item) => item.findingId === finding.id && item.outcome === 'reproduced',
-    );
+    const strongestMatchRank = strongestReproductionByFinding.get(finding.id) ?? -1;
+    const reproduced = strongestMatchRank >= 0;
     const message = reproduced
       ? 'Matching CI evidence reproduced this finding.'
-      : currentEvidence.length > 0
+      : hasCurrentEvidence
         ? 'CI evidence is available, but none reproduces this finding.'
         : complete
           ? 'No CI evidence is available for this review.'
           : 'CI evidence availability is unknown.';
-    return { id: finding.id, ...result, card: message, summary: message };
+    return {
+      id: finding.id,
+      evidenceLevel: rankEvidenceLevel(finding, strongestMatchRank),
+      card: message,
+      summary: message,
+    };
   });
 
-  const summary =
-    currentEvidence.length > 0
-      ? assessed.some((item) => item.card === 'Matching CI evidence reproduced this finding.')
-        ? 'Matching CI evidence reproduced one or more findings.'
-        : 'CI evidence is available, but none reproduces these findings.'
-      : complete
-        ? 'No CI evidence is available for this review.'
-        : 'CI evidence availability is unknown.';
+  const summary = hasCurrentEvidence
+    ? assessed.some((item) => item.card === 'Matching CI evidence reproduced this finding.')
+      ? 'Matching CI evidence reproduced one or more findings.'
+      : 'CI evidence is available, but none reproduces these findings.'
+    : complete
+      ? 'No CI evidence is available for this review.'
+      : 'CI evidence availability is unknown.';
 
   return { scope, findings: assessed, summary };
 }

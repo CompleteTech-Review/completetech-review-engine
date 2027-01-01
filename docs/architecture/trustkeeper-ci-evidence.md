@@ -19,6 +19,14 @@ repository or head cannot establish availability or promote a finding. Both path
 reuse the same exact matching and evidence ranking behavior. The function does not
 persist or publish its results.
 
+The snapshot parser validates the bounded evidence array once. Assessment then makes
+one pass over the parsed observations, keeping review-wide current-scope availability
+separate from the strongest reproduced evidence indexed by exact finding ID. It makes
+one pass over findings to apply the shared ranking rule. This keeps batch work linear
+in the snapshot limits (up to 1,000 findings and 10,000 observations) and avoids
+re-parsing or rescanning the evidence per finding. Duplicate observations and input
+order do not change the strongest result.
+
 The caller must independently authorize and verify the scope, execution source,
 outcome, finding correlation and snapshot completeness; a test failure, passing test,
 annotation, path match, or uploader-supplied finding ID alone does not establish
