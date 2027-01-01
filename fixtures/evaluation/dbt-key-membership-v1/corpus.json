@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "same-short-name-different-packages",
+      "base": [
+        {
+          "unique_id": "model.alpha.orders",
+          "config": { "materialized": "incremental", "unique_key": "id" }
+        },
+        {
+          "unique_id": "model.beta.orders",
+          "config": { "materialized": "incremental", "unique_key": "id" }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "model.alpha.orders",
+          "config": { "materialized": "incremental", "unique_key": "id" }
+        },
+        {
+          "unique_id": "model.beta.orders",
+          "config": { "materialized": "incremental", "unique_key": null }
+        }
+      ],
+      "expected": [{ "code": "unique-key-removed", "model_id": "model.beta.orders" }]
+    },
+    {
+      "id": "removal-and-equal-length-substitution",
+      "base": [
+        {
+          "unique_id": "model.alpha.removed",
+          "config": { "materialized": "incremental", "unique_key": "order_id" }
+        },
+        {
+          "unique_id": "model.alpha.substituted",
+          "config": { "materialized": "incremental", "unique_key": ["tenant_id", "order_id"] }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "model.alpha.removed",
+          "config": { "materialized": "incremental", "unique_key": null }
+        },
+        {
+          "unique_id": "model.alpha.substituted",
+          "config": { "materialized": "incremental", "unique_key": ["tenant_id", "account_id"] }
+        }
+      ],
+      "expected": [
+        { "code": "unique-key-removed", "model_id": "model.alpha.removed" },
+        { "code": "unique-key-changed", "model_id": "model.alpha.substituted" }
+      ]
+    },
+    {
+      "id": "composite-order-and-scalar-list-equivalence",
+      "base": [
+        {
+          "unique_id": "model.alpha.composite",
+          "config": {
+            "materialized": "incremental",
+            "unique_key": ["tenant_id", "order_id", "line_number"]
+          }
+        },
+        {
+          "unique_id": "model.alpha.scalar",
+          "config": { "materialized": "incremental", "unique_key": "order_id" }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "model.alpha.composite",
+          "config": {
+            "materialized": "incremental",
+            "unique_key": ["line_number", "order_id", "tenant_id"]
+          }
+        },
+        {
+          "unique_id": "model.alpha.scalar",
+          "config": { "materialized": "incremental", "unique_key": ["order_id"] }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "full-table-same-configuration",
+      "base": [
+        {
+          "unique_id": "model.alpha.snapshot",
+          "config": { "materialized": "table", "unique_key": "id" }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "model.alpha.snapshot",
+          "config": { "materialized": "table", "unique_key": null }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "unknown-inheritance-and-definite-regression",
+      "base": [
+        {
+          "unique_id": "model.alpha.known",
+          "config": { "materialized": "incremental", "unique_key": "id" }
+        },
+        {
+          "unique_id": "model.alpha.inherited",
+          "config": { "materialized": "incremental", "unique_key": "id" }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "model.alpha.known",
+          "config": { "materialized": "incremental", "unique_key": null }
+        },
+        {
+          "unique_id": "model.alpha.inherited",
+          "config": {
+            "materialized": "incremental",
+            "unique_key": null,
+            "unique_key_resolved": false
+          }
+        }
+      ],
+      "expected": [{ "code": "unique-key-removed", "model_id": "model.alpha.known" }],
+      "diagnostics": [
+        {
+          "code": "unavailable-effective-config",
+          "model_id": "model.alpha.inherited",
+          "side": "head",
+          "reason": "unresolved-unique-key"
+        }
+      ]
+    },
+    {
+      "id": "expression-is-redacted",
+      "base": [
+        {
+          "unique_id": "model.alpha.expression",
+          "config": { "materialized": "incremental", "unique_key": "id" }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "model.alpha.expression",
+          "config": {
+            "materialized": "incremental",
+            "unique_key": "concat(customer_id, private_token)"
+          }
+        }
+      ],
+      "expected": [],
+      "diagnostics": [
+        {
+          "code": "unsupported-unique-key-expression",
+          "model_id": "model.alpha.expression",
+          "side": "head",
+          "reason": "sql-expression"
+        }
+      ],
+      "forbiddenOutput": "private_token"
+    },
+    {
+      "id": "clean-no-drift",
+      "base": [
+        {
+          "unique_id": "model.alpha.clean",
+          "config": { "materialized": "incremental", "unique_key": ["tenant_id", "id"] }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "model.alpha.clean",
+          "config": { "materialized": "incremental", "unique_key": ["id", "tenant_id"] }
+        }
+      ],
+      "expected": []
+    }
+  ],
+  "invalidCases": [
+    {
+      "id": "duplicate-qualified-identity",
+      "base": [
+        {
+          "unique_id": "model.alpha.duplicate",
+          "config": { "materialized": "incremental", "unique_key": "id" }
+        },
+        {
+          "unique_id": "model.alpha.duplicate",
+          "config": { "materialized": "incremental", "unique_key": "id" }
+        }
+      ],
+      "head": []
+    }
+  ]
+}
