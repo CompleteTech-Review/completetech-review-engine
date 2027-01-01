@@ -1,0 +1,735 @@
+{
+  "version": 1,
+  "description": "Synthetic offline Scenario Outline revisions with independently labelled SpecTrace column swaps.",
+  "cases": [
+    {
+      "id": "shared-target-moved-rows",
+      "input": {
+        "before": [
+          {
+            "path": "features/rail.feature",
+            "line": 4,
+            "name": "Route a parcel",
+            "references": [{ "kind": "issue", "identifier": "parcel/routes#12" }],
+            "steps": [
+              {
+                "line": 5,
+                "text": "Given a shipment from <origin> to <destination>",
+                "placeholders": ["origin", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 8,
+                "name": "Domestic",
+                "references": [{ "kind": "project_requirement", "identifier": "parcel/plan/RAIL" }],
+                "headers": ["origin", "destination"],
+                "rows": [
+                  { "line": 10, "cells": ["Elm", "Oak"] },
+                  { "line": 11, "cells": ["Ash", "Pine"] }
+                ]
+              }
+            ]
+          },
+          {
+            "path": "features/road.feature",
+            "line": 4,
+            "name": "Route a parcel",
+            "references": [{ "kind": "issue", "identifier": "parcel/routes#12" }],
+            "steps": [
+              {
+                "line": 5,
+                "text": "Given a shipment from <origin> to <destination>",
+                "placeholders": ["origin", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 8,
+                "name": "Domestic",
+                "references": [{ "kind": "project_requirement", "identifier": "parcel/plan/ROAD" }],
+                "headers": ["origin", "destination"],
+                "rows": [
+                  { "line": 10, "cells": ["Birch", "Fir"] },
+                  { "line": 11, "cells": ["Cedar", "Yew"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/road.feature",
+            "line": 14,
+            "name": "Route a parcel",
+            "references": [{ "kind": "issue", "identifier": "parcel/routes#12" }],
+            "steps": [
+              {
+                "line": 15,
+                "text": "Given a shipment from <origin> to <destination>",
+                "placeholders": ["origin", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 18,
+                "name": "Domestic",
+                "references": [{ "kind": "project_requirement", "identifier": "parcel/plan/ROAD" }],
+                "headers": ["origin", "destination"],
+                "rows": [
+                  { "line": 20, "cells": ["Yew", "Cedar"] },
+                  { "line": 21, "cells": ["Fir", "Birch"] }
+                ]
+              }
+            ]
+          },
+          {
+            "path": "features/train.feature",
+            "line": 14,
+            "name": "Route a parcel",
+            "references": [
+              { "kind": "issue", "identifier": "parcel/routes#12" },
+              { "kind": "issue", "identifier": "parcel/unlisted#9" }
+            ],
+            "steps": [
+              {
+                "line": 15,
+                "text": "Given a shipment from <origin> to <destination>",
+                "placeholders": ["origin", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 18,
+                "name": "Domestic",
+                "references": [{ "kind": "project_requirement", "identifier": "parcel/plan/RAIL" }],
+                "headers": ["origin", "destination"],
+                "rows": [
+                  { "line": 20, "cells": ["Pine", "Ash"] },
+                  { "line": 21, "cells": ["Oak", "Elm"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/plan/ROAD",
+            "source": "project-field"
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/plan/RAIL",
+            "source": "project-field"
+          }
+        ],
+        "inventoryComplete": true,
+        "outlineCorrespondences": [
+          {
+            "id": "rail",
+            "before": { "path": "features/rail.feature", "line": 4 },
+            "after": { "path": "features/train.feature", "line": 14 }
+          },
+          {
+            "id": "road",
+            "before": { "path": "features/road.feature", "line": 4 },
+            "after": { "path": "features/road.feature", "line": 14 }
+          }
+        ],
+        "blockCorrespondences": [
+          {
+            "id": "rail-domestic",
+            "outlineId": "rail",
+            "beforeExamplesLine": 8,
+            "afterExamplesLine": 18
+          },
+          {
+            "id": "road-domestic",
+            "outlineId": "road",
+            "beforeExamplesLine": 8,
+            "afterExamplesLine": 18
+          }
+        ],
+        "rowCorrespondences": [
+          { "id": "rail-a", "blockId": "rail-domestic", "beforeRowLine": 10, "afterRowLine": 21 },
+          { "id": "rail-b", "blockId": "rail-domestic", "beforeRowLine": 11, "afterRowLine": 20 },
+          { "id": "road-a", "blockId": "road-domestic", "beforeRowLine": 10, "afterRowLine": 21 },
+          { "id": "road-b", "blockId": "road-domestic", "beforeRowLine": 11, "afterRowLine": 20 }
+        ]
+      },
+      "comparedBlockCount": 2,
+      "affectedRequirements": [
+        { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" },
+        {
+          "kind": "project_requirement",
+          "identifier": "parcel/plan/RAIL",
+          "source": "project-field"
+        },
+        {
+          "kind": "project_requirement",
+          "identifier": "parcel/plan/ROAD",
+          "source": "project-field"
+        }
+      ],
+      "expected": [
+        {
+          "code": "column_swap",
+          "scope": "block",
+          "outlineId": "rail",
+          "blockId": "rail-domestic",
+          "beforePath": "features/rail.feature",
+          "afterPath": "features/train.feature",
+          "beforeOutlineLine": 4,
+          "afterOutlineLine": 14,
+          "beforeExamplesLine": 8,
+          "afterExamplesLine": 18,
+          "scenario": "Route a parcel",
+          "examplesName": "Domestic",
+          "placeholders": ["destination", "origin"],
+          "rowLocations": [
+            { "rowId": "rail-a", "beforeRowLine": 10, "afterRowLine": 21 },
+            { "rowId": "rail-b", "beforeRowLine": 11, "afterRowLine": 20 }
+          ],
+          "comparedRowCount": 2,
+          "distinguishingRowCount": 2,
+          "affectedRequirements": [
+            { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/plan/RAIL",
+              "source": "project-field"
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "column_swap",
+          "scope": "block",
+          "outlineId": "road",
+          "blockId": "road-domestic",
+          "beforePath": "features/road.feature",
+          "afterPath": "features/road.feature",
+          "beforeOutlineLine": 4,
+          "afterOutlineLine": 14,
+          "beforeExamplesLine": 8,
+          "afterExamplesLine": 18,
+          "scenario": "Route a parcel",
+          "examplesName": "Domestic",
+          "placeholders": ["destination", "origin"],
+          "rowLocations": [
+            { "rowId": "road-a", "beforeRowLine": 10, "afterRowLine": 21 },
+            { "rowId": "road-b", "beforeRowLine": 11, "afterRowLine": 20 }
+          ],
+          "comparedRowCount": 2,
+          "distinguishingRowCount": 2,
+          "affectedRequirements": [
+            { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/plan/ROAD",
+              "source": "project-field"
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "headers-follow-cells",
+      "input": {
+        "before": [
+          {
+            "path": "features/air.feature",
+            "line": 3,
+            "name": "Route by air",
+            "references": [{ "kind": "issue", "identifier": "parcel/routes#12" }],
+            "steps": [
+              {
+                "line": 4,
+                "text": "Given a flight from <origin> to <destination>",
+                "placeholders": ["origin", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 6,
+                "headers": ["origin", "destination"],
+                "rows": [
+                  { "line": 8, "cells": ["Elm", "Oak"] },
+                  { "line": 9, "cells": ["Ash", "Pine"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/air.feature",
+            "line": 3,
+            "name": "Route by air",
+            "references": [{ "kind": "issue", "identifier": "parcel/routes#12" }],
+            "steps": [
+              {
+                "line": 4,
+                "text": "Given a flight from <origin> to <destination>",
+                "placeholders": ["origin", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 6,
+                "headers": ["destination", "origin"],
+                "rows": [
+                  { "line": 8, "cells": ["Oak", "Elm"] },
+                  { "line": 9, "cells": ["Pine", "Ash"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" }
+        ],
+        "inventoryComplete": true,
+        "outlineCorrespondences": [
+          {
+            "id": "air",
+            "before": { "path": "features/air.feature", "line": 3 },
+            "after": { "path": "features/air.feature", "line": 3 }
+          }
+        ],
+        "blockCorrespondences": [
+          { "id": "flights", "outlineId": "air", "beforeExamplesLine": 6, "afterExamplesLine": 6 }
+        ],
+        "rowCorrespondences": [
+          { "id": "direct", "blockId": "flights", "beforeRowLine": 8, "afterRowLine": 8 },
+          { "id": "connecting", "blockId": "flights", "beforeRowLine": 9, "afterRowLine": 9 }
+        ]
+      },
+      "comparedBlockCount": 1,
+      "affectedRequirements": [],
+      "expected": []
+    },
+    {
+      "id": "duplicate-vectors",
+      "input": {
+        "before": [
+          {
+            "path": "features/local.feature",
+            "line": 2,
+            "name": "Local delivery",
+            "references": [{ "kind": "issue", "identifier": "parcel/routes#12" }],
+            "steps": [
+              {
+                "line": 3,
+                "text": "Given a route from <origin> via <hub> to <destination>",
+                "placeholders": ["origin", "hub", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 5,
+                "headers": ["origin", "hub", "destination"],
+                "rows": [
+                  { "line": 7, "cells": ["Elm", "Elm", "Elm"] },
+                  { "line": 8, "cells": ["Ash", "Ash", "Ash"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/local.feature",
+            "line": 2,
+            "name": "Local delivery",
+            "references": [{ "kind": "issue", "identifier": "parcel/routes#12" }],
+            "steps": [
+              {
+                "line": 3,
+                "text": "Given a route from <origin> via <hub> to <destination>",
+                "placeholders": ["origin", "hub", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 5,
+                "headers": ["destination", "origin", "hub"],
+                "rows": [
+                  { "line": 7, "cells": ["Elm", "Elm", "Elm"] },
+                  { "line": 8, "cells": ["Ash", "Ash", "Ash"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" }
+        ],
+        "inventoryComplete": true,
+        "outlineCorrespondences": [
+          {
+            "id": "local",
+            "before": { "path": "features/local.feature", "line": 2 },
+            "after": { "path": "features/local.feature", "line": 2 }
+          }
+        ],
+        "blockCorrespondences": [
+          { "id": "zones", "outlineId": "local", "beforeExamplesLine": 5, "afterExamplesLine": 5 }
+        ],
+        "rowCorrespondences": [
+          { "id": "zone-a", "blockId": "zones", "beforeRowLine": 7, "afterRowLine": 7 },
+          { "id": "zone-b", "blockId": "zones", "beforeRowLine": 8, "afterRowLine": 8 }
+        ]
+      },
+      "comparedBlockCount": 1,
+      "affectedRequirements": [
+        { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" }
+      ],
+      "expected": [
+        {
+          "code": "ambiguous_column_swap",
+          "scope": "block",
+          "outlineId": "local",
+          "blockId": "zones",
+          "beforePath": "features/local.feature",
+          "afterPath": "features/local.feature",
+          "beforeOutlineLine": 2,
+          "afterOutlineLine": 2,
+          "beforeExamplesLine": 5,
+          "afterExamplesLine": 5,
+          "scenario": "Local delivery",
+          "placeholders": ["destination", "hub"],
+          "rowLocations": [
+            { "rowId": "zone-a", "beforeRowLine": 7, "afterRowLine": 7 },
+            { "rowId": "zone-b", "beforeRowLine": 8, "afterRowLine": 8 }
+          ],
+          "comparedRowCount": 2,
+          "distinguishingRowCount": 0,
+          "affectedRequirements": [
+            { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" }
+          ],
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "ambiguous_column_swap",
+          "scope": "block",
+          "outlineId": "local",
+          "blockId": "zones",
+          "beforePath": "features/local.feature",
+          "afterPath": "features/local.feature",
+          "beforeOutlineLine": 2,
+          "afterOutlineLine": 2,
+          "beforeExamplesLine": 5,
+          "afterExamplesLine": 5,
+          "scenario": "Local delivery",
+          "placeholders": ["destination", "origin"],
+          "rowLocations": [
+            { "rowId": "zone-a", "beforeRowLine": 7, "afterRowLine": 7 },
+            { "rowId": "zone-b", "beforeRowLine": 8, "afterRowLine": 8 }
+          ],
+          "comparedRowCount": 2,
+          "distinguishingRowCount": 0,
+          "affectedRequirements": [
+            { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-beside-swap",
+      "input": {
+        "before": [
+          {
+            "path": "features/sea.feature",
+            "line": 5,
+            "name": "Route by sea",
+            "references": [{ "kind": "issue", "identifier": "parcel/routes#12" }],
+            "steps": [
+              {
+                "line": 6,
+                "text": "Given a sailing from <origin> to <destination>",
+                "placeholders": ["origin", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 8,
+                "name": "Coastal",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "parcel/plan/COAST" }
+                ],
+                "headers": ["origin", "destination"],
+                "rows": [
+                  { "line": 10, "cells": ["Elm", "Oak"] },
+                  { "line": 11, "cells": ["Yew", "Fir"] }
+                ]
+              },
+              {
+                "line": 14,
+                "name": "Overseas",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "parcel/plan/OCEAN" }
+                ],
+                "headers": ["origin", "destination"],
+                "rows": [
+                  { "line": 16, "cells": ["Ash", "Pine"] },
+                  { "line": 17, "cells": ["Elm", "Birch"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/sea.feature",
+            "line": 5,
+            "name": "Route by sea",
+            "references": [{ "kind": "issue", "identifier": "parcel/routes#12" }],
+            "steps": [
+              {
+                "line": 6,
+                "text": "Given a sailing from <origin> to <destination>",
+                "placeholders": ["origin", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 8,
+                "name": "Overseas",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "parcel/plan/OCEAN" }
+                ],
+                "headers": ["origin", "destination"],
+                "rows": [
+                  { "line": 10, "cells": ["Pine", "Ash"] },
+                  { "line": 11, "cells": ["Birch", "Elm"] }
+                ]
+              },
+              {
+                "line": 14,
+                "name": "Coastal",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "parcel/plan/COAST" }
+                ],
+                "headers": ["origin", "destination"],
+                "rows": [{ "line": 16, "cells": ["Oak", "Elm"] }]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/plan/COAST",
+            "source": "project-field"
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/plan/OCEAN",
+            "source": "project-field"
+          }
+        ],
+        "inventoryComplete": true,
+        "outlineCorrespondences": [
+          {
+            "id": "sea",
+            "before": { "path": "features/sea.feature", "line": 5 },
+            "after": { "path": "features/sea.feature", "line": 5 }
+          }
+        ],
+        "blockCorrespondences": [
+          { "id": "coast", "outlineId": "sea", "beforeExamplesLine": 8, "afterExamplesLine": 14 },
+          { "id": "ocean", "outlineId": "sea", "beforeExamplesLine": 14, "afterExamplesLine": 8 }
+        ],
+        "rowCorrespondences": [
+          { "id": "coast-a", "blockId": "coast", "beforeRowLine": 10, "afterRowLine": 16 },
+          { "id": "coast-b", "blockId": "coast", "beforeRowLine": 11, "afterRowLine": 17 },
+          { "id": "ocean-a", "blockId": "ocean", "beforeRowLine": 16, "afterRowLine": 10 },
+          { "id": "ocean-b", "blockId": "ocean", "beforeRowLine": 17, "afterRowLine": 11 }
+        ]
+      },
+      "comparedBlockCount": 1,
+      "affectedRequirements": [
+        { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" },
+        {
+          "kind": "project_requirement",
+          "identifier": "parcel/plan/COAST",
+          "source": "project-field"
+        },
+        {
+          "kind": "project_requirement",
+          "identifier": "parcel/plan/OCEAN",
+          "source": "project-field"
+        }
+      ],
+      "expected": [
+        {
+          "code": "column_swap",
+          "scope": "block",
+          "outlineId": "sea",
+          "blockId": "ocean",
+          "beforePath": "features/sea.feature",
+          "afterPath": "features/sea.feature",
+          "beforeOutlineLine": 5,
+          "afterOutlineLine": 5,
+          "beforeExamplesLine": 14,
+          "afterExamplesLine": 8,
+          "scenario": "Route by sea",
+          "examplesName": "Overseas",
+          "placeholders": ["destination", "origin"],
+          "rowLocations": [
+            { "rowId": "ocean-a", "beforeRowLine": 16, "afterRowLine": 10 },
+            { "rowId": "ocean-b", "beforeRowLine": 17, "afterRowLine": 11 }
+          ],
+          "comparedRowCount": 2,
+          "distinguishingRowCount": 2,
+          "affectedRequirements": [
+            { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/plan/OCEAN",
+              "source": "project-field"
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "incomplete_mapping",
+          "scope": "row",
+          "outlineId": "sea",
+          "blockId": "coast",
+          "rowId": "coast-b",
+          "beforePath": "features/sea.feature",
+          "afterPath": "features/sea.feature",
+          "beforeOutlineLine": 5,
+          "afterOutlineLine": 5,
+          "beforeExamplesLine": 8,
+          "afterExamplesLine": 14,
+          "beforeRowLine": 11,
+          "afterRowLine": 17,
+          "scenario": "Route by sea",
+          "examplesName": "Coastal",
+          "affectedRequirements": [
+            { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/plan/COAST",
+              "source": "project-field"
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "ragged-binding",
+      "input": {
+        "before": [
+          {
+            "path": "features/express.feature",
+            "line": 3,
+            "name": "Express delivery",
+            "references": [{ "kind": "issue", "identifier": "parcel/routes#12" }],
+            "steps": [
+              {
+                "line": 4,
+                "text": "Given a courier from <origin> to <destination>",
+                "placeholders": ["origin", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 6,
+                "headers": ["origin", "destination"],
+                "rows": [
+                  { "line": 8, "cells": ["Elm", "Oak"] },
+                  { "line": 9, "cells": ["Ash", "Pine"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/express.feature",
+            "line": 3,
+            "name": "Express delivery",
+            "references": [{ "kind": "issue", "identifier": "parcel/routes#12" }],
+            "steps": [
+              {
+                "line": 4,
+                "text": "Given a courier from <origin> to <destination>",
+                "placeholders": ["origin", "destination"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 6,
+                "headers": ["origin", "destination"],
+                "rows": [
+                  { "line": 8, "cells": ["Oak", "Elm"] },
+                  { "line": 9, "cells": ["Pine"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" }
+        ],
+        "inventoryComplete": true,
+        "outlineCorrespondences": [
+          {
+            "id": "express",
+            "before": { "path": "features/express.feature", "line": 3 },
+            "after": { "path": "features/express.feature", "line": 3 }
+          }
+        ],
+        "blockCorrespondences": [
+          {
+            "id": "couriers",
+            "outlineId": "express",
+            "beforeExamplesLine": 6,
+            "afterExamplesLine": 6
+          }
+        ],
+        "rowCorrespondences": [
+          { "id": "bike", "blockId": "couriers", "beforeRowLine": 8, "afterRowLine": 8 },
+          { "id": "van", "blockId": "couriers", "beforeRowLine": 9, "afterRowLine": 9 }
+        ]
+      },
+      "comparedBlockCount": 0,
+      "affectedRequirements": [
+        { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" }
+      ],
+      "expected": [
+        {
+          "code": "binding_blocked",
+          "bindingCodes": ["ragged_row"],
+          "scope": "row",
+          "outlineId": "express",
+          "blockId": "couriers",
+          "rowId": "van",
+          "beforePath": "features/express.feature",
+          "afterPath": "features/express.feature",
+          "beforeOutlineLine": 3,
+          "afterOutlineLine": 3,
+          "beforeExamplesLine": 6,
+          "afterExamplesLine": 6,
+          "beforeRowLine": 9,
+          "afterRowLine": 9,
+          "scenario": "Express delivery",
+          "affectedRequirements": [
+            { "kind": "issue", "identifier": "parcel/routes#12", "source": "issue-link" }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
