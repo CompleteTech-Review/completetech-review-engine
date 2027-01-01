@@ -23,10 +23,13 @@ or provider output. `runIdentity` is a deterministic digest of run kind and the
 sorted expected slots, so retries for the same matrix and kind reuse the notification
 identity. Nightly and pre-release runs have different identities.
 
-An injected `OwnerNotifier` receives partial reports. Delivery is attempted once per
-call; callers can retry using the same `runIdentity`. Its outcome is returned as
-`sent` or `failed`, separately from the evaluation status, so a failed notification
-does not turn an evaluation result into an evaluation failure. This is an offline
+An injected `OwnerNotifier` receives an independent deep copy of each partial report.
+Changes made by the notifier, including changes made while delivery is pending or
+after it settles, cannot alter the authoritative report returned to the dashboard
+caller. Delivery is attempted once per call; callers can retry using the same
+`runIdentity`. Its outcome is returned as `sent` or `failed`, separately from the
+evaluation status, so a failed notification does not turn an evaluation result into
+an evaluation failure. Complete reports skip notification. This is an offline
 reporting boundary only: scheduling, external message delivery, provider execution,
 and release gates remain caller responsibilities.
 
