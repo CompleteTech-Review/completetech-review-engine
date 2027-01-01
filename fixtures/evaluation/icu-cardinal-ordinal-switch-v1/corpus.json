@@ -1,0 +1,336 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "cardinal-to-ordinal-fr",
+      "category": "supported",
+      "locale": "fr-FR",
+      "messageId": "notice",
+      "source": [
+        {
+          "name": "count",
+          "kind": "plural",
+          "branches": [
+            { "selector": "one", "arguments": [] },
+            { "selector": "other", "arguments": [] }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "name": "count",
+          "kind": "selectordinal",
+          "branches": [
+            { "selector": "one", "arguments": [] },
+            { "selector": "other", "arguments": [] }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "branchPath": [],
+          "argument": "count",
+          "sourceKind": "plural",
+          "targetKind": "selectordinal"
+        }
+      ]
+    },
+    {
+      "id": "ordinal-to-cardinal-de",
+      "category": "supported",
+      "locale": "de-DE",
+      "messageId": "notice",
+      "source": [
+        {
+          "name": "count",
+          "kind": "selectordinal",
+          "branches": [
+            { "selector": "one", "arguments": [] },
+            { "selector": "other", "arguments": [] }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "name": "count",
+          "kind": "plural",
+          "branches": [
+            { "selector": "one", "arguments": [] },
+            { "selector": "other", "arguments": [] }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "branchPath": [],
+          "argument": "count",
+          "sourceKind": "selectordinal",
+          "targetKind": "plural"
+        }
+      ]
+    },
+    {
+      "id": "nested-retained-key-outside-match-does-not-compensate",
+      "category": "supported",
+      "locale": "fr-FR",
+      "messageId": "notice",
+      "source": [
+        {
+          "name": "count",
+          "kind": "plural",
+          "branches": [{ "selector": "other", "arguments": [] }]
+        },
+        {
+          "name": "mode",
+          "kind": "select",
+          "branches": [
+            {
+              "selector": "active",
+              "arguments": [
+                {
+                  "name": "count",
+                  "kind": "plural",
+                  "branches": [{ "selector": "other", "arguments": [] }]
+                }
+              ]
+            },
+            { "selector": "other", "arguments": [] }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "name": "mode",
+          "kind": "select",
+          "branches": [
+            { "selector": "other", "arguments": [] },
+            {
+              "selector": "active",
+              "arguments": [
+                {
+                  "name": "count",
+                  "kind": "selectordinal",
+                  "branches": [{ "selector": "other", "arguments": [] }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "count",
+          "kind": "plural",
+          "branches": [{ "selector": "other", "arguments": [] }]
+        }
+      ],
+      "expected": [
+        {
+          "branchPath": ["mode", "active"],
+          "argument": "count",
+          "sourceKind": "plural",
+          "targetKind": "selectordinal"
+        }
+      ]
+    },
+    {
+      "id": "same-key-reused-in-second-locale",
+      "category": "supported",
+      "locale": "ja-JP",
+      "messageId": "notice",
+      "source": [
+        {
+          "name": "count",
+          "kind": "plural",
+          "branches": [{ "selector": "other", "arguments": [] }]
+        }
+      ],
+      "target": [
+        {
+          "name": "count",
+          "kind": "selectordinal",
+          "branches": [{ "selector": "other", "arguments": [] }]
+        }
+      ],
+      "expected": [
+        {
+          "branchPath": [],
+          "argument": "count",
+          "sourceKind": "plural",
+          "targetKind": "selectordinal"
+        }
+      ]
+    },
+    {
+      "id": "two-independent-nested-transitions",
+      "category": "supported",
+      "locale": "it-IT",
+      "messageId": "notice",
+      "source": [
+        {
+          "name": "mode",
+          "kind": "select",
+          "branches": [
+            {
+              "selector": "a",
+              "arguments": [
+                {
+                  "name": "first",
+                  "kind": "plural",
+                  "branches": [{ "selector": "other", "arguments": [] }]
+                }
+              ]
+            },
+            {
+              "selector": "b",
+              "arguments": [
+                {
+                  "name": "second",
+                  "kind": "selectordinal",
+                  "branches": [{ "selector": "other", "arguments": [] }]
+                }
+              ]
+            },
+            { "selector": "other", "arguments": [] }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "name": "mode",
+          "kind": "select",
+          "branches": [
+            {
+              "selector": "b",
+              "arguments": [
+                {
+                  "name": "second",
+                  "kind": "plural",
+                  "branches": [{ "selector": "other", "arguments": [] }]
+                }
+              ]
+            },
+            { "selector": "other", "arguments": [] },
+            {
+              "selector": "a",
+              "arguments": [
+                {
+                  "name": "first",
+                  "kind": "selectordinal",
+                  "branches": [{ "selector": "other", "arguments": [] }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "branchPath": ["mode", "a"],
+          "argument": "first",
+          "sourceKind": "plural",
+          "targetKind": "selectordinal"
+        },
+        {
+          "branchPath": ["mode", "b"],
+          "argument": "second",
+          "sourceKind": "selectordinal",
+          "targetKind": "plural"
+        }
+      ]
+    },
+    {
+      "id": "branch-order-and-category-spelling-only",
+      "category": "clean",
+      "locale": "ru-RU",
+      "messageId": "notice",
+      "source": [
+        {
+          "name": "count",
+          "kind": "plural",
+          "branches": [
+            { "selector": "one", "arguments": [] },
+            { "selector": "other", "arguments": [] }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "name": "count",
+          "kind": "plural",
+          "branches": [
+            { "selector": "few", "arguments": [] },
+            { "selector": "other", "arguments": [] },
+            { "selector": "one", "arguments": [] }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "repeated-identity-is-uncertain",
+      "category": "uncertain",
+      "locale": "fr-FR",
+      "messageId": "notice",
+      "source": [
+        {
+          "name": "count",
+          "kind": "plural",
+          "branches": [{ "selector": "other", "arguments": [] }]
+        },
+        {
+          "name": "count",
+          "kind": "plural",
+          "branches": [{ "selector": "other", "arguments": [] }]
+        }
+      ],
+      "target": [
+        {
+          "name": "count",
+          "kind": "selectordinal",
+          "branches": [{ "selector": "other", "arguments": [] }]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "unsupported-observation-is-uncertain",
+      "category": "uncertain",
+      "locale": "fr-FR",
+      "messageId": "notice",
+      "source": [
+        {
+          "name": "count",
+          "kind": "plural",
+          "branches": [{ "selector": "other", "arguments": [] }]
+        }
+      ],
+      "targetStatus": "unsupported",
+      "expected": []
+    },
+    {
+      "id": "absent-branch-is-uncertain",
+      "category": "uncertain",
+      "locale": "fr-FR",
+      "messageId": "notice",
+      "source": [
+        {
+          "name": "mode",
+          "kind": "select",
+          "branches": [
+            {
+              "selector": "active",
+              "arguments": [
+                {
+                  "name": "count",
+                  "kind": "plural",
+                  "branches": [{ "selector": "other", "arguments": [] }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [{ "name": "mode", "kind": "select", "branches": [{ "selector": "active" }] }],
+      "expected": []
+    }
+  ]
+}
