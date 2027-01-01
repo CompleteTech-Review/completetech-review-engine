@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "coincident-starts",
+      "input": {
+        "concurrencyLimit": 1,
+        "attempts": [
+          {
+            "attemptId": "retry",
+            "startMs": 1,
+            "workLifetimeMs": 2,
+            "source": {
+              "repository": "demo",
+              "revision": "pr-1",
+              "path": "src/retry.ts",
+              "line": 20
+            }
+          },
+          {
+            "attemptId": "initial",
+            "startMs": 1,
+            "workLifetimeMs": 3,
+            "source": {
+              "repository": "demo",
+              "revision": "pr-1",
+              "path": "src/client.ts",
+              "line": 8
+            }
+          }
+        ]
+      },
+      "expected": {
+        "version": "1.0.0",
+        "evidenceLevel": "static_tool",
+        "status": "exceeds-limit",
+        "concurrencyLimit": 1,
+        "peakOutstanding": 2,
+        "peakInterval": {
+          "startMs": 1,
+          "endMs": 3,
+          "attemptIds": ["initial", "retry"],
+          "sources": [
+            { "repository": "demo", "revision": "pr-1", "path": "src/client.ts", "line": 8 },
+            { "repository": "demo", "revision": "pr-1", "path": "src/retry.ts", "line": 20 }
+          ]
+        },
+        "firstExceeded": {
+          "startMs": 1,
+          "endMs": 3,
+          "attemptIds": ["initial", "retry"],
+          "sources": [
+            { "repository": "demo", "revision": "pr-1", "path": "src/client.ts", "line": 8 },
+            { "repository": "demo", "revision": "pr-1", "path": "src/retry.ts", "line": 20 }
+          ]
+        },
+        "unknownAttemptIds": []
+      }
+    },
+    {
+      "id": "long-running-attempt",
+      "input": {
+        "concurrencyLimit": 1,
+        "attempts": [
+          {
+            "attemptId": "retry-2",
+            "startMs": 4,
+            "workLifetimeMs": 3,
+            "source": {
+              "repository": "demo",
+              "revision": "pr-2",
+              "path": "src/retry.ts",
+              "line": 30
+            }
+          },
+          {
+            "attemptId": "initial",
+            "startMs": 0,
+            "workLifetimeMs": 9,
+            "source": {
+              "repository": "demo",
+              "revision": "pr-2",
+              "path": "src/client.ts",
+              "line": 8
+            }
+          },
+          {
+            "attemptId": "retry-1",
+            "startMs": 2,
+            "workLifetimeMs": 4,
+            "source": {
+              "repository": "demo",
+              "revision": "pr-2",
+              "path": "src/retry.ts",
+              "line": 20
+            }
+          }
+        ]
+      },
+      "expected": {
+        "version": "1.0.0",
+        "evidenceLevel": "static_tool",
+        "status": "exceeds-limit",
+        "concurrencyLimit": 1,
+        "peakOutstanding": 3,
+        "peakInterval": {
+          "startMs": 4,
+          "endMs": 6,
+          "attemptIds": ["initial", "retry-1", "retry-2"],
+          "sources": [
+            { "repository": "demo", "revision": "pr-2", "path": "src/client.ts", "line": 8 },
+            { "repository": "demo", "revision": "pr-2", "path": "src/retry.ts", "line": 20 },
+            { "repository": "demo", "revision": "pr-2", "path": "src/retry.ts", "line": 30 }
+          ]
+        },
+        "firstExceeded": {
+          "startMs": 2,
+          "endMs": 4,
+          "attemptIds": ["initial", "retry-1"],
+          "sources": [
+            { "repository": "demo", "revision": "pr-2", "path": "src/client.ts", "line": 8 },
+            { "repository": "demo", "revision": "pr-2", "path": "src/retry.ts", "line": 20 }
+          ]
+        },
+        "unknownAttemptIds": []
+      }
+    },
+    {
+      "id": "adjacent-attempts",
+      "input": {
+        "concurrencyLimit": 1,
+        "attempts": [
+          {
+            "attemptId": "initial",
+            "startMs": 0,
+            "workLifetimeMs": 2,
+            "source": {
+              "repository": "demo",
+              "revision": "pr-3",
+              "path": "src/client.ts",
+              "line": 8
+            }
+          },
+          {
+            "attemptId": "retry",
+            "startMs": 2,
+            "workLifetimeMs": 3,
+            "source": {
+              "repository": "demo",
+              "revision": "pr-3",
+              "path": "src/retry.ts",
+              "line": 20
+            }
+          }
+        ]
+      },
+      "expected": {
+        "version": "1.0.0",
+        "evidenceLevel": "static_tool",
+        "status": "within-limit",
+        "concurrencyLimit": 1,
+        "peakOutstanding": 1,
+        "peakInterval": {
+          "startMs": 0,
+          "endMs": 2,
+          "attemptIds": ["initial"],
+          "sources": [
+            { "repository": "demo", "revision": "pr-3", "path": "src/client.ts", "line": 8 }
+          ]
+        },
+        "unknownAttemptIds": []
+      }
+    },
+    {
+      "id": "peak-at-limit",
+      "input": {
+        "concurrencyLimit": 2,
+        "attempts": [
+          {
+            "attemptId": "initial",
+            "startMs": 0,
+            "workLifetimeMs": 4,
+            "source": {
+              "repository": "demo",
+              "revision": "pr-4",
+              "path": "src/client.ts",
+              "line": 8
+            }
+          },
+          {
+            "attemptId": "retry-1",
+            "startMs": 2,
+            "workLifetimeMs": 4,
+            "source": {
+              "repository": "demo",
+              "revision": "pr-4",
+              "path": "src/retry.ts",
+              "line": 20
+            }
+          },
+          {
+            "attemptId": "retry-2",
+            "startMs": 4,
+            "workLifetimeMs": 3,
+            "source": {
+              "repository": "demo",
+              "revision": "pr-4",
+              "path": "src/retry.ts",
+              "line": 30
+            }
+          }
+        ]
+      },
+      "expected": {
+        "version": "1.0.0",
+        "evidenceLevel": "static_tool",
+        "status": "within-limit",
+        "concurrencyLimit": 2,
+        "peakOutstanding": 2,
+        "peakInterval": {
+          "startMs": 2,
+          "endMs": 4,
+          "attemptIds": ["initial", "retry-1"],
+          "sources": [
+            { "repository": "demo", "revision": "pr-4", "path": "src/client.ts", "line": 8 },
+            { "repository": "demo", "revision": "pr-4", "path": "src/retry.ts", "line": 20 }
+          ]
+        },
+        "unknownAttemptIds": []
+      }
+    }
+  ]
+}
