@@ -1,0 +1,339 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "finite-array-domain-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Small finite primitive enum arrays with distinct item requirements. Labels were authored from independent finite-array enumeration; unsupported schema shapes are unavailable.",
+  "cases": [
+    {
+      "id": "required-enum-shrink-crosses-capacity",
+      "before": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["a", "b", "c"]
+            },
+            "minItems": 3,
+            "uniqueItems": true
+          }
+        },
+        "required": ["tags"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["a", "b"]
+            },
+            "minItems": 3,
+            "uniqueItems": true
+          }
+        },
+        "required": ["tags"]
+      },
+      "labels": [
+        {
+          "code": "newly-impossible-required-property",
+          "property": "tags",
+          "minimum": 3,
+          "distinctValues": 2,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "optional-invalid-when-present",
+      "before": {
+        "type": "object",
+        "properties": {
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "enum": [1, 2, 3]
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "enum": [1]
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          }
+        }
+      },
+      "labels": [
+        {
+          "code": "optional-property-invalid-when-present",
+          "property": "choices",
+          "minimum": 2,
+          "distinctValues": 1,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "already-impossible-baseline",
+      "before": {
+        "type": "object",
+        "properties": {
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "boolean",
+              "enum": [true]
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          }
+        },
+        "required": ["flags"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "boolean",
+              "enum": [true]
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          }
+        },
+        "required": ["flags"]
+      },
+      "labels": [
+        {
+          "code": "already-impossible-property",
+          "property": "flags",
+          "minimum": 2,
+          "distinctValues": 1,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "nullable-enum-capacity",
+      "before": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": ["string", "null"],
+              "enum": ["x", "y", null]
+            },
+            "minItems": 4,
+            "uniqueItems": true
+          }
+        },
+        "required": ["items"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": ["string", "null"],
+              "enum": ["x", null]
+            },
+            "minItems": 3,
+            "uniqueItems": true
+          }
+        },
+        "required": ["items"]
+      },
+      "labels": [
+        {
+          "code": "already-impossible-property",
+          "property": "items",
+          "minimum": 3,
+          "distinctValues": 2,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "enum-shrink-stays-at-boundary",
+      "before": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [1, 2, 3]
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          }
+        },
+        "required": ["codes"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [1, 2]
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          }
+        },
+        "required": ["codes"]
+      },
+      "labels": []
+    },
+    {
+      "id": "uniqueness-removed",
+      "before": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["k"]
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          }
+        },
+        "required": ["keys"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["k"]
+            },
+            "minItems": 2,
+            "uniqueItems": false
+          }
+        },
+        "required": ["keys"]
+      },
+      "labels": []
+    },
+    {
+      "id": "mixed-one-recovers-one-breaks",
+      "before": {
+        "type": "object",
+        "properties": {
+          "stuck": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["s"]
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          },
+          "freed": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["f"]
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          }
+        },
+        "required": ["stuck", "freed"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "stuck": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["s"]
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          },
+          "freed": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["f"]
+            },
+            "minItems": 2,
+            "uniqueItems": false
+          }
+        },
+        "required": ["stuck", "freed"]
+      },
+      "labels": [
+        {
+          "code": "already-impossible-property",
+          "property": "stuck",
+          "minimum": 2,
+          "distinctValues": 1,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "unsupported-composition",
+      "before": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["a", "b"]
+            },
+            "minItems": 2,
+            "uniqueItems": true
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["a"]
+                },
+                "minItems": 2,
+                "uniqueItems": true
+              }
+            ]
+          }
+        }
+      },
+      "labels": [],
+      "unavailable": "unsupported-schema"
+    }
+  ]
+}
