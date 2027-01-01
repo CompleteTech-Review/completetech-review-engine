@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "go-cycle-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Fictional decoded Go package inventories; no Go execution or module resolution.",
+  "cases": [
+    {
+      "id": "seeded-cycle-beside-existing",
+      "description": "A new c/d cycle is added beside the preexisting a/b cycle and an external dependency.",
+      "input": {
+        "base": {
+          "inventory": {
+            "complete": true,
+            "packages": [
+              { "importPath": "example/a", "imports": ["example/b", "github.com/ext/lib"] },
+              { "importPath": "example/b", "imports": ["example/a"] },
+              { "importPath": "example/c", "imports": [] },
+              { "importPath": "example/d", "imports": [] }
+            ]
+          },
+          "inScope": ["example/a", "example/b", "example/c", "example/d"],
+          "externalDependencies": ["github.com/ext/lib"]
+        },
+        "head": {
+          "inventory": {
+            "complete": true,
+            "packages": [
+              { "importPath": "example/a", "imports": ["example/b", "github.com/ext/lib"] },
+              { "importPath": "example/b", "imports": ["example/a"] },
+              { "importPath": "example/c", "imports": ["example/d"] },
+              { "importPath": "example/d", "imports": ["example/c"] }
+            ]
+          },
+          "inScope": ["example/a", "example/b", "example/c", "example/d"],
+          "externalDependencies": ["github.com/ext/lib"]
+        }
+      },
+      "expected": {
+        "components": [
+          {
+            "status": "existing",
+            "modules": ["example/a", "example/b"],
+            "witness": ["example/a", "example/b", "example/a"]
+          },
+          {
+            "status": "new",
+            "modules": ["example/c", "example/d"],
+            "witness": ["example/c", "example/d", "example/c"]
+          }
+        ],
+        "defects": [
+          {
+            "modules": ["example/c", "example/d"],
+            "witness": ["example/c", "example/d", "example/c"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-seeded-cycle",
+      "description": "The seeded c/d cycle is removed while the old a/b cycle remains.",
+      "input": {
+        "base": {
+          "inventory": {
+            "complete": true,
+            "packages": [
+              { "importPath": "example/a", "imports": ["example/b"] },
+              { "importPath": "example/b", "imports": ["example/a"] },
+              { "importPath": "example/c", "imports": ["example/d"] },
+              { "importPath": "example/d", "imports": ["example/c"] }
+            ]
+          },
+          "inScope": ["example/a", "example/b", "example/c", "example/d"],
+          "externalDependencies": []
+        },
+        "head": {
+          "inventory": {
+            "complete": true,
+            "packages": [
+              { "importPath": "example/a", "imports": ["example/b"] },
+              { "importPath": "example/b", "imports": ["example/a"] },
+              { "importPath": "example/c", "imports": [] },
+              { "importPath": "example/d", "imports": [] }
+            ]
+          },
+          "inScope": ["example/a", "example/b", "example/c", "example/d"],
+          "externalDependencies": []
+        }
+      },
+      "expected": {
+        "components": [
+          {
+            "status": "existing",
+            "modules": ["example/a", "example/b"],
+            "witness": ["example/a", "example/b", "example/a"]
+          }
+        ],
+        "defects": []
+      }
+    },
+    {
+      "id": "independent-clean-changes",
+      "description": "Independent acyclic import changes do not create a defect.",
+      "input": {
+        "base": {
+          "inventory": {
+            "complete": true,
+            "packages": [
+              { "importPath": "example/a", "imports": [] },
+              { "importPath": "example/b", "imports": [] }
+            ]
+          },
+          "inScope": ["example/a", "example/b"],
+          "externalDependencies": []
+        },
+        "head": {
+          "inventory": {
+            "complete": true,
+            "packages": [
+              { "importPath": "example/a", "imports": ["example/b"] },
+              { "importPath": "example/b", "imports": [] }
+            ]
+          },
+          "inScope": ["example/a", "example/b"],
+          "externalDependencies": []
+        }
+      },
+      "expected": { "components": [], "defects": [] }
+    },
+    {
+      "id": "unresolved-import-inconclusive",
+      "description": "An unresolved in-scope import makes the comparison inconclusive.",
+      "input": {
+        "base": {
+          "inventory": {
+            "complete": true,
+            "packages": [{ "importPath": "example/a", "imports": [] }]
+          },
+          "inScope": ["example/a"],
+          "externalDependencies": []
+        },
+        "head": {
+          "inventory": {
+            "complete": true,
+            "packages": [{ "importPath": "example/a", "imports": ["example/missing"] }]
+          },
+          "inScope": ["example/a"],
+          "externalDependencies": []
+        }
+      },
+      "expected": { "uncertainty": "inconclusive", "defects": [] }
+    },
+    {
+      "id": "package-error-inconclusive",
+      "description": "A package inventory error prevents a complete comparison.",
+      "input": {
+        "base": {
+          "inventory": {
+            "complete": true,
+            "packages": [{ "importPath": "example/a", "imports": [] }]
+          },
+          "inScope": ["example/a"],
+          "externalDependencies": []
+        },
+        "head": {
+          "inventory": {
+            "complete": true,
+            "packages": [
+              { "importPath": "example/a", "imports": [], "error": "package load failed" }
+            ]
+          },
+          "inScope": ["example/a"],
+          "externalDependencies": []
+        }
+      },
+      "expected": { "uncertainty": "inconclusive", "defects": [] }
+    }
+  ]
+}
