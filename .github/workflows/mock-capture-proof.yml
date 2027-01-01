@@ -1,0 +1,56 @@
+name: Mock capture proof (manual)
+
+# Manual workflow to run the owned snapshot-admission loopback capture integration
+# without triggering the full CI pipeline. Requires no service secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mock-capture-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
+
+jobs:
+  mock-capture-proof:
+    name: Owned mock capture proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter completetech-review --filter @ctr/worker...
+
+      - name: Install disposable fixture PostgreSQL binaries
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
+          fi
+          echo "CTR_TEST_PG_BINDIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+
+      - name: Build worker dependencies
+        run: pnpm exec turbo run build --filter=@ctr/worker^...
+
+      - name: Run owned mock capture proof
+        run: node scripts/mock-capture-proof.mjs
