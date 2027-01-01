@@ -3,7 +3,7 @@
 import {
   agentObservationId,
   seriesObservations,
-  uniqueSeriesObservation,
+  uniqueMatchingSeriesObservation,
   type SeriesObservation,
 } from '../quality/series-reference';
 
@@ -319,7 +319,7 @@ function ObservationDetails({ label, point }: { label: string; point: Observatio
 }
 
 function TrendLink({ observation }: { observation: Observation }) {
-  const match = uniqueSeriesObservation(seriesObservations, observation);
+  const match = uniqueMatchingSeriesObservation(seriesObservations, observation);
   if (!match) return null;
   return (
     <p>
