@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "description": "Fictional normalized checkout and settings flow revisions; labels are authored from the scenario definitions independently of evaluator output.",
+  "revisions": {
+    "seeded-journey-001": {
+      "complete": true,
+      "edges": [
+        {
+          "flowId": "checkout",
+          "sourceState": "start",
+          "action": "continue",
+          "destinationState": "details"
+        },
+        {
+          "flowId": "checkout",
+          "sourceState": "start",
+          "action": "skip",
+          "destinationState": "payment"
+        },
+        {
+          "flowId": "checkout",
+          "sourceState": "details",
+          "action": "continue",
+          "destinationState": "payment"
+        },
+        {
+          "flowId": "checkout",
+          "sourceState": "payment",
+          "action": "submit",
+          "destinationState": "complete"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "start",
+          "action": "open",
+          "destinationState": "profile"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "profile",
+          "action": "save",
+          "destinationState": "saved"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "profile",
+          "action": "save",
+          "destinationState": "review"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "saved",
+          "action": "done",
+          "destinationState": "start"
+        },
+        {
+          "flowId": "account",
+          "sourceState": "start",
+          "action": "continue",
+          "destinationState": "overview"
+        },
+        {
+          "flowId": "account",
+          "sourceState": "overview",
+          "action": "finish",
+          "destinationState": "done"
+        }
+      ]
+    },
+    "corrected-journey-002": {
+      "complete": true,
+      "edges": [
+        {
+          "flowId": "checkout",
+          "sourceState": "start",
+          "action": "continue",
+          "destinationState": "details"
+        },
+        {
+          "flowId": "checkout",
+          "sourceState": "details",
+          "action": "continue",
+          "destinationState": "payment"
+        },
+        {
+          "flowId": "checkout",
+          "sourceState": "payment",
+          "action": "submit",
+          "destinationState": "complete"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "start",
+          "action": "open",
+          "destinationState": "preferences"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "profile",
+          "action": "save",
+          "destinationState": "saved"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "profile",
+          "action": "save",
+          "destinationState": "archived"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "saved",
+          "action": "done",
+          "destinationState": "start"
+        },
+        {
+          "flowId": "account",
+          "sourceState": "start",
+          "action": "continue",
+          "destinationState": "overview"
+        },
+        {
+          "flowId": "account",
+          "sourceState": "overview",
+          "action": "finish",
+          "destinationState": "done"
+        }
+      ]
+    },
+    "clean-journey-003": {
+      "complete": true,
+      "edges": [
+        {
+          "flowId": "checkout",
+          "sourceState": "start",
+          "action": "continue",
+          "destinationState": "details"
+        },
+        {
+          "flowId": "checkout",
+          "sourceState": "details",
+          "action": "continue",
+          "destinationState": "payment"
+        },
+        {
+          "flowId": "checkout",
+          "sourceState": "payment",
+          "action": "submit",
+          "destinationState": "complete"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "start",
+          "action": "open",
+          "destinationState": "preferences"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "profile",
+          "action": "save",
+          "destinationState": "saved"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "profile",
+          "action": "save",
+          "destinationState": "archived"
+        },
+        {
+          "flowId": "settings",
+          "sourceState": "saved",
+          "action": "done",
+          "destinationState": "start"
+        },
+        {
+          "flowId": "account",
+          "sourceState": "start",
+          "action": "continue",
+          "destinationState": "overview"
+        },
+        {
+          "flowId": "account",
+          "sourceState": "overview",
+          "action": "finish",
+          "destinationState": "done"
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "seeded-to-corrected",
+      "beforeRevisionId": "seeded-journey-001",
+      "afterRevisionId": "corrected-journey-002",
+      "expected": [
+        {
+          "code": "removed-transition",
+          "flowId": "checkout",
+          "sourceState": "start",
+          "action": "skip",
+          "destinationState": "payment"
+        },
+        {
+          "code": "changed-destination",
+          "flowId": "settings",
+          "sourceState": "start",
+          "action": "open",
+          "beforeDestination": "profile",
+          "afterDestination": "preferences"
+        },
+        {
+          "code": "removed-alternative",
+          "flowId": "settings",
+          "sourceState": "profile",
+          "action": "save",
+          "destinationState": "review"
+        }
+      ]
+    },
+    {
+      "id": "permuted-seeded-to-corrected",
+      "beforeRevisionId": "seeded-journey-001",
+      "afterRevisionId": "corrected-journey-002",
+      "reverseEdges": true,
+      "expected": [
+        {
+          "code": "removed-transition",
+          "flowId": "checkout",
+          "sourceState": "start",
+          "action": "skip",
+          "destinationState": "payment"
+        },
+        {
+          "code": "changed-destination",
+          "flowId": "settings",
+          "sourceState": "start",
+          "action": "open",
+          "beforeDestination": "profile",
+          "afterDestination": "preferences"
+        },
+        {
+          "code": "removed-alternative",
+          "flowId": "settings",
+          "sourceState": "profile",
+          "action": "save",
+          "destinationState": "review"
+        }
+      ]
+    },
+    {
+      "id": "corrected-to-independent-clean-control",
+      "beforeRevisionId": "corrected-journey-002",
+      "afterRevisionId": "clean-journey-003",
+      "expected": []
+    },
+    {
+      "id": "incomplete-revision-unscored",
+      "beforeRevisionId": "seeded-journey-001",
+      "afterRevisionId": "corrected-journey-002",
+      "beforeComplete": false,
+      "expected": null
+    }
+  ]
+}
