@@ -1,0 +1,131 @@
+{
+  "version": "batch-capacity-crossings-corpus-v1",
+  "cases": [
+    {
+      "id": "paired-headroom-exact-fit",
+      "category": "seeded",
+      "callBudget": 3,
+      "itemCount": 24,
+      "beforeBatchSize": 10,
+      "afterBatchSize": 8,
+      "expectedNewlyExceedsBudget": false,
+      "expected": {
+        "lostCapacity": "6",
+        "beforeSupportedItems": "30",
+        "afterSupportedItems": "24",
+        "beforeSpareItems": "6",
+        "afterSpareItems": "0",
+        "beforeCalls": 3,
+        "afterCalls": 3
+      }
+    },
+    {
+      "id": "paired-headroom-one-item-excess",
+      "category": "seeded",
+      "callBudget": 3,
+      "itemCount": 25,
+      "beforeBatchSize": 10,
+      "afterBatchSize": 8,
+      "expectedNewlyExceedsBudget": true,
+      "expected": {
+        "lostCapacity": "6",
+        "beforeSupportedItems": "30",
+        "afterSupportedItems": "24",
+        "beforeSpareItems": "5",
+        "afterSpareItems": "0",
+        "beforeCalls": 3,
+        "afterCalls": 4
+      }
+    },
+    {
+      "id": "falling-batch-same-calls",
+      "category": "seeded",
+      "callBudget": 3,
+      "itemCount": 10,
+      "beforeBatchSize": 6,
+      "afterBatchSize": 5,
+      "expectedNewlyExceedsBudget": false,
+      "expected": {
+        "lostCapacity": "3",
+        "beforeSupportedItems": "18",
+        "afterSupportedItems": "15",
+        "beforeSpareItems": "8",
+        "afterSpareItems": "5",
+        "beforeCalls": 2,
+        "afterCalls": 2
+      }
+    },
+    {
+      "id": "already-over-budget-does-not-newly-cross",
+      "category": "clean",
+      "callBudget": 3,
+      "itemCount": 25,
+      "beforeBatchSize": 8,
+      "afterBatchSize": 7,
+      "expectedNewlyExceedsBudget": false,
+      "expected": {
+        "lostCapacity": "3",
+        "beforeSupportedItems": "24",
+        "afterSupportedItems": "21",
+        "beforeSpareItems": "0",
+        "afterSpareItems": "0",
+        "beforeCalls": 4,
+        "afterCalls": 4
+      }
+    },
+    {
+      "id": "missing-workload-is-unknown",
+      "category": "unknown",
+      "callBudget": 3,
+      "itemCount": null,
+      "beforeBatchSize": 10,
+      "afterBatchSize": 8,
+      "expectedNewlyExceedsBudget": null,
+      "expected": {
+        "lostCapacity": "6",
+        "beforeSupportedItems": "30",
+        "afterSupportedItems": "24",
+        "beforeSpareItems": null,
+        "afterSpareItems": null,
+        "beforeCalls": null,
+        "afterCalls": null
+      }
+    },
+    {
+      "id": "measured-zero-workload",
+      "category": "clean",
+      "callBudget": 3,
+      "itemCount": 0,
+      "beforeBatchSize": 10,
+      "afterBatchSize": 8,
+      "expectedNewlyExceedsBudget": false,
+      "expected": {
+        "lostCapacity": "6",
+        "beforeSupportedItems": "30",
+        "afterSupportedItems": "24",
+        "beforeSpareItems": "30",
+        "afterSpareItems": "24",
+        "beforeCalls": 0,
+        "afterCalls": 0
+      }
+    },
+    {
+      "id": "exact-product-beyond-safe-integer",
+      "category": "clean",
+      "callBudget": 1000000000,
+      "itemCount": 9007199254740991,
+      "beforeBatchSize": 10000000,
+      "afterBatchSize": 9999999,
+      "expectedNewlyExceedsBudget": false,
+      "expected": {
+        "lostCapacity": "1000000000",
+        "beforeSupportedItems": "10000000000000000",
+        "afterSupportedItems": "9999999000000000",
+        "beforeSpareItems": "992800745259009",
+        "afterSpareItems": "992799745259009",
+        "beforeCalls": 900719926,
+        "afterCalls": 900720016
+      }
+    }
+  ]
+}
