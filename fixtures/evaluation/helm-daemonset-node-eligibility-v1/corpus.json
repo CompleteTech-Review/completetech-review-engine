@@ -1,0 +1,381 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "helm-daemonset-node-eligibility-v1",
+  "scope": "Synthetic explicit node identities and labels; equality nodeSelector matching only.",
+  "cases": [
+    {
+      "id": "selector-value-defect",
+      "before": {
+        "chart": {
+          "name": "synthetic",
+          "version": "1.0.0"
+        },
+        "renderRevision": "defect-before",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/agent.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "DaemonSet",
+                "name": "agent",
+                "namespace": "ops"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "synthetic",
+            "version": "1.0.0"
+          },
+          "renderRevision": "defect-before",
+          "report": []
+        },
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "agent",
+            "namespace": "ops",
+            "source": {
+              "templatePath": "templates/agent.yaml",
+              "documentIndex": 0
+            },
+            "nodeSelector": {
+              "pool": "blue"
+            },
+            "unsupportedPlacement": false
+          }
+        ]
+      },
+      "after": {
+        "chart": {
+          "name": "synthetic",
+          "version": "1.0.0"
+        },
+        "renderRevision": "defect-after",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/agent.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "DaemonSet",
+                "name": "agent",
+                "namespace": "ops"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "synthetic",
+            "version": "1.0.0"
+          },
+          "renderRevision": "defect-after",
+          "report": []
+        },
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "agent",
+            "namespace": "ops",
+            "source": {
+              "templatePath": "templates/agent.yaml",
+              "documentIndex": 0
+            },
+            "nodeSelector": {
+              "pool": "green"
+            },
+            "unsupportedPlacement": false
+          }
+        ]
+      },
+      "inventory": {
+        "complete": true,
+        "nodes": [
+          {
+            "id": "node-a",
+            "labels": {
+              "pool": "blue"
+            }
+          },
+          {
+            "id": "node-b",
+            "labels": {
+              "pool": "green"
+            }
+          },
+          {
+            "id": "node-c",
+            "labels": {}
+          }
+        ]
+      },
+      "expected": [
+        {
+          "workload": {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "agent",
+            "namespace": "ops",
+            "templatePath": "templates/agent.yaml",
+            "documentIndex": 0
+          },
+          "lostNodeIds": ["node-a"],
+          "gainedNodeIds": ["node-b"],
+          "newlyUnmatchedKeys": []
+        }
+      ],
+      "unknown": false
+    },
+    {
+      "id": "clean-empty-selector",
+      "before": {
+        "chart": {
+          "name": "synthetic",
+          "version": "1.0.0"
+        },
+        "renderRevision": "clean-before",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/agent.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "DaemonSet",
+                "name": "agent",
+                "namespace": "ops"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "synthetic",
+            "version": "1.0.0"
+          },
+          "renderRevision": "clean-before",
+          "report": []
+        },
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "agent",
+            "namespace": "ops",
+            "source": {
+              "templatePath": "templates/agent.yaml",
+              "documentIndex": 0
+            },
+            "nodeSelector": {},
+            "unsupportedPlacement": false
+          }
+        ]
+      },
+      "after": {
+        "chart": {
+          "name": "synthetic",
+          "version": "1.0.0"
+        },
+        "renderRevision": "clean-after",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/agent.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "DaemonSet",
+                "name": "agent",
+                "namespace": "ops"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "synthetic",
+            "version": "1.0.0"
+          },
+          "renderRevision": "clean-after",
+          "report": []
+        },
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "agent",
+            "namespace": "ops",
+            "source": {
+              "templatePath": "templates/agent.yaml",
+              "documentIndex": 0
+            },
+            "nodeSelector": {},
+            "unsupportedPlacement": false
+          }
+        ]
+      },
+      "inventory": {
+        "complete": true,
+        "nodes": [
+          {
+            "id": "node-a",
+            "labels": {
+              "pool": "blue"
+            }
+          },
+          {
+            "id": "node-b",
+            "labels": {
+              "pool": "green"
+            }
+          },
+          {
+            "id": "node-c",
+            "labels": {}
+          }
+        ]
+      },
+      "expected": [
+        {
+          "workload": {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "agent",
+            "namespace": "ops",
+            "templatePath": "templates/agent.yaml",
+            "documentIndex": 0
+          },
+          "lostNodeIds": [],
+          "gainedNodeIds": [],
+          "newlyUnmatchedKeys": []
+        }
+      ],
+      "unknown": false
+    },
+    {
+      "id": "incomplete-node-inventory",
+      "before": {
+        "chart": {
+          "name": "synthetic",
+          "version": "1.0.0"
+        },
+        "renderRevision": "unknown-before",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/agent.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "DaemonSet",
+                "name": "agent",
+                "namespace": "ops"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "synthetic",
+            "version": "1.0.0"
+          },
+          "renderRevision": "unknown-before",
+          "report": []
+        },
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "agent",
+            "namespace": "ops",
+            "source": {
+              "templatePath": "templates/agent.yaml",
+              "documentIndex": 0
+            },
+            "nodeSelector": {},
+            "unsupportedPlacement": false
+          }
+        ]
+      },
+      "after": {
+        "chart": {
+          "name": "synthetic",
+          "version": "1.0.0"
+        },
+        "renderRevision": "unknown-after",
+        "completeness": "incomplete",
+        "templates": [
+          {
+            "path": "templates/agent.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "DaemonSet",
+                "name": "agent",
+                "namespace": "ops"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "synthetic",
+            "version": "1.0.0"
+          },
+          "renderRevision": "unknown-after",
+          "report": []
+        },
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "agent",
+            "namespace": "ops",
+            "source": {
+              "templatePath": "templates/agent.yaml",
+              "documentIndex": 0
+            },
+            "nodeSelector": {},
+            "unsupportedPlacement": false
+          }
+        ]
+      },
+      "inventory": {
+        "complete": false,
+        "nodes": [
+          {
+            "id": "node-a",
+            "labels": {
+              "pool": "blue"
+            }
+          },
+          {
+            "id": "node-b",
+            "labels": {
+              "pool": "green"
+            }
+          },
+          {
+            "id": "node-c",
+            "labels": {}
+          }
+        ]
+      },
+      "expected": [],
+      "unknown": true
+    }
+  ]
+}
