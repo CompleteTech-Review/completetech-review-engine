@@ -615,7 +615,7 @@ describe('structured output parsing', () => {
 
 describe('async schema rejection in a separate process', () => {
   it('rejects unsafe compositions before callbacks run without leaking model text', () => {
-    const sourceUrl = new URL('../src/provider.ts', import.meta.url).href;
+    const sourceUrl = new URL('../dist/provider.js', import.meta.url).href;
     const packageRoot = fileURLToPath(new URL('..', import.meta.url));
     const script = `
       import { z } from 'zod';

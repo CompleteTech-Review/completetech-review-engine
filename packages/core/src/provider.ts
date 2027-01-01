@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { checkStructuredJsonMemberUniqueness } from './structured-json-member-uniqueness.js';
 
 /**
  * Provider adapter port for model inference.
@@ -510,7 +511,8 @@ function compileStructuredSchema<T>(
  * Parse model text as JSON and validate it against the requested schema.
  *
  * Unsupported declarations fail with `invalid_request` before evaluating callbacks.
- * Malformed JSON and validation failures produce `output_invalid` without model text.
+ * Duplicate decoded object member names, excessive nesting depth, malformed JSON, and
+ * validation failures produce `output_invalid` without model text.
  * The supported declarative subset is compiled into a fresh schema before parsing.
  */
 export async function parseStructuredOutput<T>(
@@ -519,6 +521,10 @@ export async function parseStructuredOutput<T>(
   text: string,
 ): Promise<T> {
   const compiled = compileStructuredSchema(provider, schema);
+  const memberCheck = checkStructuredJsonMemberUniqueness(text);
+  if (memberCheck === 'duplicate' || memberCheck === 'depth_exceeded') {
+    throw new ProviderError({ kind: 'output_invalid', provider });
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text) as unknown;
