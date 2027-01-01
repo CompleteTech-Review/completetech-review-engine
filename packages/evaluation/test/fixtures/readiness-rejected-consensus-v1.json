@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "profile": "readiness-policy-v1",
+  "provenance": "independently-authored-synthetic",
+  "cases": [
+    {
+      "id": "pass-control",
+      "class": "pass",
+      "input": {
+        "finding": "none",
+        "requiredWork": "completed",
+        "consensus": [],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "approved",
+        "checkConclusion": "success",
+        "reviewEvent": "APPROVE",
+        "completion": "complete",
+        "blocking": false,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "advisory-rejected-only",
+      "class": "advisory",
+      "input": {
+        "finding": "advisory",
+        "requiredWork": "completed",
+        "consensus": ["rejected"],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "approved_with_notes",
+        "checkConclusion": "success",
+        "reviewEvent": "COMMENT",
+        "completion": "complete",
+        "blocking": false,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "advisory-accepted-then-rejected",
+      "class": "advisory",
+      "input": {
+        "finding": "advisory",
+        "requiredWork": "completed",
+        "consensus": ["accepted", "rejected"],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "approved_with_notes",
+        "checkConclusion": "success",
+        "reviewEvent": "COMMENT",
+        "completion": "complete",
+        "blocking": false,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "advisory-rejected-then-accepted",
+      "class": "advisory",
+      "input": {
+        "finding": "advisory",
+        "requiredWork": "completed",
+        "consensus": ["rejected", "accepted"],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "approved_with_notes",
+        "checkConclusion": "success",
+        "reviewEvent": "COMMENT",
+        "completion": "complete",
+        "blocking": false,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "advisory-inconclusive-then-rejected",
+      "class": "inconclusive",
+      "input": {
+        "finding": "advisory",
+        "requiredWork": "completed",
+        "consensus": ["inconclusive", "rejected"],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "disputed",
+        "checkConclusion": "action_required",
+        "reviewEvent": "COMMENT",
+        "completion": "awaiting_human",
+        "blocking": true,
+        "requiresHuman": true
+      }
+    },
+    {
+      "id": "blocker-rejected-only",
+      "class": "block",
+      "input": {
+        "finding": "blocker",
+        "requiredWork": "completed",
+        "consensus": ["rejected"],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "changes_requested",
+        "checkConclusion": "failure",
+        "reviewEvent": "REQUEST_CHANGES",
+        "completion": "complete",
+        "blocking": true,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "blocker-accepted-then-rejected",
+      "class": "block",
+      "input": {
+        "finding": "blocker",
+        "requiredWork": "completed",
+        "consensus": ["accepted", "rejected"],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "changes_requested",
+        "checkConclusion": "failure",
+        "reviewEvent": "REQUEST_CHANGES",
+        "completion": "complete",
+        "blocking": true,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "blocker-rejected-then-accepted",
+      "class": "block",
+      "input": {
+        "finding": "blocker",
+        "requiredWork": "completed",
+        "consensus": ["rejected", "accepted"],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "changes_requested",
+        "checkConclusion": "failure",
+        "reviewEvent": "REQUEST_CHANGES",
+        "completion": "complete",
+        "blocking": true,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "blocker-inconclusive-then-rejected",
+      "class": "inconclusive",
+      "input": {
+        "finding": "blocker",
+        "requiredWork": "completed",
+        "consensus": ["inconclusive", "rejected"],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "changes_requested",
+        "checkConclusion": "failure",
+        "reviewEvent": "REQUEST_CHANGES",
+        "completion": "complete",
+        "blocking": true,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "missing-required-work",
+      "class": "fail_closed",
+      "input": {
+        "finding": "blocker",
+        "requiredWork": "missing_tool",
+        "consensus": [],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "incomplete",
+        "checkConclusion": "action_required",
+        "reviewEvent": "COMMENT",
+        "completion": "incomplete",
+        "blocking": true,
+        "requiresHuman": true
+      }
+    }
+  ]
+}
