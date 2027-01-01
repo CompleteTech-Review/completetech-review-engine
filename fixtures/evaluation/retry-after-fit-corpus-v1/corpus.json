@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-server-delay-overrun",
+      "input": {
+        "source": {
+          "repository": "retry-fixture",
+          "revision": "seeded-r1",
+          "path": "src/client.ts",
+          "line": 18
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "elapsedMs": 100,
+        "backoffDelayMs": 25,
+        "minRetryDelayMs": 100,
+        "perAttemptMs": 60,
+        "deadlineMs": 250
+      },
+      "labels": {
+        "deadlineOverruns": [
+          {
+            "source": {
+              "repository": "retry-fixture",
+              "revision": "seeded-r1",
+              "path": "src/client.ts",
+              "line": 18
+            },
+            "reason": "deadline-exceeded",
+            "delaySource": "min-retry-delay",
+            "remainingBudgetMs": 0
+          }
+        ],
+        "exhaustion": []
+      },
+      "expectedCheck": {
+        "status": "exceeds",
+        "delaySource": "min-retry-delay",
+        "remainingBudgetMs": 0
+      }
+    },
+    {
+      "id": "corrected-server-delay-fits",
+      "input": {
+        "source": {
+          "repository": "retry-fixture",
+          "revision": "corrected-r2",
+          "path": "src/client.ts",
+          "line": 18
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "elapsedMs": 100,
+        "backoffDelayMs": 25,
+        "minRetryDelayMs": 40,
+        "perAttemptMs": 60,
+        "deadlineMs": 250
+      },
+      "labels": { "deadlineOverruns": [], "exhaustion": [] },
+      "expectedCheck": {
+        "status": "fits",
+        "delaySource": "min-retry-delay",
+        "remainingBudgetMs": 50
+      }
+    },
+    {
+      "id": "clean-backoff-dominant",
+      "input": {
+        "source": {
+          "repository": "retry-fixture",
+          "revision": "clean-r3",
+          "path": "src/client.ts",
+          "line": 31
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "elapsedMs": 100,
+        "backoffDelayMs": 50,
+        "minRetryDelayMs": 20,
+        "perAttemptMs": 60,
+        "deadlineMs": 250
+      },
+      "labels": { "deadlineOverruns": [], "exhaustion": [] },
+      "expectedCheck": { "status": "fits", "delaySource": "backoff", "remainingBudgetMs": 40 }
+    },
+    {
+      "id": "clean-tied-exact-fit",
+      "input": {
+        "source": {
+          "repository": "retry-fixture",
+          "revision": "clean-r3",
+          "path": "src/client.ts",
+          "line": 44
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "elapsedMs": 100,
+        "backoffDelayMs": 30,
+        "minRetryDelayMs": 30,
+        "perAttemptMs": 60,
+        "deadlineMs": 190
+      },
+      "labels": { "deadlineOverruns": [], "exhaustion": [] },
+      "expectedCheck": { "status": "fits", "delaySource": "tied", "remainingBudgetMs": 0 }
+    },
+    {
+      "id": "clean-exhausted-attempt-limit",
+      "input": {
+        "source": {
+          "repository": "retry-fixture",
+          "revision": "clean-r3",
+          "path": "src/client.ts",
+          "line": 57
+        },
+        "attemptsUsed": 3,
+        "totalAttempts": 3
+      },
+      "labels": {
+        "deadlineOverruns": [],
+        "exhaustion": [
+          {
+            "source": {
+              "repository": "retry-fixture",
+              "revision": "clean-r3",
+              "path": "src/client.ts",
+              "line": 57
+            },
+            "reason": "attempts-exhausted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unavailable-duration-unscored",
+      "input": {
+        "source": {
+          "repository": "retry-fixture",
+          "revision": "clean-r3",
+          "path": "src/client.ts",
+          "line": 66
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "elapsedMs": 100,
+        "backoffDelayMs": 25,
+        "minRetryDelayMs": null,
+        "perAttemptMs": 60,
+        "deadlineMs": 250
+      },
+      "labels": { "deadlineOverruns": [], "exhaustion": [] },
+      "unscoredReason": "missing-evidence"
+    }
+  ]
+}
