@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "profile": "readiness-policy-v1",
+  "provenance": "independently-authored-synthetic",
+  "cases": [
+    {
+      "id": "inferred-comment-preview",
+      "class": "pass",
+      "input": {
+        "finding": "model_inferred_blocker",
+        "requiredWork": "completed",
+        "consensus": [],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "comment_only"
+      },
+      "expected": {
+        "workflowState": "approved_with_notes",
+        "checkConclusion": "success",
+        "reviewEvent": "COMMENT",
+        "completion": "complete",
+        "blocking": false,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "static-comment-preview",
+      "class": "block",
+      "input": {
+        "finding": "blocker",
+        "requiredWork": "completed",
+        "consensus": [],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "comment_only"
+      },
+      "expected": {
+        "workflowState": "changes_requested",
+        "checkConclusion": "failure",
+        "reviewEvent": "COMMENT",
+        "completion": "complete",
+        "blocking": true,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "inferred-state-driven-preview",
+      "class": "pass",
+      "input": {
+        "finding": "model_inferred_blocker",
+        "requiredWork": "completed",
+        "consensus": [],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "approved_with_notes",
+        "checkConclusion": "success",
+        "reviewEvent": "COMMENT",
+        "completion": "complete",
+        "blocking": false,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "static-state-driven-preview",
+      "class": "block",
+      "input": {
+        "finding": "blocker",
+        "requiredWork": "completed",
+        "consensus": [],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "state_driven"
+      },
+      "expected": {
+        "workflowState": "changes_requested",
+        "checkConclusion": "failure",
+        "reviewEvent": "REQUEST_CHANGES",
+        "completion": "complete",
+        "blocking": true,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "inferred-dispute-keeps-incomplete-work",
+      "class": "inconclusive",
+      "input": {
+        "finding": "model_inferred_blocker",
+        "requiredWork": "missing_specialist",
+        "consensus": ["inconclusive"],
+        "failureMode": "fail_open",
+        "reviewEventPolicy": "comment_only"
+      },
+      "expected": {
+        "workflowState": "incomplete",
+        "checkConclusion": "action_required",
+        "reviewEvent": "COMMENT",
+        "completion": "incomplete",
+        "blocking": true,
+        "requiresHuman": true
+      }
+    },
+    {
+      "id": "advisory-static-comment",
+      "class": "advisory",
+      "input": {
+        "finding": "advisory",
+        "requiredWork": "completed",
+        "consensus": [],
+        "failureMode": "fail_closed",
+        "reviewEventPolicy": "comment_only"
+      },
+      "expected": {
+        "workflowState": "approved_with_notes",
+        "checkConclusion": "success",
+        "reviewEvent": "COMMENT",
+        "completion": "complete",
+        "blocking": false,
+        "requiresHuman": false
+      }
+    },
+    {
+      "id": "failed-required-work",
+      "class": "fail_closed",
+      "input": {
+        "finding": "none",
+        "requiredWork": "failed_specialist",
+        "consensus": [],
+        "failureMode": "fail_open",
+        "reviewEventPolicy": "comment_only"
+      },
+      "expected": {
+        "workflowState": "failed",
+        "checkConclusion": "failure",
+        "reviewEvent": "COMMENT",
+        "completion": "failed",
+        "blocking": true,
+        "requiresHuman": false
+      }
+    }
+  ]
+}
