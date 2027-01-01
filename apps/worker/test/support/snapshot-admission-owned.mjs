@@ -172,7 +172,10 @@ async function respond(request, response) {
   const activeFiles = state.files ?? files;
   const activeDiff = state.diff ?? diff;
   const root = `/repos/${state.seed.owner}/${state.seed.repo}`;
-  if (url.pathname === `${root}/pulls/7`) {
+  const pullPath = url.pathname.startsWith(`${root}/pulls/`)
+    ? Number(url.pathname.slice(`${root}/pulls/`.length))
+    : NaN;
+  if (pullPath === 7 || pullPath === 8) {
     assert.equal(request.headers.accept, 'application/vnd.github+json');
     state.pullReads++;
     if (state.cancelOnPull && state.pullReads === 2) {
@@ -181,8 +184,11 @@ async function respond(request, response) {
       cancel();
     }
     json({
-      number: 7,
-      title: 'Acquired authoritative PR title',
+      number: pullPath,
+      title:
+        pullPath === 7
+          ? 'Acquired authoritative PR title'
+          : 'Second distinct PR with identical head',
       user: { login: 'actual-github-author' },
       state: 'open',
       merged: false,
@@ -191,7 +197,7 @@ async function respond(request, response) {
       base: { sha: state.baseSha, ref: 'main', repo: { id: state.seed.githubRepositoryId } },
       head: {
         sha: state.staleAt && state.pullReads >= state.staleAt ? 'f'.repeat(40) : headSha,
-        ref: 'feature/captured-head',
+        ref: pullPath === 7 ? 'feature/captured-head' : 'feature/second-captured-head',
       },
     });
     return;
@@ -252,12 +258,50 @@ function mockConfiguration(seed) {
   assert.ok(result);
   return result;
 }
-const input = (seed) => ({
+const input = (seed, pullNumber = 7) => ({
   app: seed.app,
   repositoryId: seed.repositoryId,
-  pullNumber: 7,
+  pullNumber,
   expectedHeadSha: headSha,
 });
+function assertPersistedPublication(evidenceRow, expected) {
+  const independentReviewId = createHash('sha256')
+    .update(
+      [
+        expected.tenantId,
+        expected.repository.toLowerCase(),
+        String(expected.pullRequestNumber),
+        expected.headSha,
+      ].join(':'),
+    )
+    .digest('hex')
+    .slice(0, 32);
+  assert.equal(expected.reviewId, independentReviewId);
+  assert.equal(evidenceRow.review_run_id, expected.runId);
+  assert.equal(evidenceRow.evidence_digest, expected.evidenceDigest);
+  assert.equal(evidenceRow.outcome.result.execution.status, 'completed');
+  assert.equal(evidenceRow.outcome.result.findings.length, 0);
+  const publication = evidenceRow.outcome.publication;
+  assert.equal(publication.dryRun, true);
+  assert.deepEqual(publication.writes, []);
+  assert.equal(publication.runId, independentReviewId);
+  assert.equal(publication.headSha, expected.headSha);
+  assert.equal(publication.repository, expected.repository);
+  assert.equal(publication.pullRequestNumber, expected.pullRequestNumber);
+  assert.equal(publication.reviewEventPolicy, 'comment_only');
+  assert.equal(publication.summary.reviewKey, `run:${independentReviewId}`);
+  assert.equal(publication.summary.runId, independentReviewId);
+  assert.equal(publication.summary.headSha, expected.headSha);
+  assert.equal(publication.summary.reviewEvent, 'COMMENT');
+  assert.equal(publication.summary.reviewEventPolicy, 'comment_only');
+  assert.equal(publication.summary.checkConclusion, 'success');
+  assert.equal(publication.review.event, 'COMMENT');
+  assert.equal(publication.review.commit_id, expected.headSha);
+  assert.equal(publication.check.name, 'CompleteTech Review');
+  assert.equal(publication.check.head_sha, expected.headSha);
+  assert.equal(publication.check.status, 'completed');
+  assert.equal(publication.check.conclusion, 'success');
+}
 async function transport(input, options) {
   const url = new URL(String(input));
   assert.ok(safePath(url));
@@ -431,16 +475,20 @@ try {
       [first.admission.runId],
     )
   ).rows[0];
-  assert.equal(evidence.evidence_digest, first.execution.evidenceDigest);
+  assertPersistedPublication(evidence, {
+    tenantId: seed.tenantId,
+    runId: first.admission.runId,
+    reviewId: first.execution.reviewId,
+    evidenceDigest: first.execution.evidenceDigest,
+    headSha,
+    repository: `${seed.owner}/${seed.repo}`,
+    pullRequestNumber: 7,
+  });
   assert.deepEqual(
     evidence.input_document.files,
     files.map((file) => ({ path: file.filename, content: file.content })),
   );
   assert.deepEqual(evidence.input_document.sourceFiles, saved.files);
-  assert.equal(evidence.outcome.result.execution.status, 'completed');
-  assert.equal(evidence.outcome.publication.dryRun, true);
-  assert.deepEqual(evidence.outcome.publication.writes, []);
-  assert.equal(evidence.outcome.result.findings.length, 0);
   const again = await service(seed).admitAndExecuteMock(
     input(seed),
     mockConfiguration(seed),
@@ -464,6 +512,94 @@ try {
     [classified],
   );
   assert.equal(await count('review_execution_evidence', seed.tenantId), 1);
+  const replayedEvidenceRows = (
+    await fixture.postgres.admin.query(
+      `SELECT * FROM ${fixture.table('review_execution_evidence')} WHERE tenant_id=$1 AND review_run_id=$2`,
+      [seed.tenantId, first.admission.runId],
+    )
+  ).rows;
+  assert.equal(replayedEvidenceRows.length, 1);
+  assertPersistedPublication(replayedEvidenceRows[0], {
+    tenantId: seed.tenantId,
+    runId: first.admission.runId,
+    reviewId: again.execution.reviewId,
+    evidenceDigest: first.execution.evidenceDigest,
+    headSha,
+    repository: `${seed.owner}/${seed.repo}`,
+    pullRequestNumber: 7,
+  });
+  assert.deepEqual(replayedEvidenceRows[0].outcome, evidence.outcome);
+
+  // Two distinct PRs in the same repository sharing the exact same head SHA:
+  // a join on SHA (or repo + SHA) alone cannot distinguish their receipts.
+  const sameHeadSeed = await fixture.seedBinding();
+  register(sameHeadSeed);
+  const firstPr = await service(sameHeadSeed).admitAndExecuteMock(
+    input(sameHeadSeed, 7),
+    mockConfiguration(sameHeadSeed),
+    fixture.database,
+  );
+  const secondPr = await service(sameHeadSeed).admitAndExecuteMock(
+    input(sameHeadSeed, 8),
+    mockConfiguration(sameHeadSeed),
+    fixture.database,
+  );
+  assert.notEqual(firstPr.admission.runId, secondPr.admission.runId);
+  assert.notEqual(firstPr.admission.snapshotId, secondPr.admission.snapshotId);
+  assert.notEqual(firstPr.execution.reviewId, secondPr.execution.reviewId);
+  assert.equal(firstPr.admission.pullNumber, 7);
+  assert.equal(secondPr.admission.pullNumber, 8);
+  assert.equal(firstPr.admission.headSha, headSha);
+  assert.equal(secondPr.admission.headSha, headSha);
+  const secondPrReplay = await service(sameHeadSeed).admitAndExecuteMock(
+    input(sameHeadSeed, 8),
+    mockConfiguration(sameHeadSeed),
+    fixture.database,
+  );
+  assert.equal(secondPrReplay.admission.runId, secondPr.admission.runId);
+  assert.equal(secondPrReplay.admission.replayed, true);
+  assert.equal(secondPrReplay.execution.replayed, true);
+  assert.equal(secondPrReplay.execution.evidenceDigest, secondPr.execution.evidenceDigest);
+  const firstPrReplay = await service(sameHeadSeed).admitAndExecuteMock(
+    input(sameHeadSeed, 7),
+    mockConfiguration(sameHeadSeed),
+    fixture.database,
+  );
+  assert.equal(firstPrReplay.admission.runId, firstPr.admission.runId);
+  assert.equal(firstPrReplay.admission.replayed, true);
+  assert.equal(firstPrReplay.execution.replayed, true);
+  assert.equal(firstPrReplay.execution.evidenceDigest, firstPr.execution.evidenceDigest);
+  assert.equal(await count('pull_requests', sameHeadSeed.tenantId), 2);
+  assert.equal(await count('commit_snapshots', sameHeadSeed.tenantId), 2);
+  assert.equal(await count('review_runs', sameHeadSeed.tenantId), 2);
+  assert.equal(await count('review_execution_evidence', sameHeadSeed.tenantId), 2);
+  for (const [admitted, pullNumber] of [
+    [firstPr, 7],
+    [secondPr, 8],
+  ]) {
+    const receiptRows = (
+      await fixture.postgres.admin.query(
+        `SELECT * FROM ${fixture.table('review_execution_evidence')} WHERE tenant_id=$1 AND review_run_id=$2`,
+        [sameHeadSeed.tenantId, admitted.admission.runId],
+      )
+    ).rows;
+    assert.equal(receiptRows.length, 1);
+    assertPersistedPublication(receiptRows[0], {
+      tenantId: sameHeadSeed.tenantId,
+      runId: admitted.admission.runId,
+      reviewId: admitted.execution.reviewId,
+      evidenceDigest: admitted.execution.evidenceDigest,
+      headSha,
+      repository: `${sameHeadSeed.owner}/${sameHeadSeed.repo}`,
+      pullRequestNumber: pullNumber,
+    });
+  }
+  const remoteWrites = callTrail.filter(
+    (entry) =>
+      !entry.startsWith('GET ') &&
+      !/^POST \/app\/installations\/[1-9][0-9]*\/access_tokens /.test(entry),
+  );
+  assert.deepEqual(remoteWrites, []);
 
   // Join the real admitted reader, encrypted shared context repository and
   // mock executor with a controlled local KeyService. This key double models
