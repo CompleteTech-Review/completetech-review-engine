@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "similar-rule-filenames",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "inventory": {
+        "complete": true,
+        "paths": ["alerts/team-a/rules.yml", "alerts/team-b/rules.yml"]
+      },
+      "invocation": {
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "executed",
+        "toolVersion": "2.54.0",
+        "files": [
+          { "path": "alerts/team-a/rules.yml", "diagnostics": [] },
+          {
+            "path": "alerts/team-b/rules.yml",
+            "diagnostics": [
+              {
+                "rule": "BadExpr",
+                "message": "synthetic invalid expression",
+                "location": { "line": 17, "column": 4 }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "files": [
+          { "path": "alerts/team-a/rules.yml", "status": "checked", "diagnostics": [] },
+          {
+            "path": "alerts/team-b/rules.yml",
+            "status": "checked",
+            "diagnostics": [
+              {
+                "rule": "BadExpr",
+                "message": "synthetic invalid expression",
+                "location": { "line": 17, "column": 4 }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-rerun",
+      "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "inventory": { "complete": true, "paths": ["rules/api.yml", "rules/worker.yml"] },
+      "invocation": {
+        "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "status": "executed",
+        "toolVersion": "2.54.0",
+        "files": [
+          { "path": "rules/api.yml", "diagnostics": [] },
+          { "path": "rules/worker.yml", "diagnostics": [] }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "files": [
+          { "path": "rules/api.yml", "status": "checked", "diagnostics": [] },
+          { "path": "rules/worker.yml", "status": "checked", "diagnostics": [] }
+        ]
+      }
+    },
+    {
+      "id": "missing-file-output",
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+      "inventory": { "complete": true, "paths": ["rules/api.yml", "rules/worker.yml"] },
+      "invocation": {
+        "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+        "status": "executed",
+        "toolVersion": "2.54.0",
+        "files": [
+          {
+            "path": "rules/api.yml",
+            "diagnostics": [
+              {
+                "rule": "MissingLabel",
+                "message": "synthetic missing label",
+                "location": { "line": 6 }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "incomplete",
+        "files": [
+          {
+            "path": "rules/api.yml",
+            "status": "checked",
+            "diagnostics": [
+              {
+                "rule": "MissingLabel",
+                "message": "synthetic missing label",
+                "location": { "line": 6 }
+              }
+            ]
+          },
+          { "path": "rules/worker.yml", "status": "missing-output", "diagnostics": [] }
+        ]
+      }
+    },
+    {
+      "id": "conflicting-file-reports",
+      "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+      "inventory": { "complete": true, "paths": ["rules/api.yml", "rules/worker.yml"] },
+      "invocation": {
+        "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+        "status": "executed",
+        "toolVersion": "2.54.0",
+        "files": [
+          {
+            "path": "rules/api.yml",
+            "diagnostics": [{ "rule": "FirstReport", "message": "synthetic first report" }]
+          },
+          { "path": "rules/api.yml", "diagnostics": [] },
+          { "path": "rules/worker.yml", "diagnostics": [] }
+        ]
+      },
+      "expected": {
+        "status": "incomplete",
+        "files": [
+          { "path": "rules/api.yml", "status": "conflict", "diagnostics": [] },
+          { "path": "rules/worker.yml", "status": "checked", "diagnostics": [] }
+        ]
+      }
+    },
+    {
+      "id": "stale-revision",
+      "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "inventory": { "complete": true, "paths": ["rules/api.yml"] },
+      "invocation": {
+        "headSha": "ffffffffffffffffffffffffffffffffffffffff",
+        "status": "executed",
+        "toolVersion": "2.54.0",
+        "files": [{ "path": "rules/api.yml", "diagnostics": [] }]
+      },
+      "expected": { "unavailable": "stale-revision" }
+    },
+    {
+      "id": "skipped-execution",
+      "headSha": "1111111111111111111111111111111111111111",
+      "inventory": { "complete": true, "paths": ["rules/api.yml", "rules/worker.yml"] },
+      "invocation": {
+        "headSha": "1111111111111111111111111111111111111111",
+        "status": "skipped",
+        "files": []
+      },
+      "expected": {
+        "status": "skipped",
+        "files": [
+          { "path": "rules/api.yml", "status": "not-run", "diagnostics": [] },
+          { "path": "rules/worker.yml", "status": "not-run", "diagnostics": [] }
+        ]
+      }
+    },
+    {
+      "id": "failed-empty-invocation",
+      "headSha": "2222222222222222222222222222222222222222",
+      "inventory": { "complete": true, "paths": ["rules/api.yml", "rules/worker.yml"] },
+      "invocation": {
+        "headSha": "2222222222222222222222222222222222222222",
+        "status": "failed",
+        "files": []
+      },
+      "expected": {
+        "status": "failed",
+        "files": [
+          { "path": "rules/api.yml", "status": "not-run", "diagnostics": [] },
+          { "path": "rules/worker.yml", "status": "not-run", "diagnostics": [] }
+        ]
+      }
+    }
+  ]
+}
