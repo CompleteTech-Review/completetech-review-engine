@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-array-switch",
+      "label": "defect",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/x-www-form-urlencoded": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "tags": { "type": "array", "items": { "type": "string" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/x-www-form-urlencoded": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "tags": { "type": "array", "items": { "type": "string" } } }
+                    },
+                    "encoding": { "tags": { "style": "form", "explode": false } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "form-array-serialization-changed",
+          "path": "/items",
+          "method": "post",
+          "property": "tags",
+          "previous": { "style": "form", "explode": true, "mode": "repeated" },
+          "current": { "style": "form", "explode": false, "mode": "joined" },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "independent-clean-revision",
+      "label": "clean",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/items": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/x-www-form-urlencoded": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "tags": { "type": "array", "items": { "type": "string" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/items": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/x-www-form-urlencoded": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "tags": { "type": "array", "items": { "type": "string" } },
+                        "extra": { "type": "string" }
+                      }
+                    },
+                    "encoding": { "tags": { "style": "form", "explode": true } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unresolved-array-reference",
+      "label": "unknown",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/x-www-form-urlencoded": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "tags": { "type": "array", "items": { "type": "string" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/x-www-form-urlencoded": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "tags": { "$ref": "#/components/schemas/Tags" } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
