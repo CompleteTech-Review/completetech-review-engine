@@ -1,0 +1,586 @@
+{
+  "corpusId": "plural-context-product-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "contexts": ["owner", "guest"],
+  "categories": { "en": ["one", "other"], "ar": ["zero", "one", "two", "few", "many", "other"] },
+  "cases": [
+    {
+      "id": "guest-gap",
+      "families": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        },
+        {
+          "locale": "en",
+          "namespace": "archive",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        },
+        {
+          "locale": "ar",
+          "namespace": "inbox",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "zero", "reply_owner_zero"],
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "two", "reply_owner_two"],
+            ["owner", "few", "reply_owner_few"],
+            ["owner", "many", "reply_owner_many"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "zero", "reply_guest_zero"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "two", "reply_guest_two"],
+            ["guest", "few", "reply_guest_few"],
+            ["guest", "many", "reply_guest_many"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        },
+        {
+          "locale": "ar",
+          "namespace": "archive",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "zero", "reply_owner_zero"],
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "two", "reply_owner_two"],
+            ["owner", "few", "reply_owner_few"],
+            ["owner", "many", "reply_owner_many"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "zero", "reply_guest_zero"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "two", "reply_guest_two"],
+            ["guest", "few", "reply_guest_few"],
+            ["guest", "many", "reply_guest_many"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        }
+      ],
+      "target": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "complete": true,
+          "keys": ["reply_owner_one", "reply_owner_other", "reply_guest_one"]
+        },
+        {
+          "locale": "en",
+          "namespace": "archive",
+          "complete": true,
+          "keys": ["reply_owner_one", "reply_owner_other", "reply_guest_one", "reply_guest_other"]
+        },
+        {
+          "locale": "ar",
+          "namespace": "inbox",
+          "complete": true,
+          "keys": [
+            "reply_owner_zero",
+            "reply_owner_one",
+            "reply_owner_two",
+            "reply_owner_few",
+            "reply_owner_many",
+            "reply_owner_other",
+            "reply_guest_zero",
+            "reply_guest_one",
+            "reply_guest_two",
+            "reply_guest_few",
+            "reply_guest_many",
+            "reply_guest_other"
+          ]
+        },
+        {
+          "locale": "ar",
+          "namespace": "archive",
+          "complete": true,
+          "keys": [
+            "reply_owner_zero",
+            "reply_owner_one",
+            "reply_owner_two",
+            "reply_owner_few",
+            "reply_owner_many",
+            "reply_owner_other",
+            "reply_guest_zero",
+            "reply_guest_one",
+            "reply_guest_two",
+            "reply_guest_few",
+            "reply_guest_many",
+            "reply_guest_other"
+          ]
+        }
+      ],
+      "expected": {
+        "status": "checked",
+        "diagnostics": [
+          {
+            "code": "missing-plural-combination",
+            "locale": "en",
+            "namespace": "inbox",
+            "baseKey": "reply",
+            "context": "guest",
+            "category": "other",
+            "resourceKey": "reply_guest_other"
+          }
+        ]
+      }
+    },
+    {
+      "id": "repaired",
+      "families": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        },
+        {
+          "locale": "en",
+          "namespace": "archive",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        },
+        {
+          "locale": "ar",
+          "namespace": "inbox",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "zero", "reply_owner_zero"],
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "two", "reply_owner_two"],
+            ["owner", "few", "reply_owner_few"],
+            ["owner", "many", "reply_owner_many"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "zero", "reply_guest_zero"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "two", "reply_guest_two"],
+            ["guest", "few", "reply_guest_few"],
+            ["guest", "many", "reply_guest_many"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        },
+        {
+          "locale": "ar",
+          "namespace": "archive",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "zero", "reply_owner_zero"],
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "two", "reply_owner_two"],
+            ["owner", "few", "reply_owner_few"],
+            ["owner", "many", "reply_owner_many"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "zero", "reply_guest_zero"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "two", "reply_guest_two"],
+            ["guest", "few", "reply_guest_few"],
+            ["guest", "many", "reply_guest_many"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        }
+      ],
+      "target": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "complete": true,
+          "keys": ["reply_owner_one", "reply_owner_other", "reply_guest_one", "reply_guest_other"]
+        },
+        {
+          "locale": "en",
+          "namespace": "archive",
+          "complete": true,
+          "keys": ["reply_owner_one", "reply_owner_other", "reply_guest_one", "reply_guest_other"]
+        },
+        {
+          "locale": "ar",
+          "namespace": "inbox",
+          "complete": true,
+          "keys": [
+            "reply_owner_zero",
+            "reply_owner_one",
+            "reply_owner_two",
+            "reply_owner_few",
+            "reply_owner_many",
+            "reply_owner_other",
+            "reply_guest_zero",
+            "reply_guest_one",
+            "reply_guest_two",
+            "reply_guest_few",
+            "reply_guest_many",
+            "reply_guest_other"
+          ]
+        },
+        {
+          "locale": "ar",
+          "namespace": "archive",
+          "complete": true,
+          "keys": [
+            "reply_owner_zero",
+            "reply_owner_one",
+            "reply_owner_two",
+            "reply_owner_few",
+            "reply_owner_many",
+            "reply_owner_other",
+            "reply_guest_zero",
+            "reply_guest_one",
+            "reply_guest_two",
+            "reply_guest_few",
+            "reply_guest_many",
+            "reply_guest_other"
+          ]
+        }
+      ],
+      "expected": { "status": "checked", "diagnostics": [] }
+    },
+    {
+      "id": "zero-gap",
+      "families": [
+        {
+          "locale": "ar",
+          "namespace": "archive",
+          "baseKey": "invite",
+          "mappings": [
+            ["owner", "zero", "invite_owner_zero"],
+            ["owner", "one", "invite_owner_one"],
+            ["owner", "two", "invite_owner_two"],
+            ["owner", "few", "invite_owner_few"],
+            ["owner", "many", "invite_owner_many"],
+            ["owner", "other", "invite_owner_other"],
+            ["guest", "zero", "invite_guest_zero"],
+            ["guest", "one", "invite_guest_one"],
+            ["guest", "two", "invite_guest_two"],
+            ["guest", "few", "invite_guest_few"],
+            ["guest", "many", "invite_guest_many"],
+            ["guest", "other", "invite_guest_other"]
+          ]
+        }
+      ],
+      "target": [
+        {
+          "locale": "ar",
+          "namespace": "archive",
+          "complete": true,
+          "keys": [
+            "invite_owner_one",
+            "invite_owner_two",
+            "invite_owner_few",
+            "invite_owner_many",
+            "invite_owner_other",
+            "invite_guest_zero",
+            "invite_guest_one",
+            "invite_guest_two",
+            "invite_guest_few",
+            "invite_guest_many",
+            "invite_guest_other"
+          ]
+        }
+      ],
+      "expected": {
+        "status": "checked",
+        "diagnostics": [
+          {
+            "code": "missing-plural-combination",
+            "locale": "ar",
+            "namespace": "archive",
+            "baseKey": "invite",
+            "context": "owner",
+            "category": "zero",
+            "resourceKey": "invite_owner_zero"
+          }
+        ]
+      }
+    },
+    {
+      "id": "two-families",
+      "families": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        },
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "baseKey": "invite",
+          "mappings": [
+            ["owner", "one", "invite_owner_one"],
+            ["owner", "other", "invite_owner_other"],
+            ["guest", "one", "invite_guest_one"],
+            ["guest", "other", "invite_guest_other"]
+          ]
+        }
+      ],
+      "target": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "complete": true,
+          "keys": [
+            "reply_owner_one",
+            "reply_owner_other",
+            "reply_guest_one",
+            "reply_guest_other",
+            "invite_owner_one",
+            "invite_owner_other",
+            "invite_guest_one",
+            "invite_guest_other"
+          ]
+        }
+      ],
+      "expected": { "status": "checked", "diagnostics": [] }
+    },
+    {
+      "id": "partial-inventory",
+      "families": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        }
+      ],
+      "target": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "complete": false,
+          "keys": ["reply_owner_one", "reply_owner_other", "reply_guest_one"]
+        }
+      ],
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "unknown-plural-combination",
+            "locale": "en",
+            "namespace": "inbox",
+            "baseKey": "reply",
+            "context": "guest",
+            "category": "other",
+            "resourceKey": "reply_guest_other"
+          }
+        ]
+      }
+    },
+    {
+      "id": "absent-namespace",
+      "families": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        },
+        {
+          "locale": "en",
+          "namespace": "archive",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "other", "reply_guest_other"]
+          ]
+        }
+      ],
+      "target": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "complete": true,
+          "keys": ["reply_owner_one", "reply_owner_other", "reply_guest_one", "reply_guest_other"]
+        }
+      ],
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "unknown-plural-combination",
+            "locale": "en",
+            "namespace": "archive",
+            "baseKey": "reply",
+            "context": "guest",
+            "category": "one",
+            "resourceKey": "reply_guest_one"
+          },
+          {
+            "code": "unknown-plural-combination",
+            "locale": "en",
+            "namespace": "archive",
+            "baseKey": "reply",
+            "context": "guest",
+            "category": "other",
+            "resourceKey": "reply_guest_other"
+          },
+          {
+            "code": "unknown-plural-combination",
+            "locale": "en",
+            "namespace": "archive",
+            "baseKey": "reply",
+            "context": "owner",
+            "category": "one",
+            "resourceKey": "reply_owner_one"
+          },
+          {
+            "code": "unknown-plural-combination",
+            "locale": "en",
+            "namespace": "archive",
+            "baseKey": "reply",
+            "context": "owner",
+            "category": "other",
+            "resourceKey": "reply_owner_other"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unresolved",
+      "families": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "one", "reply_guest_one"]
+          ]
+        }
+      ],
+      "target": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "complete": true,
+          "keys": ["reply_owner_one", "reply_owner_other", "reply_guest_one", "reply_guest_other"]
+        }
+      ],
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "unresolved-plural-combination",
+            "locale": "en",
+            "namespace": "inbox",
+            "baseKey": "reply",
+            "context": "guest",
+            "category": "other"
+          }
+        ]
+      }
+    },
+    {
+      "id": "conflicting-keys",
+      "families": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "other", "reply_guest_other"],
+            ["guest", "other", "reply_visitor_other"]
+          ]
+        }
+      ],
+      "target": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "complete": true,
+          "keys": ["reply_owner_one", "reply_owner_other", "reply_guest_one", "reply_guest_other"]
+        }
+      ],
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "ambiguous-key-mapping",
+            "locale": "en",
+            "namespace": "inbox",
+            "baseKey": "reply",
+            "context": "guest",
+            "category": "other"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shared-key",
+      "families": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "baseKey": "reply",
+          "mappings": [
+            ["owner", "one", "reply_owner_one"],
+            ["owner", "other", "reply_owner_other"],
+            ["guest", "one", "reply_guest_one"],
+            ["guest", "other", "reply_owner_other"]
+          ]
+        }
+      ],
+      "target": [
+        {
+          "locale": "en",
+          "namespace": "inbox",
+          "complete": true,
+          "keys": ["reply_owner_one", "reply_owner_other", "reply_guest_one"]
+        }
+      ],
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "ambiguous-key-mapping",
+            "locale": "en",
+            "namespace": "inbox",
+            "baseKey": "reply",
+            "context": "guest",
+            "category": "other",
+            "resourceKey": "reply_owner_other"
+          }
+        ]
+      }
+    }
+  ]
+}
