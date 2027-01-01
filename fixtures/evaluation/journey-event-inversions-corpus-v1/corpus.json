@@ -1,0 +1,397 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "card-only-swap",
+      "label": "positive",
+      "before": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 10 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 20 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 30 }
+            ]
+          },
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "voucher",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 10 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 20 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 30 }
+            ]
+          },
+          {
+            "flowId": "renewal",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 10 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 20 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 30 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "renewal",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 10 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 20 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 30 }
+            ]
+          },
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 10 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 30 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 20 }
+            ]
+          },
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "voucher",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 10 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 20 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 30 }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "order-changed",
+          "flowId": "booking",
+          "stateId": "confirm",
+          "actionId": "card",
+          "before": {
+            "first": { "event": "charged", "path": "src/pay.ts", "line": 22 },
+            "second": { "event": "confirmed", "path": "src/pay.ts", "line": 42 }
+          },
+          "after": {
+            "first": { "event": "confirmed", "path": "src/pay.ts", "line": 42 },
+            "second": { "event": "charged", "path": "src/pay.ts", "line": 22 }
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "repeat-swap",
+      "label": "positive",
+      "before": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "renewal",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "validated", "path": "src/renew.ts", "line": 14, "sequence": 1 },
+              { "event": "validated", "path": "src/renew.ts", "line": 27, "sequence": 2 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 3 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "renewal",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "validated", "path": "src/renew.ts", "line": 14, "sequence": 2 },
+              { "event": "validated", "path": "src/renew.ts", "line": 27, "sequence": 1 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 3 }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "order-changed",
+          "flowId": "renewal",
+          "stateId": "confirm",
+          "actionId": "card",
+          "before": {
+            "first": { "event": "validated", "path": "src/renew.ts", "line": 14 },
+            "second": { "event": "validated", "path": "src/renew.ts", "line": 27 }
+          },
+          "after": {
+            "first": { "event": "validated", "path": "src/renew.ts", "line": 27 },
+            "second": { "event": "validated", "path": "src/renew.ts", "line": 14 }
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "pure-insertion",
+      "label": "clean",
+      "before": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 10 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 20 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 30 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 4 },
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 1 },
+              { "event": "authorized", "path": "src/pay.ts", "line": 17, "sequence": 2 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 3 }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "relocated-lines",
+      "label": "clean",
+      "before": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 1 },
+              { "event": "authorized", "path": "src/pay.ts", "line": 17, "sequence": 2 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 3 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 4 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 1 },
+              { "event": "authorized", "path": "src/pay.ts", "line": 23, "sequence": 2 },
+              { "event": "charged", "path": "src/pay.ts", "line": 28, "sequence": 3 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 4 }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "same-site-repeat",
+      "before": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 10 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 20 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 30 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 1 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 2 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 3 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 4 }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "inconclusive",
+          "reason": "ambiguous-repetition",
+          "flowId": "booking",
+          "stateId": "confirm",
+          "actionId": "card",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "tied-positions",
+      "before": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 10 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 20 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 30 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 1 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 2 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 2 }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "inconclusive",
+          "reason": "duplicate-sequence-position",
+          "flowId": "booking",
+          "stateId": "confirm",
+          "actionId": "card",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "partial-branch",
+      "before": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 10 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 20 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 30 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": false,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 1 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 2 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 3 }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "inconclusive",
+          "reason": "incomplete-trace",
+          "flowId": "booking",
+          "stateId": "confirm",
+          "actionId": "card",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "partial-inventory",
+      "before": {
+        "complete": true,
+        "transitions": [
+          {
+            "flowId": "booking",
+            "stateId": "confirm",
+            "actionId": "card",
+            "complete": true,
+            "emissions": [
+              { "event": "submitted", "path": "src/pay.ts", "line": 12, "sequence": 10 },
+              { "event": "charged", "path": "src/pay.ts", "line": 22, "sequence": 20 },
+              { "event": "confirmed", "path": "src/pay.ts", "line": 42, "sequence": 30 }
+            ]
+          }
+        ]
+      },
+      "after": { "complete": false, "transitions": [] },
+      "expected": [
+        {
+          "code": "inconclusive",
+          "reason": "incomplete-inventory",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
