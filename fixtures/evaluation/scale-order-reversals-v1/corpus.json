@@ -1,0 +1,751 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "dark-tie-and-inversion",
+      "input": {
+        "before": {
+          "scales": [
+            {
+              "name": "spacing",
+              "tokens": ["sm", "md", "lg"],
+              "location": { "file": "scales.json", "line": 3 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "light",
+              "file": "light.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 24,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 6,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 3 }
+                },
+                {
+                  "key": "md",
+                  "value": 12,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 4 }
+                }
+              ]
+            },
+            {
+              "name": "dark",
+              "file": "dark.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 16,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 4,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 3 }
+                },
+                { "key": "md", "alias": "base", "location": { "file": "dark.json", "line": 4 } },
+                {
+                  "key": "base",
+                  "value": 8,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 6 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "scales": [
+            {
+              "name": "spacing",
+              "tokens": ["sm", "md", "lg"],
+              "location": { "file": "scales.json", "line": 5 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "dark",
+              "file": "dark.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 10,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 12,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 3 }
+                },
+                { "key": "md", "alias": "base", "location": { "file": "dark.json", "line": 4 } },
+                {
+                  "key": "base",
+                  "value": 12,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 6 }
+                }
+              ]
+            },
+            {
+              "name": "light",
+              "file": "light.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 36,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 9,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 3 }
+                },
+                {
+                  "key": "md",
+                  "value": 18,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 4 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "comparatorVersion": "1.0.0",
+        "reversals": [
+          {
+            "code": "scale-order-reversal",
+            "kind": "reversed",
+            "scale": "spacing",
+            "theme": "dark",
+            "lowerKey": "md",
+            "upperKey": "lg",
+            "scaleLocation": {
+              "before": { "file": "scales.json", "line": 3 },
+              "after": { "file": "scales.json", "line": 5 }
+            },
+            "before": {
+              "lower": {
+                "key": "md",
+                "terminalKey": "base",
+                "value": 8,
+                "unit": "px",
+                "location": { "file": "dark.json", "line": 6 }
+              },
+              "upper": {
+                "key": "lg",
+                "terminalKey": "lg",
+                "value": 16,
+                "unit": "px",
+                "location": { "file": "dark.json", "line": 2 }
+              },
+              "delta": 8
+            },
+            "after": {
+              "lower": {
+                "key": "md",
+                "terminalKey": "base",
+                "value": 12,
+                "unit": "px",
+                "location": { "file": "dark.json", "line": 6 }
+              },
+              "upper": {
+                "key": "lg",
+                "terminalKey": "lg",
+                "value": 10,
+                "unit": "px",
+                "location": { "file": "dark.json", "line": 2 }
+              },
+              "delta": -2
+            }
+          },
+          {
+            "code": "scale-order-reversal",
+            "kind": "equal",
+            "scale": "spacing",
+            "theme": "dark",
+            "lowerKey": "sm",
+            "upperKey": "md",
+            "scaleLocation": {
+              "before": { "file": "scales.json", "line": 3 },
+              "after": { "file": "scales.json", "line": 5 }
+            },
+            "before": {
+              "lower": {
+                "key": "sm",
+                "terminalKey": "sm",
+                "value": 4,
+                "unit": "px",
+                "location": { "file": "dark.json", "line": 3 }
+              },
+              "upper": {
+                "key": "md",
+                "terminalKey": "base",
+                "value": 8,
+                "unit": "px",
+                "location": { "file": "dark.json", "line": 6 }
+              },
+              "delta": 4
+            },
+            "after": {
+              "lower": {
+                "key": "sm",
+                "terminalKey": "sm",
+                "value": 12,
+                "unit": "px",
+                "location": { "file": "dark.json", "line": 3 }
+              },
+              "upper": {
+                "key": "md",
+                "terminalKey": "base",
+                "value": 12,
+                "unit": "px",
+                "location": { "file": "dark.json", "line": 6 }
+              },
+              "delta": 0
+            }
+          }
+        ],
+        "unassessed": [],
+        "truncated": false,
+        "omittedReversals": 0,
+        "omittedUnassessed": 0
+      }
+    },
+    {
+      "id": "light-inversion",
+      "input": {
+        "before": {
+          "scales": [
+            {
+              "name": "spacing",
+              "tokens": ["sm", "md", "lg"],
+              "location": { "file": "scales.json", "line": 3 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "dark",
+              "file": "dark.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 16,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 4,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 3 }
+                },
+                { "key": "md", "alias": "base", "location": { "file": "dark.json", "line": 4 } },
+                {
+                  "key": "base",
+                  "value": 8,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 6 }
+                }
+              ]
+            },
+            {
+              "name": "light",
+              "file": "light.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 24,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 6,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 3 }
+                },
+                {
+                  "key": "md",
+                  "value": 12,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 4 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "scales": [
+            {
+              "name": "spacing",
+              "tokens": ["sm", "md", "lg"],
+              "location": { "file": "scales.json", "line": 3 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "dark",
+              "file": "dark.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 32,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 8,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 3 }
+                },
+                { "key": "md", "alias": "base", "location": { "file": "dark.json", "line": 4 } },
+                {
+                  "key": "base",
+                  "value": 16,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 6 }
+                }
+              ]
+            },
+            {
+              "name": "light",
+              "file": "light.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 24,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 14,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 3 }
+                },
+                {
+                  "key": "md",
+                  "value": 12,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 4 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "comparatorVersion": "1.0.0",
+        "reversals": [
+          {
+            "code": "scale-order-reversal",
+            "kind": "reversed",
+            "scale": "spacing",
+            "theme": "light",
+            "lowerKey": "sm",
+            "upperKey": "md",
+            "scaleLocation": {
+              "before": { "file": "scales.json", "line": 3 },
+              "after": { "file": "scales.json", "line": 3 }
+            },
+            "before": {
+              "lower": {
+                "key": "sm",
+                "terminalKey": "sm",
+                "value": 6,
+                "unit": "px",
+                "location": { "file": "light.json", "line": 3 }
+              },
+              "upper": {
+                "key": "md",
+                "terminalKey": "md",
+                "value": 12,
+                "unit": "px",
+                "location": { "file": "light.json", "line": 4 }
+              },
+              "delta": 6
+            },
+            "after": {
+              "lower": {
+                "key": "sm",
+                "terminalKey": "sm",
+                "value": 14,
+                "unit": "px",
+                "location": { "file": "light.json", "line": 3 }
+              },
+              "upper": {
+                "key": "md",
+                "terminalKey": "md",
+                "value": 12,
+                "unit": "px",
+                "location": { "file": "light.json", "line": 4 }
+              },
+              "delta": -2
+            }
+          }
+        ],
+        "unassessed": [],
+        "truncated": false,
+        "omittedReversals": 0,
+        "omittedUnassessed": 0
+      }
+    },
+    {
+      "id": "proportional-resize",
+      "input": {
+        "before": {
+          "scales": [
+            {
+              "name": "spacing",
+              "tokens": ["sm", "md", "lg"],
+              "location": { "file": "scales.json", "line": 3 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "light",
+              "file": "light.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 24,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 6,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 3 }
+                },
+                {
+                  "key": "md",
+                  "value": 12,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 4 }
+                }
+              ]
+            },
+            {
+              "name": "dark",
+              "file": "dark.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 16,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 4,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 3 }
+                },
+                { "key": "md", "alias": "base", "location": { "file": "dark.json", "line": 4 } },
+                {
+                  "key": "base",
+                  "value": 8,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 6 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "scales": [
+            {
+              "name": "spacing",
+              "tokens": ["sm", "md", "lg"],
+              "location": { "file": "scales.json", "line": 3 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "light",
+              "file": "light.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 36,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 9,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 3 }
+                },
+                {
+                  "key": "md",
+                  "value": 18,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 4 }
+                }
+              ]
+            },
+            {
+              "name": "dark",
+              "file": "dark.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 32,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 8,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 3 }
+                },
+                { "key": "md", "alias": "base", "location": { "file": "dark.json", "line": 4 } },
+                {
+                  "key": "base",
+                  "value": 16,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 6 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "comparatorVersion": "1.0.0",
+        "reversals": [],
+        "unassessed": [],
+        "truncated": false,
+        "omittedReversals": 0,
+        "omittedUnassessed": 0
+      }
+    },
+    {
+      "id": "preexisting-tie",
+      "input": {
+        "before": {
+          "scales": [
+            {
+              "name": "spacing",
+              "tokens": ["sm", "md", "lg"],
+              "location": { "file": "scales.json", "line": 3 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "light",
+              "file": "light.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 24,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 6,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 3 }
+                },
+                {
+                  "key": "md",
+                  "value": 6,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 4 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "scales": [
+            {
+              "name": "spacing",
+              "tokens": ["sm", "md", "lg"],
+              "location": { "file": "scales.json", "line": 3 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "light",
+              "file": "light.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 24,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 9,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 3 }
+                },
+                {
+                  "key": "md",
+                  "value": 9,
+                  "unit": "px",
+                  "location": { "file": "light.json", "line": 4 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "comparatorVersion": "1.0.0",
+        "reversals": [],
+        "unassessed": [],
+        "truncated": false,
+        "omittedReversals": 0,
+        "omittedUnassessed": 0
+      }
+    },
+    {
+      "id": "unresolved-middle-alias",
+      "input": {
+        "before": {
+          "scales": [
+            {
+              "name": "spacing",
+              "tokens": ["sm", "md", "lg"],
+              "location": { "file": "scales.json", "line": 3 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "dark",
+              "file": "dark.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 16,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 4,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 3 }
+                },
+                { "key": "md", "alias": "base", "location": { "file": "dark.json", "line": 4 } },
+                {
+                  "key": "base",
+                  "value": 8,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 6 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "scales": [
+            {
+              "name": "spacing",
+              "tokens": ["sm", "md", "lg"],
+              "location": { "file": "scales.json", "line": 3 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "dark",
+              "file": "dark.json",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "lg",
+                  "value": 16,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 2 }
+                },
+                {
+                  "key": "sm",
+                  "value": 4,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 3 }
+                },
+                { "key": "md", "alias": "missing", "location": { "file": "dark.json", "line": 4 } },
+                {
+                  "key": "base",
+                  "value": 8,
+                  "unit": "px",
+                  "location": { "file": "dark.json", "line": 6 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "comparatorVersion": "1.0.0",
+        "reversals": [],
+        "unassessed": [
+          {
+            "code": "unresolved-alias",
+            "scale": "spacing",
+            "theme": "dark",
+            "lowerKey": "md",
+            "upperKey": "lg",
+            "side": "after",
+            "tokenKey": "md",
+            "reference": "missing",
+            "location": { "file": "dark.json", "line": 4 }
+          },
+          {
+            "code": "unresolved-alias",
+            "scale": "spacing",
+            "theme": "dark",
+            "lowerKey": "sm",
+            "upperKey": "md",
+            "side": "after",
+            "tokenKey": "md",
+            "reference": "missing",
+            "location": { "file": "dark.json", "line": 4 }
+          }
+        ],
+        "truncated": false,
+        "omittedReversals": 0,
+        "omittedUnassessed": 0
+      }
+    }
+  ]
+}
