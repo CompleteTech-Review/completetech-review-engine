@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "same-name-source-retarget",
+      "input": {
+        "classifiedSnapshotIds": [
+          "snapshot.analytics.accounts_history",
+          "snapshot.analytics.users_history"
+        ],
+        "before": {
+          "complete": true,
+          "snapshots": [
+            {
+              "unique_id": "snapshot.analytics.accounts_history",
+              "resource_type": "snapshot",
+              "label": "accounts_history",
+              "source": { "file": "snapshots/accounts.sql", "line": 3 },
+              "dependsOnNodes": ["source.alpha.raw.accounts"]
+            },
+            {
+              "unique_id": "snapshot.analytics.users_history",
+              "resource_type": "snapshot",
+              "label": "users_history",
+              "source": { "file": "snapshots/users.sql", "line": 4 },
+              "dependsOnNodes": ["source.alpha.raw.users"]
+            }
+          ],
+          "upstreams": [
+            {
+              "unique_id": "source.alpha.raw.accounts",
+              "resource_type": "source",
+              "label": "raw.accounts",
+              "source": { "file": "models/alpha/sources.yml", "line": 8 }
+            },
+            {
+              "unique_id": "source.alpha.raw.users",
+              "resource_type": "source",
+              "label": "raw.users",
+              "source": { "file": "models/alpha/sources.yml", "line": 14 }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "snapshots": [
+            {
+              "unique_id": "snapshot.analytics.accounts_history",
+              "resource_type": "snapshot",
+              "label": "accounts_history",
+              "source": { "file": "snapshots/accounts.sql", "line": 3 },
+              "dependsOnNodes": ["source.alpha.raw.accounts"]
+            },
+            {
+              "unique_id": "snapshot.analytics.users_history",
+              "resource_type": "snapshot",
+              "label": "users_history",
+              "source": { "file": "snapshots/users.sql", "line": 6 },
+              "dependsOnNodes": ["source.beta.raw.users"]
+            }
+          ],
+          "upstreams": [
+            {
+              "unique_id": "source.alpha.raw.accounts",
+              "resource_type": "source",
+              "label": "raw.accounts",
+              "source": { "file": "models/alpha/sources.yml", "line": 8 }
+            },
+            {
+              "unique_id": "source.beta.raw.users",
+              "resource_type": "source",
+              "label": "raw.users",
+              "source": { "file": "models/beta/sources.yml", "line": 12 }
+            }
+          ]
+        }
+      },
+      "expectedAssessments": [
+        {
+          "unique_id": "snapshot.analytics.accounts_history",
+          "status": "unchanged",
+          "beforeDependencyId": "source.alpha.raw.accounts",
+          "afterDependencyId": "source.alpha.raw.accounts"
+        },
+        {
+          "unique_id": "snapshot.analytics.users_history",
+          "status": "retargeted",
+          "beforeDependencyId": "source.alpha.raw.users",
+          "afterDependencyId": "source.beta.raw.users"
+        }
+      ],
+      "expectedRetargets": [
+        {
+          "prId": "same-name-source-retarget",
+          "unique_id": "snapshot.analytics.users_history",
+          "beforeDependencyId": "source.alpha.raw.users",
+          "afterDependencyId": "source.beta.raw.users"
+        }
+      ]
+    },
+    {
+      "id": "source-to-model-retarget",
+      "input": {
+        "classifiedSnapshotIds": ["snapshot.analytics.orders_history"],
+        "before": {
+          "complete": true,
+          "snapshots": [
+            {
+              "unique_id": "snapshot.analytics.orders_history",
+              "resource_type": "snapshot",
+              "label": "orders_history",
+              "source": { "file": "snapshots/orders.sql", "line": 5 },
+              "dependsOnNodes": ["source.analytics.raw.orders"]
+            }
+          ],
+          "upstreams": [
+            {
+              "unique_id": "source.analytics.raw.orders",
+              "resource_type": "source",
+              "label": "orders",
+              "source": { "file": "models/sources.yml", "line": 10 }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "snapshots": [
+            {
+              "unique_id": "snapshot.analytics.orders_history",
+              "resource_type": "snapshot",
+              "label": "orders_history",
+              "source": { "file": "snapshots/orders.sql", "line": 7 },
+              "dependsOnNodes": ["model.analytics.stg_orders"]
+            }
+          ],
+          "upstreams": [
+            {
+              "unique_id": "model.analytics.stg_orders",
+              "resource_type": "model",
+              "label": "orders",
+              "source": { "file": "models/stg_orders.sql", "line": 1 }
+            }
+          ]
+        }
+      },
+      "expectedAssessments": [
+        {
+          "unique_id": "snapshot.analytics.orders_history",
+          "status": "retargeted",
+          "beforeDependencyId": "source.analytics.raw.orders",
+          "afterDependencyId": "model.analytics.stg_orders"
+        }
+      ],
+      "expectedRetargets": [
+        {
+          "prId": "source-to-model-retarget",
+          "unique_id": "snapshot.analytics.orders_history",
+          "beforeDependencyId": "source.analytics.raw.orders",
+          "afterDependencyId": "model.analytics.stg_orders"
+        }
+      ]
+    },
+    {
+      "id": "display-rename",
+      "input": {
+        "classifiedSnapshotIds": ["snapshot.analytics.customers_history"],
+        "before": {
+          "complete": true,
+          "snapshots": [
+            {
+              "unique_id": "snapshot.analytics.customers_history",
+              "resource_type": "snapshot",
+              "label": "customers_v1",
+              "source": { "file": "snapshots/customers.sql", "line": 4 },
+              "dependsOnNodes": ["source.analytics.raw.customers"]
+            }
+          ],
+          "upstreams": [
+            {
+              "unique_id": "source.analytics.raw.customers",
+              "resource_type": "source",
+              "label": "raw.customers",
+              "source": { "file": "models/sources.yml", "line": 18 }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "snapshots": [
+            {
+              "unique_id": "snapshot.analytics.customers_history",
+              "resource_type": "snapshot",
+              "label": "customers_v2",
+              "source": { "file": "snapshots/customers.sql", "line": 4 },
+              "dependsOnNodes": ["source.analytics.raw.customers"]
+            }
+          ],
+          "upstreams": [
+            {
+              "unique_id": "source.analytics.raw.customers",
+              "resource_type": "source",
+              "label": "raw.customers_display",
+              "source": { "file": "models/sources.yml", "line": 18 }
+            }
+          ]
+        }
+      },
+      "expectedAssessments": [
+        {
+          "unique_id": "snapshot.analytics.customers_history",
+          "status": "label-renamed",
+          "beforeDependencyId": "source.analytics.raw.customers",
+          "afterDependencyId": "source.analytics.raw.customers"
+        }
+      ],
+      "expectedRetargets": []
+    },
+    {
+      "id": "metadata-only-edit",
+      "input": {
+        "classifiedSnapshotIds": ["snapshot.analytics.invoices_history"],
+        "before": {
+          "complete": true,
+          "snapshots": [
+            {
+              "unique_id": "snapshot.analytics.invoices_history",
+              "resource_type": "snapshot",
+              "label": "invoices_history",
+              "source": { "file": "snapshots/invoices.sql", "line": 3 },
+              "dependsOnNodes": ["source.analytics.raw.invoices"]
+            }
+          ],
+          "upstreams": [
+            {
+              "unique_id": "source.analytics.raw.invoices",
+              "resource_type": "source",
+              "label": "raw.invoices",
+              "metadataHash": "meta-v1",
+              "source": { "file": "models/sources.yml", "line": 24 }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "snapshots": [
+            {
+              "unique_id": "snapshot.analytics.invoices_history",
+              "resource_type": "snapshot",
+              "label": "invoices_history",
+              "source": { "file": "snapshots/invoices.sql", "line": 3 },
+              "dependsOnNodes": ["source.analytics.raw.invoices"]
+            }
+          ],
+          "upstreams": [
+            {
+              "unique_id": "source.analytics.raw.invoices",
+              "resource_type": "source",
+              "label": "raw.invoices",
+              "metadataHash": "meta-v2",
+              "source": { "file": "models/sources.yml", "line": 24 }
+            }
+          ]
+        }
+      },
+      "expectedAssessments": [
+        {
+          "unique_id": "snapshot.analytics.invoices_history",
+          "status": "metadata-changed",
+          "beforeDependencyId": "source.analytics.raw.invoices",
+          "afterDependencyId": "source.analytics.raw.invoices"
+        }
+      ],
+      "expectedRetargets": []
+    },
+    {
+      "id": "removed-snapshot",
+      "input": {
+        "classifiedSnapshotIds": ["snapshot.analytics.legacy_events_history"],
+        "before": {
+          "complete": true,
+          "snapshots": [
+            {
+              "unique_id": "snapshot.analytics.legacy_events_history",
+              "resource_type": "snapshot",
+              "label": "legacy_events_history",
+              "source": { "file": "snapshots/legacy_events.sql", "line": 2 },
+              "dependsOnNodes": ["source.analytics.raw.events"]
+            }
+          ],
+          "upstreams": [
+            {
+              "unique_id": "source.analytics.raw.events",
+              "resource_type": "source",
+              "label": "raw.events",
+              "source": { "file": "models/sources.yml", "line": 30 }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "snapshots": [],
+          "upstreams": []
+        }
+      },
+      "expectedAssessments": [
+        {
+          "unique_id": "snapshot.analytics.legacy_events_history",
+          "status": "removed-snapshot",
+          "beforeDependencyId": null,
+          "afterDependencyId": null
+        }
+      ],
+      "expectedRetargets": []
+    }
+  ]
+}
