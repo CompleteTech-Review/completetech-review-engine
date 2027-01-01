@@ -55,19 +55,38 @@ export async function dispatchWorkflowNodeWithObservation(
     throw new Error('Workflow stage run identity is required');
   }
 
-  // Parse and capture identity before dispatch can pass a mutable node to a handler.
+  // Pin the validated graph, node ID, digest, and ledger before the clock callback runs.
   const graph = WorkflowDocumentSchema.parse(input.document);
-  const node = graph.nodes.find((candidate) => candidate.id === input.nodeId);
+  const nodeId = input.nodeId;
+  const contentDigest = input.contentDigest;
+  const ledger =
+    input.ledger && typeof input.ledger === 'object'
+      ? {
+          ...input.ledger,
+          records: Array.isArray(input.ledger.records)
+            ? input.ledger.records.map((record) =>
+                record && typeof record === 'object' ? { ...record } : record,
+              )
+            : input.ledger.records,
+        }
+      : input.ledger;
+  const node = graph.nodes.find((candidate) => candidate.id === nodeId);
   if (!node) throw new Error('Unknown workflow node');
   const snapshot = {
     run: { tenantId: run.tenantId, runId: run.runId },
-    workflow: { key: graph.key, version: graph.version, contentDigest: input.contentDigest },
+    workflow: { key: graph.key, version: graph.version, contentDigest },
     node: { id: node.id, type: node.type },
   };
 
   // Validate the clock before any handler can run, so an invalid clock has no dispatch side effects.
   const startedAt = readClock(clock);
-  const result = await dispatchWorkflowNode(input);
+  const result = await dispatchWorkflowNode({
+    ...input,
+    document: graph,
+    contentDigest,
+    ledger,
+    nodeId,
+  });
   if (result.kind !== 'executed') return { result };
 
   const finishedAt = readClock(clock);
