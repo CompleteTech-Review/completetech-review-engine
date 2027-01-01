@@ -1,0 +1,306 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "adjacent-strings",
+      "kind": "seeded",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [
+          { "type": ["string", "null"] },
+          { "type": "string" },
+          { "type": "string" },
+          { "type": ["null", "string"] }
+        ],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [
+          { "type": "string" },
+          { "type": ["null", "string"] },
+          { "type": ["string", "null"] },
+          { "type": ["string"] }
+        ],
+        "items": false
+      },
+      "expected": [
+        { "code": "removed-null-alternative", "path": [{ "kind": "tuple", "index": 0 }] },
+        { "code": "removed-null-alternative", "path": [{ "kind": "tuple", "index": 3 }] }
+      ]
+    },
+    {
+      "id": "nested-pairs",
+      "kind": "seeded",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "array",
+            "prefixItems": [{ "type": "integer" }, { "type": ["integer", "null"] }],
+            "items": false
+          },
+          {
+            "type": "array",
+            "prefixItems": [{ "type": "integer" }, { "type": ["null", "integer"] }],
+            "items": false
+          }
+        ],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "array",
+            "prefixItems": [{ "type": ["null", "integer"] }, { "type": "integer" }],
+            "items": false
+          },
+          {
+            "type": "array",
+            "prefixItems": [{ "type": ["integer", "null"] }, { "type": "integer" }],
+            "items": false
+          }
+        ],
+        "items": false
+      },
+      "expected": [
+        {
+          "code": "removed-null-alternative",
+          "path": [
+            { "kind": "tuple", "index": 0 },
+            { "kind": "tuple", "index": 1 }
+          ]
+        },
+        {
+          "code": "removed-null-alternative",
+          "path": [
+            { "kind": "tuple", "index": 1 },
+            { "kind": "tuple", "index": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "numeric-siblings",
+      "kind": "seeded",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "0": {
+            "type": "array",
+            "prefixItems": [{ "type": "number" }, { "type": ["number", "null"] }],
+            "items": false
+          },
+          "1": {
+            "type": "array",
+            "prefixItems": [{ "type": "number" }, { "type": "number" }],
+            "items": false
+          }
+        }
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "0": {
+            "type": "array",
+            "prefixItems": [{ "type": "number" }, { "type": "number" }],
+            "items": false
+          },
+          "1": {
+            "type": "array",
+            "prefixItems": [{ "type": "number" }, { "type": ["number", "null"] }],
+            "items": false
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-null-alternative",
+          "path": [
+            { "kind": "property", "name": "0" },
+            { "kind": "tuple", "index": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "object-in-tuple",
+      "kind": "seeded",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "object",
+            "properties": {
+              "1": {
+                "type": "array",
+                "prefixItems": [{ "type": ["null", "boolean"] }, { "type": "boolean" }],
+                "items": false
+              }
+            }
+          }
+        ],
+        "items": true
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "object",
+            "properties": {
+              "1": {
+                "type": "array",
+                "prefixItems": [{ "type": "boolean" }, { "type": ["boolean", "null"] }],
+                "items": false
+              }
+            }
+          }
+        ],
+        "items": true
+      },
+      "expected": [
+        {
+          "code": "removed-null-alternative",
+          "path": [
+            { "kind": "tuple", "index": 0 },
+            { "kind": "property", "name": "1" },
+            { "kind": "tuple", "index": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "union-order-only",
+      "kind": "clean",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": ["null", "string"] }, { "type": ["string", "null"] }],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": ["string", "null"] }, { "type": ["null", "string"] }],
+        "items": false
+      },
+      "expected": []
+    },
+    {
+      "id": "newly-nullable",
+      "kind": "clean",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "boolean" }, { "type": "boolean" }],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "boolean" }, { "type": ["null", "boolean"] }],
+        "items": false
+      },
+      "expected": []
+    },
+    {
+      "id": "numeric-property-only",
+      "kind": "clean",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [
+          { "type": "object", "properties": { "0": { "type": ["null", "number"] } } }
+        ],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "object", "properties": { "0": { "type": "number" } } }],
+        "items": false
+      },
+      "expected": []
+    },
+    {
+      "id": "changed-primitive",
+      "kind": "clean",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": ["null", "string"] }],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "integer" }],
+        "items": false
+      },
+      "expected": []
+    },
+    {
+      "id": "removed-tail",
+      "kind": "clean",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "integer" }, { "type": ["integer", "null"] }],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "integer" }],
+        "items": false
+      },
+      "expected": []
+    },
+    {
+      "id": "incompatible-sibling",
+      "kind": "inconclusive",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": ["null", "string"] }, { "type": "integer" }],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [
+          { "type": "string" },
+          { "type": "array", "prefixItems": [{ "type": "integer" }], "items": false }
+        ],
+        "items": false
+      },
+      "expected": []
+    },
+    {
+      "id": "composed-position",
+      "kind": "inconclusive",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": ["null", "string"] }],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "anyOf": [{ "type": "string" }, { "type": "null" }] }],
+        "items": false
+      },
+      "expected": []
+    }
+  ]
+}
