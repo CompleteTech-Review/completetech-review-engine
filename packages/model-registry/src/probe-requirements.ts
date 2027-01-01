@@ -33,20 +33,45 @@ export interface ProbeRequirementResult {
   }[];
 }
 
-function validTarget(target: ProbeRequirementTarget): boolean {
+type TargetSnapshot = {
+  readonly modelId: unknown;
+  readonly modelVersion: unknown;
+  readonly connectionId: unknown;
+  readonly connectionVersion: unknown;
+};
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function snapshotTarget(value: unknown): TargetSnapshot | undefined {
+  const target = record(value);
+  if (!target) return undefined;
+  return {
+    modelId: target.modelId,
+    modelVersion: target.modelVersion,
+    connectionId: target.connectionId,
+    connectionVersion: target.connectionVersion,
+  };
+}
+
+function validTarget(target: TargetSnapshot | undefined): target is ProbeRequirementTarget {
   return (
+    !!target &&
     typeof target.modelId === 'string' &&
-    target.modelId.length > 0 &&
+    target.modelId.trim().length > 0 &&
     Number.isSafeInteger(target.modelVersion) &&
-    target.modelVersion > 0 &&
+    (target.modelVersion as number) > 0 &&
     typeof target.connectionId === 'string' &&
-    target.connectionId.length > 0 &&
+    target.connectionId.trim().length > 0 &&
     Number.isSafeInteger(target.connectionVersion) &&
-    target.connectionVersion > 0
+    (target.connectionVersion as number) > 0
   );
 }
 
-function sameTarget(left: ProbeRequirementTarget, right: ProbeRequirementTarget): boolean {
+function sameTarget(left: TargetSnapshot, right: TargetSnapshot): boolean {
   return (
     left.modelId === right.modelId &&
     left.modelVersion === right.modelVersion &&
@@ -57,56 +82,80 @@ function sameTarget(left: ProbeRequirementTarget, right: ProbeRequirementTarget)
 
 /** Evaluate synthetic, offline evidence without invoking a provider or exposing payloads. */
 export function checkProbeRequirements(input: ProbeRequirementCheckInput): ProbeRequirementResult {
+  const source = record(input);
+  if (!source) throw new TypeError('Invalid probe requirements');
+  const target = snapshotTarget(source.target);
+  const rawCapabilities = source.requiredCapabilities;
+  const requiredCapabilities = Array.isArray(rawCapabilities) ? [...rawCapabilities] : undefined;
+  const requiredContextTokens = source.requiredContextTokens;
+  const observation = record(source.observation);
+
   if (
-    !input ||
-    !validTarget(input.target) ||
-    !Array.isArray(input.requiredCapabilities) ||
-    input.requiredCapabilities.some(
-      (capability) => !['structuredOutput', 'toolCalls', 'context'].includes(capability),
+    !validTarget(target) ||
+    !requiredCapabilities ||
+    requiredCapabilities.some(
+      (capability) =>
+        typeof capability !== 'string' ||
+        !['structuredOutput', 'toolCalls', 'context'].includes(capability),
     ) ||
-    new Set(input.requiredCapabilities).size !== input.requiredCapabilities.length ||
-    (input.requiredContextTokens !== undefined &&
-      (!Number.isSafeInteger(input.requiredContextTokens) || input.requiredContextTokens < 1))
+    new Set(requiredCapabilities).size !== requiredCapabilities.length ||
+    (requiredContextTokens !== undefined &&
+      (!Number.isSafeInteger(requiredContextTokens) || (requiredContextTokens as number) < 1))
   )
     throw new TypeError('Invalid probe requirements');
 
-  const requiresContext = input.requiredCapabilities.includes('context');
-  if (requiresContext !== (input.requiredContextTokens !== undefined))
+  const requiresContext = requiredCapabilities.includes('context');
+  if (requiresContext !== (requiredContextTokens !== undefined))
     throw new TypeError('Context requirements need an explicit token count');
 
-  const observation = input.observation;
-  const matches =
-    observation !== undefined &&
-    validTarget(observation.target) &&
-    sameTarget(input.target, observation.target);
-  const checks = input.requiredCapabilities.map((capability) => {
+  const observationTarget = observation ? snapshotTarget(observation.target) : undefined;
+  const matches = validTarget(observationTarget) && sameTarget(target, observationTarget);
+  const structuredOutput = observation?.structuredOutput;
+  const structuredRecord = record(structuredOutput);
+  const structuredObserved = structuredRecord?.observed;
+  const rawToolCall = observation?.toolCall;
+  const toolCall = record(rawToolCall);
+  const completed = toolCall?.completed;
+  const callId = toolCall?.callId;
+  const resultCallId = toolCall?.resultCallId;
+  const acceptedContextTokens = observation?.acceptedContextTokens;
+
+  const checks = requiredCapabilities.map((capability) => {
     if (!matches || !observation) return { capability, status: 'missing' as const };
     if (capability === 'structuredOutput') {
-      if (!observation.structuredOutput) return { capability, status: 'missing' as const };
-      return {
-        capability,
-        status: observation.structuredOutput.observed
-          ? ('verified' as const)
-          : ('insufficient' as const),
-      };
-    }
-    if (capability === 'toolCalls') {
-      const call = observation.toolCall;
-      if (!call) return { capability, status: 'missing' as const };
+      if (structuredOutput === undefined) return { capability, status: 'missing' as const };
       return {
         capability,
         status:
-          call.completed && call.callId.length > 0 && call.callId === call.resultCallId
+          typeof structuredObserved !== 'boolean'
+            ? ('insufficient' as const)
+            : structuredObserved
+              ? ('verified' as const)
+              : ('insufficient' as const),
+      };
+    }
+    if (capability === 'toolCalls') {
+      if (rawToolCall === undefined) return { capability, status: 'missing' as const };
+      return {
+        capability,
+        status:
+          completed === true &&
+          typeof callId === 'string' &&
+          callId.trim().length > 0 &&
+          typeof resultCallId === 'string' &&
+          resultCallId.trim().length > 0 &&
+          callId === resultCallId
             ? ('verified' as const)
             : ('insufficient' as const),
       };
     }
-    const accepted = observation.acceptedContextTokens;
-    if (accepted === undefined) return { capability, status: 'missing' as const };
+    if (acceptedContextTokens === undefined) return { capability, status: 'missing' as const };
     return {
       capability,
       status:
-        accepted >= input.requiredContextTokens!
+        Number.isSafeInteger(acceptedContextTokens) &&
+        (acceptedContextTokens as number) > 0 &&
+        (acceptedContextTokens as number) >= (requiredContextTokens as number)
           ? ('verified' as const)
           : ('insufficient' as const),
     };
