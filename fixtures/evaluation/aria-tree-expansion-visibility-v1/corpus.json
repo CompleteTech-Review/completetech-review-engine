@@ -1,0 +1,1353 @@
+{
+  "version": 1,
+  "provenance": {
+    "status": "executed",
+    "tool": "accessfirst-tree-static",
+    "toolVersion": "1.0.0"
+  },
+  "mappings": {
+    "version": "wcag-2.2-aria-tree-v1",
+    "rules": [
+      {
+        "tool": "accessfirst-tree-static",
+        "toolVersion": "1.0.0",
+        "rule": "aria/tree-expansion-visibility",
+        "findingType": "aria",
+        "wcag": ["1.3.1", "4.1.2"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "nested-tree-first-hiding-group",
+      "classification": "defect",
+      "before": {
+        "snapshotId": "base-nested-tree",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/ServiceTree.tsx",
+            "treeScope": "main",
+            "treeId": "services-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 10, "column": 3 }
+              },
+              {
+                "id": "branch-platform",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 14, "column": 5 }
+              },
+              {
+                "id": "group-platform",
+                "role": "group",
+                "ownerIds": ["branch-platform"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 16, "column": 7 }
+              },
+              {
+                "id": "branch-api",
+                "role": "treeitem",
+                "ownerIds": ["group-platform"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 18, "column": 9 }
+              },
+              {
+                "id": "group-api-outer",
+                "role": "group",
+                "ownerIds": ["branch-api"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 20, "column": 11 }
+              },
+              {
+                "id": "group-api-inner",
+                "role": "group",
+                "ownerIds": ["group-api-outer"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 22, "column": 13 }
+              },
+              {
+                "id": "group-api-deep",
+                "role": "group",
+                "ownerIds": ["group-api-inner"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 24, "column": 15 }
+              },
+              {
+                "id": "leaf-users",
+                "role": "treeitem",
+                "ownerIds": ["group-api-deep"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 26, "column": 17 }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "snapshotId": "head-nested-tree",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/ServiceTree.tsx",
+            "treeScope": "main",
+            "treeId": "services-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 10, "column": 3 }
+              },
+              {
+                "id": "branch-platform",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 14, "column": 5 }
+              },
+              {
+                "id": "group-platform",
+                "role": "group",
+                "ownerIds": ["branch-platform"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 16, "column": 7 }
+              },
+              {
+                "id": "branch-api",
+                "role": "treeitem",
+                "ownerIds": ["group-platform"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 18, "column": 9 }
+              },
+              {
+                "id": "group-api-outer",
+                "role": "group",
+                "ownerIds": ["branch-api"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 20, "column": 11 }
+              },
+              {
+                "id": "group-api-inner",
+                "role": "group",
+                "ownerIds": ["group-api-outer"],
+                "ownership": "explicit",
+                "visibility": "hidden",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 22, "column": 13 }
+              },
+              {
+                "id": "group-api-deep",
+                "role": "group",
+                "ownerIds": ["group-api-inner"],
+                "ownership": "explicit",
+                "visibility": "hidden",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 24, "column": 15 }
+              },
+              {
+                "id": "leaf-users",
+                "role": "treeitem",
+                "ownerIds": ["group-api-deep"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/ServiceTree.tsx", "line": 26, "column": 17 }
+              }
+            ]
+          }
+        ]
+      },
+      "expectedDiagnostics": [
+        {
+          "rule": "aria/tree-expansion-visibility",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1", "4.1.2"],
+          "document": "src/components/ServiceTree.tsx",
+          "treeScope": "main",
+          "treeId": "services-tree",
+          "treeitemId": "branch-api",
+          "childId": "leaf-users",
+          "hidingGroupId": "group-api-inner",
+          "location": { "path": "src/components/ServiceTree.tsx", "line": 18, "column": 9 },
+          "treeitemLocation": { "path": "src/components/ServiceTree.tsx", "line": 18, "column": 9 },
+          "childLocation": { "path": "src/components/ServiceTree.tsx", "line": 26, "column": 17 },
+          "hidingGroupLocation": {
+            "path": "src/components/ServiceTree.tsx",
+            "line": 22,
+            "column": 13
+          },
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedInconclusive": []
+    },
+    {
+      "id": "one-hidden-sibling",
+      "classification": "defect",
+      "before": {
+        "snapshotId": "base-sibling",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/DocsTree.tsx",
+            "treeScope": "main",
+            "treeId": "docs-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 5, "column": 3 }
+              },
+              {
+                "id": "folder-guides",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 8, "column": 5 }
+              },
+              {
+                "id": "group-public",
+                "role": "group",
+                "ownerIds": ["folder-guides"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 10, "column": 7 }
+              },
+              {
+                "id": "item-quickstart",
+                "role": "treeitem",
+                "ownerIds": ["group-public"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 12, "column": 9 }
+              },
+              {
+                "id": "group-beta",
+                "role": "group",
+                "ownerIds": ["folder-guides"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 16, "column": 7 }
+              },
+              {
+                "id": "item-webhooks",
+                "role": "treeitem",
+                "ownerIds": ["group-beta"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 18, "column": 9 }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "snapshotId": "head-sibling",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/DocsTree.tsx",
+            "treeScope": "main",
+            "treeId": "docs-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 5, "column": 3 }
+              },
+              {
+                "id": "folder-guides",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 8, "column": 5 }
+              },
+              {
+                "id": "group-public",
+                "role": "group",
+                "ownerIds": ["folder-guides"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 10, "column": 7 }
+              },
+              {
+                "id": "item-quickstart",
+                "role": "treeitem",
+                "ownerIds": ["group-public"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 12, "column": 9 }
+              },
+              {
+                "id": "group-beta",
+                "role": "group",
+                "ownerIds": ["folder-guides"],
+                "ownership": "explicit",
+                "visibility": "hidden",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 16, "column": 7 }
+              },
+              {
+                "id": "item-webhooks",
+                "role": "treeitem",
+                "ownerIds": ["group-beta"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "hidden",
+                "location": { "path": "src/components/DocsTree.tsx", "line": 18, "column": 9 }
+              }
+            ]
+          }
+        ]
+      },
+      "expectedDiagnostics": [
+        {
+          "rule": "aria/tree-expansion-visibility",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1", "4.1.2"],
+          "document": "src/components/DocsTree.tsx",
+          "treeScope": "main",
+          "treeId": "docs-tree",
+          "treeitemId": "folder-guides",
+          "childId": "item-webhooks",
+          "hidingGroupId": "group-beta",
+          "location": { "path": "src/components/DocsTree.tsx", "line": 8, "column": 5 },
+          "treeitemLocation": { "path": "src/components/DocsTree.tsx", "line": 8, "column": 5 },
+          "childLocation": { "path": "src/components/DocsTree.tsx", "line": 18, "column": 9 },
+          "hidingGroupLocation": { "path": "src/components/DocsTree.tsx", "line": 16, "column": 7 },
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedInconclusive": []
+    },
+    {
+      "id": "collapsed-intermediate-treeitem",
+      "classification": "clean",
+      "before": {
+        "snapshotId": "base-collapsed",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/OrgTree.tsx",
+            "treeScope": "main",
+            "treeId": "org-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 4, "column": 3 }
+              },
+              {
+                "id": "branch-company",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 7, "column": 5 }
+              },
+              {
+                "id": "group-company",
+                "role": "group",
+                "ownerIds": ["branch-company"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 9, "column": 7 }
+              },
+              {
+                "id": "branch-eng",
+                "role": "treeitem",
+                "ownerIds": ["group-company"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 11, "column": 9 }
+              },
+              {
+                "id": "group-eng",
+                "role": "group",
+                "ownerIds": ["branch-eng"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 13, "column": 11 }
+              },
+              {
+                "id": "branch-web",
+                "role": "treeitem",
+                "ownerIds": ["group-eng"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 15, "column": 13 }
+              },
+              {
+                "id": "group-web",
+                "role": "group",
+                "ownerIds": ["branch-web"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 17, "column": 15 }
+              },
+              {
+                "id": "leaf-a11y",
+                "role": "treeitem",
+                "ownerIds": ["group-web"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 19, "column": 17 }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "snapshotId": "head-collapsed",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/OrgTree.tsx",
+            "treeScope": "main",
+            "treeId": "org-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 4, "column": 3 }
+              },
+              {
+                "id": "branch-company",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 7, "column": 5 }
+              },
+              {
+                "id": "group-company",
+                "role": "group",
+                "ownerIds": ["branch-company"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 9, "column": 7 }
+              },
+              {
+                "id": "branch-eng",
+                "role": "treeitem",
+                "ownerIds": ["group-company"],
+                "ownership": "explicit",
+                "expanded": "false",
+                "visibility": "visible",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 11, "column": 9 }
+              },
+              {
+                "id": "group-eng",
+                "role": "group",
+                "ownerIds": ["branch-eng"],
+                "ownership": "explicit",
+                "visibility": "hidden",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 13, "column": 11 }
+              },
+              {
+                "id": "branch-web",
+                "role": "treeitem",
+                "ownerIds": ["group-eng"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "hidden",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 15, "column": 13 }
+              },
+              {
+                "id": "group-web",
+                "role": "group",
+                "ownerIds": ["branch-web"],
+                "ownership": "explicit",
+                "visibility": "hidden",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 17, "column": 15 }
+              },
+              {
+                "id": "leaf-a11y",
+                "role": "treeitem",
+                "ownerIds": ["group-web"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "hidden",
+                "location": { "path": "src/components/OrgTree.tsx", "line": 19, "column": 17 }
+              }
+            ]
+          }
+        ]
+      },
+      "expectedDiagnostics": [],
+      "expectedInconclusive": []
+    },
+    {
+      "id": "child-moved-to-another-parent",
+      "classification": "clean",
+      "before": {
+        "snapshotId": "base-reparented",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/MailTree.tsx",
+            "treeScope": "main",
+            "treeId": "mail-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/MailTree.tsx", "line": 3, "column": 3 }
+              },
+              {
+                "id": "folder-inbox",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/MailTree.tsx", "line": 6, "column": 5 }
+              },
+              {
+                "id": "group-inbox",
+                "role": "group",
+                "ownerIds": ["folder-inbox"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/MailTree.tsx", "line": 8, "column": 7 }
+              },
+              {
+                "id": "msg-release",
+                "role": "treeitem",
+                "ownerIds": ["group-inbox"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/MailTree.tsx", "line": 10, "column": 9 }
+              },
+              {
+                "id": "folder-archive",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/MailTree.tsx", "line": 14, "column": 5 }
+              },
+              {
+                "id": "group-archive",
+                "role": "group",
+                "ownerIds": ["folder-archive"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/MailTree.tsx", "line": 16, "column": 7 }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "snapshotId": "head-reparented",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/MailTree.tsx",
+            "treeScope": "main",
+            "treeId": "mail-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/MailTree.tsx", "line": 3, "column": 3 }
+              },
+              {
+                "id": "folder-inbox",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/MailTree.tsx", "line": 6, "column": 5 }
+              },
+              {
+                "id": "group-inbox",
+                "role": "group",
+                "ownerIds": ["folder-inbox"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/MailTree.tsx", "line": 8, "column": 7 }
+              },
+              {
+                "id": "folder-archive",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/MailTree.tsx", "line": 14, "column": 5 }
+              },
+              {
+                "id": "group-archive",
+                "role": "group",
+                "ownerIds": ["folder-archive"],
+                "ownership": "explicit",
+                "visibility": "hidden",
+                "location": { "path": "src/components/MailTree.tsx", "line": 16, "column": 7 }
+              },
+              {
+                "id": "msg-release",
+                "role": "treeitem",
+                "ownerIds": ["group-archive"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "hidden",
+                "location": { "path": "src/components/MailTree.tsx", "line": 18, "column": 9 }
+              }
+            ]
+          }
+        ]
+      },
+      "expectedDiagnostics": [],
+      "expectedInconclusive": []
+    },
+    {
+      "id": "multiple-trees-repeated-local-ids",
+      "classification": "defect",
+      "before": {
+        "snapshotId": "base-multi-tree",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/SplitTree.tsx",
+            "treeScope": "main",
+            "treeId": "tree-left",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 6, "column": 3 }
+              },
+              {
+                "id": "item-parent",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 9, "column": 5 }
+              },
+              {
+                "id": "group-children",
+                "role": "group",
+                "ownerIds": ["item-parent"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 11, "column": 7 }
+              },
+              {
+                "id": "item-child",
+                "role": "treeitem",
+                "ownerIds": ["group-children"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 13, "column": 9 }
+              }
+            ]
+          },
+          {
+            "document": "src/components/SplitTree.tsx",
+            "treeScope": "main",
+            "treeId": "tree-right",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 30, "column": 3 }
+              },
+              {
+                "id": "item-parent",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 33, "column": 5 }
+              },
+              {
+                "id": "group-children",
+                "role": "group",
+                "ownerIds": ["item-parent"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 35, "column": 7 }
+              },
+              {
+                "id": "item-child",
+                "role": "treeitem",
+                "ownerIds": ["group-children"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 37, "column": 9 }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "snapshotId": "head-multi-tree",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/SplitTree.tsx",
+            "treeScope": "main",
+            "treeId": "tree-left",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 6, "column": 3 }
+              },
+              {
+                "id": "item-parent",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 9, "column": 5 }
+              },
+              {
+                "id": "group-children",
+                "role": "group",
+                "ownerIds": ["item-parent"],
+                "ownership": "explicit",
+                "visibility": "hidden",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 11, "column": 7 }
+              },
+              {
+                "id": "item-child",
+                "role": "treeitem",
+                "ownerIds": ["group-children"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 13, "column": 9 }
+              }
+            ]
+          },
+          {
+            "document": "src/components/SplitTree.tsx",
+            "treeScope": "main",
+            "treeId": "tree-right",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 30, "column": 3 }
+              },
+              {
+                "id": "item-parent",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 33, "column": 5 }
+              },
+              {
+                "id": "group-children",
+                "role": "group",
+                "ownerIds": ["item-parent"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 35, "column": 7 }
+              },
+              {
+                "id": "item-child",
+                "role": "treeitem",
+                "ownerIds": ["group-children"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/SplitTree.tsx", "line": 37, "column": 9 }
+              }
+            ]
+          }
+        ]
+      },
+      "expectedDiagnostics": [
+        {
+          "rule": "aria/tree-expansion-visibility",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1", "4.1.2"],
+          "document": "src/components/SplitTree.tsx",
+          "treeScope": "main",
+          "treeId": "tree-left",
+          "treeitemId": "item-parent",
+          "childId": "item-child",
+          "hidingGroupId": "group-children",
+          "location": { "path": "src/components/SplitTree.tsx", "line": 9, "column": 5 },
+          "treeitemLocation": { "path": "src/components/SplitTree.tsx", "line": 9, "column": 5 },
+          "childLocation": { "path": "src/components/SplitTree.tsx", "line": 13, "column": 9 },
+          "hidingGroupLocation": {
+            "path": "src/components/SplitTree.tsx",
+            "line": 11,
+            "column": 7
+          },
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedInconclusive": []
+    },
+    {
+      "id": "ownership-ambiguity-unknown",
+      "classification": "unknown",
+      "before": {
+        "snapshotId": "base-ambiguous",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/OwnsTree.tsx",
+            "treeScope": "main",
+            "treeId": "owns-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 4, "column": 3 }
+              },
+              {
+                "id": "branch-a",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 7, "column": 5 }
+              },
+              {
+                "id": "group-a",
+                "role": "group",
+                "ownerIds": ["branch-a"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 9, "column": 7 }
+              },
+              {
+                "id": "branch-b",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 15, "column": 5 }
+              },
+              {
+                "id": "group-b",
+                "role": "group",
+                "ownerIds": ["branch-b"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 17, "column": 7 }
+              },
+              {
+                "id": "leaf-shared",
+                "role": "treeitem",
+                "ownerIds": ["group-a"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 11, "column": 9 }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "snapshotId": "head-ambiguous",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/OwnsTree.tsx",
+            "treeScope": "main",
+            "treeId": "owns-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 4, "column": 3 }
+              },
+              {
+                "id": "branch-a",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 7, "column": 5 }
+              },
+              {
+                "id": "group-a",
+                "role": "group",
+                "ownerIds": ["branch-a"],
+                "ownership": "explicit",
+                "visibility": "hidden",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 9, "column": 7 }
+              },
+              {
+                "id": "branch-b",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 15, "column": 5 }
+              },
+              {
+                "id": "group-b",
+                "role": "group",
+                "ownerIds": ["branch-b"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 17, "column": 7 }
+              },
+              {
+                "id": "leaf-shared",
+                "role": "treeitem",
+                "ownerIds": ["group-a", "group-b"],
+                "ownership": "ambiguous",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": { "path": "src/components/OwnsTree.tsx", "line": 11, "column": 9 }
+              }
+            ]
+          }
+        ]
+      },
+      "expectedDiagnostics": [],
+      "expectedInconclusive": [
+        {
+          "status": "inconclusive",
+          "side": "after",
+          "document": "src/components/OwnsTree.tsx",
+          "treeScope": "main",
+          "treeId": "owns-tree",
+          "childId": "leaf-shared",
+          "location": { "path": "src/components/OwnsTree.tsx", "line": 11, "column": 9 },
+          "reason": "ownership_ambiguity",
+          "nodeId": "leaf-shared",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "incomplete-visibility-chain-unknown",
+      "classification": "unknown",
+      "before": {
+        "snapshotId": "base-partial-vis",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/DynamicGroupTree.tsx",
+            "treeScope": "main",
+            "treeId": "dynamic-vis-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicGroupTree.tsx",
+                  "line": 5,
+                  "column": 3
+                }
+              },
+              {
+                "id": "branch-1",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicGroupTree.tsx",
+                  "line": 8,
+                  "column": 5
+                }
+              },
+              {
+                "id": "group-outer",
+                "role": "group",
+                "ownerIds": ["branch-1"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicGroupTree.tsx",
+                  "line": 10,
+                  "column": 7
+                }
+              },
+              {
+                "id": "group-inner",
+                "role": "group",
+                "ownerIds": ["group-outer"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicGroupTree.tsx",
+                  "line": 12,
+                  "column": 9
+                }
+              },
+              {
+                "id": "leaf-1",
+                "role": "treeitem",
+                "ownerIds": ["group-inner"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicGroupTree.tsx",
+                  "line": 14,
+                  "column": 11
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "snapshotId": "head-partial-vis",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/DynamicGroupTree.tsx",
+            "treeScope": "main",
+            "treeId": "dynamic-vis-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicGroupTree.tsx",
+                  "line": 5,
+                  "column": 3
+                }
+              },
+              {
+                "id": "branch-1",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicGroupTree.tsx",
+                  "line": 8,
+                  "column": 5
+                }
+              },
+              {
+                "id": "group-outer",
+                "role": "group",
+                "ownerIds": ["branch-1"],
+                "ownership": "explicit",
+                "visibility": "unknown",
+                "location": {
+                  "path": "src/components/DynamicGroupTree.tsx",
+                  "line": 10,
+                  "column": 7
+                }
+              },
+              {
+                "id": "group-inner",
+                "role": "group",
+                "ownerIds": ["group-outer"],
+                "ownership": "explicit",
+                "visibility": "hidden",
+                "location": {
+                  "path": "src/components/DynamicGroupTree.tsx",
+                  "line": 12,
+                  "column": 9
+                }
+              },
+              {
+                "id": "leaf-1",
+                "role": "treeitem",
+                "ownerIds": ["group-inner"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicGroupTree.tsx",
+                  "line": 14,
+                  "column": 11
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expectedDiagnostics": [],
+      "expectedInconclusive": [
+        {
+          "status": "inconclusive",
+          "side": "after",
+          "document": "src/components/DynamicGroupTree.tsx",
+          "treeScope": "main",
+          "treeId": "dynamic-vis-tree",
+          "childId": "leaf-1",
+          "location": { "path": "src/components/DynamicGroupTree.tsx", "line": 14, "column": 11 },
+          "reason": "incomplete_visibility_chain",
+          "nodeId": "group-outer",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "unknown-expanded-state-unknown",
+      "classification": "unknown",
+      "before": {
+        "snapshotId": "base-unknown-expanded",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/DynamicExpandedTree.tsx",
+            "treeScope": "main",
+            "treeId": "dynamic-expanded-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicExpandedTree.tsx",
+                  "line": 3,
+                  "column": 3
+                }
+              },
+              {
+                "id": "branch-1",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "true",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicExpandedTree.tsx",
+                  "line": 6,
+                  "column": 5
+                }
+              },
+              {
+                "id": "group-1",
+                "role": "group",
+                "ownerIds": ["branch-1"],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicExpandedTree.tsx",
+                  "line": 8,
+                  "column": 7
+                }
+              },
+              {
+                "id": "leaf-1",
+                "role": "treeitem",
+                "ownerIds": ["group-1"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicExpandedTree.tsx",
+                  "line": 10,
+                  "column": 9
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "snapshotId": "head-unknown-expanded",
+        "complete": true,
+        "trees": [
+          {
+            "document": "src/components/DynamicExpandedTree.tsx",
+            "treeScope": "main",
+            "treeId": "dynamic-expanded-tree",
+            "complete": true,
+            "nodes": [
+              {
+                "id": "root",
+                "role": "tree",
+                "ownerIds": [],
+                "ownership": "explicit",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicExpandedTree.tsx",
+                  "line": 3,
+                  "column": 3
+                }
+              },
+              {
+                "id": "branch-1",
+                "role": "treeitem",
+                "ownerIds": ["root"],
+                "ownership": "explicit",
+                "expanded": "unknown",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicExpandedTree.tsx",
+                  "line": 6,
+                  "column": 5
+                }
+              },
+              {
+                "id": "group-1",
+                "role": "group",
+                "ownerIds": ["branch-1"],
+                "ownership": "explicit",
+                "visibility": "hidden",
+                "location": {
+                  "path": "src/components/DynamicExpandedTree.tsx",
+                  "line": 8,
+                  "column": 7
+                }
+              },
+              {
+                "id": "leaf-1",
+                "role": "treeitem",
+                "ownerIds": ["group-1"],
+                "ownership": "explicit",
+                "expanded": "unset",
+                "visibility": "visible",
+                "location": {
+                  "path": "src/components/DynamicExpandedTree.tsx",
+                  "line": 10,
+                  "column": 9
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expectedDiagnostics": [],
+      "expectedInconclusive": [
+        {
+          "status": "inconclusive",
+          "side": "after",
+          "document": "src/components/DynamicExpandedTree.tsx",
+          "treeScope": "main",
+          "treeId": "dynamic-expanded-tree",
+          "childId": "leaf-1",
+          "location": { "path": "src/components/DynamicExpandedTree.tsx", "line": 10, "column": 9 },
+          "reason": "unknown_expanded_state",
+          "nodeId": "branch-1",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    }
+  ]
+}
