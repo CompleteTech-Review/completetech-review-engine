@@ -1,0 +1,459 @@
+{
+  "version": 1,
+  "mapping": {
+    "version": "role-migration-contracts-v1",
+    "roles": [
+      {
+        "role": "button",
+        "required": [],
+        "prohibited": [
+          { "name": "aria-checked", "wcag": ["4.1.2", "1.3.1"] },
+          { "name": "aria-selected", "wcag": ["4.1.2"] }
+        ]
+      },
+      {
+        "role": "switch",
+        "required": [{ "name": "aria-checked", "wcag": ["4.1.2"] }],
+        "prohibited": [
+          { "name": "aria-pressed", "wcag": ["1.3.1", "4.1.2"] },
+          { "name": "aria-selected", "wcag": ["1.3.1"] }
+        ]
+      },
+      {
+        "role": "checkbox",
+        "required": [{ "name": "aria-checked", "wcag": ["1.3.1", "4.1.2"] }],
+        "prohibited": [{ "name": "aria-pressed", "wcag": ["4.1.2"] }]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "exchange-button-switch",
+      "base": [
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "mute",
+          "role": "button",
+          "location": { "path": "src/audio.tsx", "line": 10, "column": 5 },
+          "observedAttributes": ["aria-pressed"],
+          "attributesComplete": true
+        },
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "alerts",
+          "role": "switch",
+          "location": { "path": "src/audio.tsx", "line": 20, "column": 5 },
+          "observedAttributes": ["aria-checked"],
+          "attributesComplete": true
+        }
+      ],
+      "head": [
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "alerts",
+          "role": "button",
+          "location": { "path": "src/audio.tsx", "line": 12, "column": 7 },
+          "observedAttributes": ["aria-checked"],
+          "attributesComplete": true
+        },
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "mute",
+          "role": "switch",
+          "location": { "path": "src/audio.tsx", "line": 22, "column": 7 },
+          "observedAttributes": ["aria-pressed"],
+          "attributesComplete": true
+        }
+      ],
+      "expected": {
+        "status": "complete",
+        "incomplete": [],
+        "observations": [
+          {
+            "code": "introduced_aria_role_change_violation",
+            "document": "settings.html",
+            "treeScope": "document",
+            "elementId": "mute",
+            "previousRole": "button",
+            "role": "switch",
+            "attribute": "aria-checked",
+            "violation": "missing_required_attribute",
+            "location": { "path": "src/audio.tsx", "line": 22, "column": 7 },
+            "wcag": ["4.1.2"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          },
+          {
+            "code": "introduced_aria_role_change_violation",
+            "document": "settings.html",
+            "treeScope": "document",
+            "elementId": "mute",
+            "previousRole": "button",
+            "role": "switch",
+            "attribute": "aria-pressed",
+            "violation": "prohibited_attribute",
+            "location": { "path": "src/audio.tsx", "line": 22, "column": 7 },
+            "wcag": ["1.3.1", "4.1.2"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          },
+          {
+            "code": "introduced_aria_role_change_violation",
+            "document": "settings.html",
+            "treeScope": "document",
+            "elementId": "alerts",
+            "previousRole": "switch",
+            "role": "button",
+            "attribute": "aria-checked",
+            "violation": "prohibited_attribute",
+            "location": { "path": "src/audio.tsx", "line": 12, "column": 7 },
+            "wcag": ["4.1.2", "1.3.1"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "compatible-exchange",
+      "base": [
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "news",
+          "role": "checkbox",
+          "location": { "path": "src/subscriptions.tsx", "line": 8 },
+          "observedAttributes": ["aria-checked"],
+          "attributesComplete": true
+        },
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "updates",
+          "role": "switch",
+          "location": { "path": "src/subscriptions.tsx", "line": 16 },
+          "observedAttributes": ["aria-checked", "aria-label"],
+          "attributesComplete": true
+        }
+      ],
+      "head": [
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "news",
+          "role": "switch",
+          "location": { "path": "src/subscriptions.tsx", "line": 8 },
+          "observedAttributes": ["aria-checked"],
+          "attributesComplete": true
+        },
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "updates",
+          "role": "checkbox",
+          "location": { "path": "src/subscriptions.tsx", "line": 16 },
+          "observedAttributes": ["aria-checked", "aria-label"],
+          "attributesComplete": true
+        }
+      ],
+      "expected": { "status": "complete", "incomplete": [], "observations": [] }
+    },
+    {
+      "id": "pre-existing-violations",
+      "base": [
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "captions",
+          "role": "checkbox",
+          "location": { "path": "src/video.tsx", "line": 9 },
+          "observedAttributes": ["aria-pressed"],
+          "attributesComplete": true
+        },
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "pause",
+          "role": "button",
+          "location": { "path": "src/video.tsx", "line": 14 },
+          "observedAttributes": ["aria-checked"],
+          "attributesComplete": true
+        }
+      ],
+      "head": [
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "captions",
+          "role": "switch",
+          "location": { "path": "src/video.tsx", "line": 9 },
+          "observedAttributes": ["aria-pressed"],
+          "attributesComplete": true
+        },
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "pause",
+          "role": "button",
+          "location": { "path": "src/video.tsx", "line": 14 },
+          "observedAttributes": ["aria-checked"],
+          "attributesComplete": true
+        }
+      ],
+      "expected": { "status": "complete", "incomplete": [], "observations": [] }
+    },
+    {
+      "id": "introduced-beside-existing",
+      "base": [
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "autoplay",
+          "role": "button",
+          "location": { "path": "src/video.tsx", "line": 24 },
+          "observedAttributes": ["aria-pressed", "aria-selected"],
+          "attributesComplete": true
+        }
+      ],
+      "head": [
+        {
+          "document": "settings.html",
+          "treeScope": "document",
+          "elementId": "autoplay",
+          "role": "switch",
+          "location": { "path": "src/video.tsx", "line": 24 },
+          "observedAttributes": ["aria-pressed", "aria-selected"],
+          "attributesComplete": true
+        }
+      ],
+      "expected": {
+        "status": "complete",
+        "incomplete": [],
+        "observations": [
+          {
+            "code": "introduced_aria_role_change_violation",
+            "document": "settings.html",
+            "treeScope": "document",
+            "elementId": "autoplay",
+            "previousRole": "button",
+            "role": "switch",
+            "attribute": "aria-checked",
+            "violation": "missing_required_attribute",
+            "location": { "path": "src/video.tsx", "line": 24 },
+            "wcag": ["4.1.2"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          },
+          {
+            "code": "introduced_aria_role_change_violation",
+            "document": "settings.html",
+            "treeScope": "document",
+            "elementId": "autoplay",
+            "previousRole": "button",
+            "role": "switch",
+            "attribute": "aria-pressed",
+            "violation": "prohibited_attribute",
+            "location": { "path": "src/video.tsx", "line": 24 },
+            "wcag": ["1.3.1", "4.1.2"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-base",
+      "base": [
+        {
+          "document": "player.html",
+          "treeScope": "document",
+          "elementId": "loop",
+          "role": "button",
+          "location": { "path": "src/player.tsx", "line": 32 },
+          "observedAttributes": ["aria-pressed"],
+          "attributesComplete": false
+        }
+      ],
+      "head": [
+        {
+          "document": "player.html",
+          "treeScope": "document",
+          "elementId": "loop",
+          "role": "switch",
+          "location": { "path": "src/player.tsx", "line": 34 },
+          "observedAttributes": ["aria-pressed"],
+          "attributesComplete": true
+        }
+      ],
+      "expected": {
+        "status": "incomplete",
+        "incomplete": [
+          {
+            "reason": "incomplete_attributes",
+            "side": "base",
+            "document": "player.html",
+            "treeScope": "document",
+            "elementId": "loop",
+            "role": "button",
+            "location": { "path": "src/player.tsx", "line": 32 }
+          }
+        ],
+        "observations": []
+      }
+    },
+    {
+      "id": "incomplete-head",
+      "base": [
+        {
+          "document": "player.html",
+          "treeScope": "document",
+          "elementId": "loop",
+          "role": "button",
+          "location": { "path": "src/player.tsx", "line": 32 },
+          "observedAttributes": ["aria-pressed"],
+          "attributesComplete": true
+        }
+      ],
+      "head": [
+        {
+          "document": "player.html",
+          "treeScope": "document",
+          "elementId": "loop",
+          "role": "switch",
+          "location": { "path": "src/player.tsx", "line": 34 },
+          "observedAttributes": ["aria-pressed"],
+          "attributesComplete": false
+        }
+      ],
+      "expected": {
+        "status": "incomplete",
+        "incomplete": [
+          {
+            "reason": "incomplete_attributes",
+            "side": "head",
+            "document": "player.html",
+            "treeScope": "document",
+            "elementId": "loop",
+            "role": "switch",
+            "location": { "path": "src/player.tsx", "line": 34 }
+          }
+        ],
+        "observations": [
+          {
+            "code": "introduced_aria_role_change_violation",
+            "document": "player.html",
+            "treeScope": "document",
+            "elementId": "loop",
+            "previousRole": "button",
+            "role": "switch",
+            "attribute": "aria-pressed",
+            "violation": "prohibited_attribute",
+            "location": { "path": "src/player.tsx", "line": 34 },
+            "wcag": ["1.3.1", "4.1.2"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "independent-roots",
+      "base": [
+        {
+          "document": "catalog.html",
+          "treeScope": "shadow:filters",
+          "elementId": "toggle",
+          "role": "button",
+          "location": { "path": "src/toggle.tsx", "line": 7 },
+          "observedAttributes": ["aria-label"],
+          "attributesComplete": true
+        },
+        {
+          "document": "catalog.html",
+          "treeScope": "shadow:summary",
+          "elementId": "toggle",
+          "role": "checkbox",
+          "location": { "path": "src/toggle.tsx", "line": 7 },
+          "observedAttributes": ["aria-checked"],
+          "attributesComplete": true
+        },
+        {
+          "document": "offers.html",
+          "treeScope": "shadow:filters",
+          "elementId": "toggle",
+          "role": "button",
+          "location": { "path": "src/toggle.tsx", "line": 7 },
+          "observedAttributes": ["aria-label"],
+          "attributesComplete": true
+        }
+      ],
+      "head": [
+        {
+          "document": "offers.html",
+          "treeScope": "shadow:filters",
+          "elementId": "toggle",
+          "role": "switch",
+          "location": { "path": "src/toggle.tsx", "line": 13 },
+          "observedAttributes": ["aria-label"],
+          "attributesComplete": true
+        },
+        {
+          "document": "catalog.html",
+          "treeScope": "shadow:filters",
+          "elementId": "toggle",
+          "role": "switch",
+          "location": { "path": "src/toggle.tsx", "line": 13 },
+          "observedAttributes": ["aria-label"],
+          "attributesComplete": true
+        },
+        {
+          "document": "catalog.html",
+          "treeScope": "shadow:summary",
+          "elementId": "toggle",
+          "role": "switch",
+          "location": { "path": "src/toggle.tsx", "line": 13 },
+          "observedAttributes": ["aria-checked"],
+          "attributesComplete": true
+        }
+      ],
+      "expected": {
+        "status": "complete",
+        "incomplete": [],
+        "observations": [
+          {
+            "code": "introduced_aria_role_change_violation",
+            "document": "catalog.html",
+            "treeScope": "shadow:filters",
+            "elementId": "toggle",
+            "previousRole": "button",
+            "role": "switch",
+            "attribute": "aria-checked",
+            "violation": "missing_required_attribute",
+            "location": { "path": "src/toggle.tsx", "line": 13 },
+            "wcag": ["4.1.2"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          },
+          {
+            "code": "introduced_aria_role_change_violation",
+            "document": "offers.html",
+            "treeScope": "shadow:filters",
+            "elementId": "toggle",
+            "previousRole": "button",
+            "role": "switch",
+            "attribute": "aria-checked",
+            "violation": "missing_required_attribute",
+            "location": { "path": "src/toggle.tsx", "line": 13 },
+            "wcag": ["4.1.2"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          }
+        ]
+      }
+    }
+  ]
+}
