@@ -1,0 +1,436 @@
+{
+  "version": 1,
+  "scope": "Hand-labeled synthetic clone graph corpus replayed through detectCloneFamilyBridgeLoss; no jscpd execution.",
+  "cases": [
+    {
+      "id": "triangle-to-chain",
+      "description": "Removing one edge from a 3-node triangle turns both surviving pairs into bridges.",
+      "base": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "head": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "correspondences": [],
+      "expected": [
+        {
+          "firstHead": { "path": "src/a.ts", "start": 1, "end": 10 },
+          "secondHead": { "path": "src/b.ts", "start": 1, "end": 10 },
+          "sideSizes": [1, 2]
+        },
+        {
+          "firstHead": { "path": "src/b.ts", "start": 1, "end": 10 },
+          "secondHead": { "path": "src/c.ts", "start": 1, "end": 10 },
+          "sideSizes": [1, 2]
+        }
+      ]
+    },
+    {
+      "id": "square-to-chain",
+      "description": "Removing one edge from a 4-cycle makes all three surviving edges bridges with sizes [1, 3] and [2, 2].",
+      "base": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 12 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 12 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 12 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 12 }
+          },
+          {
+            "first": { "path": "src/c.ts", "start": 1, "end": 12 },
+            "second": { "path": "src/d.ts", "start": 1, "end": 12 }
+          },
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 12 },
+            "second": { "path": "src/d.ts", "start": 1, "end": 12 }
+          }
+        ]
+      },
+      "head": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 12 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 12 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 12 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 12 }
+          },
+          {
+            "first": { "path": "src/c.ts", "start": 1, "end": 12 },
+            "second": { "path": "src/d.ts", "start": 1, "end": 12 }
+          }
+        ]
+      },
+      "correspondences": [],
+      "expected": [
+        {
+          "firstHead": { "path": "src/a.ts", "start": 1, "end": 12 },
+          "secondHead": { "path": "src/b.ts", "start": 1, "end": 12 },
+          "sideSizes": [1, 3]
+        },
+        {
+          "firstHead": { "path": "src/b.ts", "start": 1, "end": 12 },
+          "secondHead": { "path": "src/c.ts", "start": 1, "end": 12 },
+          "sideSizes": [2, 2]
+        },
+        {
+          "firstHead": { "path": "src/c.ts", "start": 1, "end": 12 },
+          "secondHead": { "path": "src/d.ts", "start": 1, "end": 12 },
+          "sideSizes": [1, 3]
+        }
+      ]
+    },
+    {
+      "id": "redundant-paths-remain",
+      "description": "Removing one edge from a 4-clique leaves two triangles sharing a chord so no bridges exist.",
+      "base": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 8 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 8 }
+          },
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 8 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 8 }
+          },
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 8 },
+            "second": { "path": "src/d.ts", "start": 1, "end": 8 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 8 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 8 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 8 },
+            "second": { "path": "src/d.ts", "start": 1, "end": 8 }
+          },
+          {
+            "first": { "path": "src/c.ts", "start": 1, "end": 8 },
+            "second": { "path": "src/d.ts", "start": 1, "end": 8 }
+          }
+        ]
+      },
+      "head": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 8 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 8 }
+          },
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 8 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 8 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 8 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 8 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 8 },
+            "second": { "path": "src/d.ts", "start": 1, "end": 8 }
+          },
+          {
+            "first": { "path": "src/c.ts", "start": 1, "end": 8 },
+            "second": { "path": "src/d.ts", "start": 1, "end": 8 }
+          }
+        ]
+      },
+      "correspondences": [],
+      "expected": []
+    },
+    {
+      "id": "stable-bridge-not-reported",
+      "description": "An unchanged bridge remains a bridge before and after and is not reported as bridge loss.",
+      "base": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "head": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "correspondences": [],
+      "expected": []
+    },
+    {
+      "id": "barbell-edge-loss",
+      "description": "Removing one edge inside a triangle next to a pre-existing bridge reports only the two newly indispensable edges.",
+      "base": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/c.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/d.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "head": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/c.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/d.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "correspondences": [],
+      "expected": [
+        {
+          "firstHead": { "path": "src/a.ts", "start": 1, "end": 10 },
+          "secondHead": { "path": "src/b.ts", "start": 1, "end": 10 },
+          "sideSizes": [1, 3]
+        },
+        {
+          "firstHead": { "path": "src/b.ts", "start": 1, "end": 10 },
+          "secondHead": { "path": "src/c.ts", "start": 1, "end": 10 },
+          "sideSizes": [2, 2]
+        }
+      ]
+    },
+    {
+      "id": "moved-block-correspondence",
+      "description": "Explicit correspondence tracks a moved block while detecting newly indispensable bridges.",
+      "base": {
+        "files": ["old/a.ts", "old/b.ts", "old/c.ts"],
+        "pairs": [
+          {
+            "first": { "path": "old/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "old/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "old/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "old/c.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "old/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "old/c.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "head": {
+        "files": ["new/a.ts", "old/b.ts", "old/c.ts"],
+        "pairs": [
+          {
+            "first": { "path": "new/a.ts", "start": 15, "end": 24 },
+            "second": { "path": "old/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "old/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "old/c.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "correspondences": [
+        {
+          "base": { "path": "old/a.ts", "start": 1, "end": 10 },
+          "head": { "path": "new/a.ts", "start": 15, "end": 24 }
+        }
+      ],
+      "expected": [
+        {
+          "firstHead": { "path": "new/a.ts", "start": 15, "end": 24 },
+          "secondHead": { "path": "old/b.ts", "start": 1, "end": 10 },
+          "sideSizes": [1, 2]
+        },
+        {
+          "firstHead": { "path": "old/b.ts", "start": 1, "end": 10 },
+          "secondHead": { "path": "old/c.ts", "start": 1, "end": 10 },
+          "sideSizes": [1, 2]
+        }
+      ]
+    },
+    {
+      "id": "real-split-control",
+      "description": "A family that splits into disconnected components on head is ignored.",
+      "base": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "head": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          }
+        ],
+        "observedBlocks": [{ "path": "src/c.ts", "start": 1, "end": 10 }]
+      },
+      "correspondences": [],
+      "expected": []
+    },
+    {
+      "id": "reversed-duplicates-collapsed",
+      "description": "Duplicate and reversed pairs with leading ./ paths collapse before bridge comparison.",
+      "base": {
+        "files": ["./src/a.ts", "src/b.ts", "src/c.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "./src/a.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/c.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "head": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/a.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "./src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/c.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "correspondences": [],
+      "expected": [
+        {
+          "firstHead": { "path": "src/a.ts", "start": 1, "end": 10 },
+          "secondHead": { "path": "src/b.ts", "start": 1, "end": 10 },
+          "sideSizes": [1, 2]
+        },
+        {
+          "firstHead": { "path": "src/b.ts", "start": 1, "end": 10 },
+          "secondHead": { "path": "src/c.ts", "start": 1, "end": 10 },
+          "sideSizes": [1, 2]
+        }
+      ]
+    },
+    {
+      "id": "member-added-changes-membership",
+      "description": "A family that gains a head-only block no longer has unchanged membership and is ignored.",
+      "base": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "head": {
+        "files": ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"],
+        "pairs": [
+          {
+            "first": { "path": "src/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/b.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/b.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/c.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "src/c.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/d.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "correspondences": [],
+      "expected": []
+    }
+  ]
+}
