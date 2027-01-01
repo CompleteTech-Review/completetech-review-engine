@@ -1,0 +1,723 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "import-only-merge",
+      "kind": "seeded",
+      "input": {
+        "before": {
+          "complete": true,
+          "resolutions": [
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./print",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 4
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./parse",
+              "status": "resolved",
+              "target": "dist/read.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 5
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/read.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 6
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./encode",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 7
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./legacy",
+              "status": "unresolved",
+              "source": {
+                "file": "base/exports.json",
+                "line": 8
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./preview",
+              "status": "resolved",
+              "target": "dist/preview.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 9
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-require",
+              "subpath": "./parse",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 10
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-require",
+              "subpath": "./print",
+              "status": "resolved",
+              "target": "dist/write.cjs",
+              "source": {
+                "file": "base/exports.json",
+                "line": 11
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-require",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 12
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-require",
+              "subpath": "./encode",
+              "status": "resolved",
+              "target": "dist/write.cjs",
+              "source": {
+                "file": "base/exports.json",
+                "line": 13
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "resolutions": [
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-require",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 20
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-require",
+              "subpath": "./print",
+              "status": "resolved",
+              "target": "dist/write.cjs",
+              "source": {
+                "file": "head/exports.json",
+                "line": 21
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-require",
+              "subpath": "./parse",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 22
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-require",
+              "subpath": "./encode",
+              "status": "resolved",
+              "target": "dist/write.cjs",
+              "source": {
+                "file": "head/exports.json",
+                "line": 23
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./print",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 24
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./legacy",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 25
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./encode",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 26
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./preview",
+              "status": "unresolved",
+              "source": {
+                "file": "head/exports.json",
+                "line": 27
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./parse",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 28
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./format",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 29
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 30
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "packageName": "@sample/codec",
+          "profile": "node-import",
+          "target": "dist/shared.js",
+          "previousTargets": ["dist/read.js", "dist/write.js"],
+          "subpaths": [
+            {
+              "subpath": "./decode",
+              "beforeTarget": "dist/read.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 30
+              }
+            },
+            {
+              "subpath": "./encode",
+              "beforeTarget": "dist/write.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 26
+              }
+            },
+            {
+              "subpath": "./parse",
+              "beforeTarget": "dist/read.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 28
+              }
+            },
+            {
+              "subpath": "./print",
+              "beforeTarget": "dist/write.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 24
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "browser-merge-with-split-alias",
+      "kind": "seeded",
+      "input": {
+        "before": {
+          "complete": true,
+          "resolutions": [
+            {
+              "packageName": "@sample/codec",
+              "profile": "browser-import",
+              "subpath": "./stringify",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 3
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "browser-import",
+              "subpath": "./encode",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 4
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "browser-import",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 5
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "browser-import",
+              "subpath": "./print",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 6
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "browser-import",
+              "subpath": "./parse",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 7
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/read.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 8
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./encode",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 9
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./parse",
+              "status": "resolved",
+              "target": "dist/read.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 10
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./print",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 11
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "resolutions": [
+            {
+              "packageName": "@sample/codec",
+              "profile": "browser-import",
+              "subpath": "./print",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 15
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "browser-import",
+              "subpath": "./parse",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 16
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "browser-import",
+              "subpath": "./stringify",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 17
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "browser-import",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 18
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "browser-import",
+              "subpath": "./encode",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 19
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/read.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 20
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./encode",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 21
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./parse",
+              "status": "resolved",
+              "target": "dist/read.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 22
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./print",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 23
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "packageName": "@sample/codec",
+          "profile": "browser-import",
+          "target": "dist/shared.js",
+          "previousTargets": ["dist/shared.js", "dist/write.js"],
+          "subpaths": [
+            {
+              "subpath": "./decode",
+              "beforeTarget": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 18
+              }
+            },
+            {
+              "subpath": "./encode",
+              "beforeTarget": "dist/write.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 19
+              }
+            },
+            {
+              "subpath": "./parse",
+              "beforeTarget": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 16
+              }
+            },
+            {
+              "subpath": "./print",
+              "beforeTarget": "dist/write.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 15
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unchanged-aliases",
+      "kind": "clean",
+      "input": {
+        "before": {
+          "complete": true,
+          "resolutions": [
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 3
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./parse",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 4
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./legacy",
+              "status": "unresolved",
+              "source": {
+                "file": "base/exports.json",
+                "line": 5
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./encode",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 6
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "resolutions": [
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 10
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./parse",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 11
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./legacy",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 12
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./format",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 13
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./encode",
+              "status": "unresolved",
+              "source": {
+                "file": "head/exports.json",
+                "line": 14
+              }
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "separate-packages",
+      "kind": "clean",
+      "input": {
+        "before": {
+          "complete": true,
+          "resolutions": [
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/read.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 3
+              }
+            },
+            {
+              "packageName": "@sample/stream",
+              "profile": "node-import",
+              "subpath": "./encode",
+              "status": "resolved",
+              "target": "dist/write.js",
+              "source": {
+                "file": "base/exports.json",
+                "line": 4
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "resolutions": [
+            {
+              "packageName": "@sample/stream",
+              "profile": "node-import",
+              "subpath": "./encode",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 8
+              }
+            },
+            {
+              "packageName": "@sample/codec",
+              "profile": "node-import",
+              "subpath": "./decode",
+              "status": "resolved",
+              "target": "dist/shared.js",
+              "source": {
+                "file": "head/exports.json",
+                "line": 9
+              }
+            }
+          ]
+        }
+      },
+      "expected": []
+    }
+  ]
+}
