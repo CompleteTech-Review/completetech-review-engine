@@ -1,0 +1,471 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Synthetic labeled traces for offline journey analytics correlation identity continuity evaluation.",
+  "cases": [
+    {
+      "id": "clean-single-attempt",
+      "label": "clean",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "checkout",
+            "startEvent": "checkout_started",
+            "completionEvent": "checkout_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_started",
+            "location": { "path": "src/checkout/start.ts", "line": 12 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-alpha" }]
+          },
+          {
+            "sequence": 2,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_completed",
+            "location": { "path": "src/checkout/complete.ts", "line": 28 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-alpha" }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "concurrent-exchanged-values",
+      "label": "mismatch",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "checkout",
+            "startEvent": "checkout_started",
+            "completionEvent": "checkout_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-a",
+            "event": "checkout_started",
+            "location": { "path": "src/checkout/start.ts", "line": 12 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-secret-a" }]
+          },
+          {
+            "sequence": 2,
+            "flowId": "checkout",
+            "attemptId": "attempt-b",
+            "event": "checkout_started",
+            "location": { "path": "src/checkout/start.ts", "line": 12 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-secret-b" }]
+          },
+          {
+            "sequence": 3,
+            "flowId": "checkout",
+            "attemptId": "attempt-a",
+            "event": "checkout_completed",
+            "location": { "path": "src/checkout/complete.ts", "line": 28 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-secret-b" }]
+          },
+          {
+            "sequence": 4,
+            "flowId": "checkout",
+            "attemptId": "attempt-b",
+            "event": "checkout_completed",
+            "location": { "path": "src/checkout/complete.ts", "line": 28 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-secret-a" }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "partial-property-mismatch",
+      "label": "mismatch",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "onboarding",
+            "startEvent": "onboarding_started",
+            "completionEvent": "onboarding_completed",
+            "properties": ["journey_id", "trace_key"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "onboarding",
+            "attemptId": "attempt-1",
+            "event": "onboarding_started",
+            "location": { "path": "src/onboarding/start.ts", "line": 10 },
+            "properties": [
+              { "property": "journey_id", "valueIdentity": "tok-j1" },
+              { "property": "trace_key", "valueIdentity": "tok-t1" }
+            ]
+          },
+          {
+            "sequence": 2,
+            "flowId": "onboarding",
+            "attemptId": "attempt-1",
+            "event": "onboarding_completed",
+            "location": { "path": "src/onboarding/done.ts", "line": 44 },
+            "properties": [
+              { "property": "journey_id", "valueIdentity": "tok-j1" },
+              { "property": "trace_key", "valueIdentity": "tok-t2" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "identical-values-different-flows",
+      "label": "clean",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "checkout",
+            "startEvent": "flow_started",
+            "completionEvent": "flow_completed",
+            "properties": ["correlation_id"]
+          },
+          {
+            "flowId": "billing",
+            "startEvent": "flow_started",
+            "completionEvent": "flow_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "flow_started",
+            "location": { "path": "src/checkout/start.ts", "line": 5 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-shared" }]
+          },
+          {
+            "sequence": 2,
+            "flowId": "billing",
+            "attemptId": "attempt-1",
+            "event": "flow_started",
+            "location": { "path": "src/billing/start.ts", "line": 5 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-shared" }]
+          },
+          {
+            "sequence": 3,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "flow_completed",
+            "location": { "path": "src/checkout/complete.ts", "line": 15 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-shared" }]
+          },
+          {
+            "sequence": 4,
+            "flowId": "billing",
+            "attemptId": "attempt-1",
+            "event": "flow_completed",
+            "location": { "path": "src/billing/complete.ts", "line": 15 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-shared" }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-trace",
+      "label": "clean",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "signup",
+            "startEvent": "signup_started",
+            "completionEvent": "signup_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "signup",
+            "attemptId": "attempt-1",
+            "event": "signup_started",
+            "location": { "path": "src/signup/start.ts", "line": 8 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-fixed" }]
+          },
+          {
+            "sequence": 2,
+            "flowId": "signup",
+            "attemptId": "attempt-1",
+            "event": "signup_completed",
+            "location": { "path": "src/signup/complete.ts", "line": 22 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-fixed" }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-value-on-completion",
+      "label": "missing",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "checkout",
+            "startEvent": "checkout_started",
+            "completionEvent": "checkout_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_started",
+            "location": { "path": "src/checkout/start.ts", "line": 12 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-alpha" }]
+          },
+          {
+            "sequence": 2,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_completed",
+            "location": { "path": "src/checkout/complete.ts", "line": 28 },
+            "properties": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-value-on-start",
+      "label": "missing",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "checkout",
+            "startEvent": "checkout_started",
+            "completionEvent": "checkout_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_started",
+            "location": { "path": "src/checkout/start.ts", "line": 12 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": null }]
+          },
+          {
+            "sequence": 2,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_completed",
+            "location": { "path": "src/checkout/complete.ts", "line": 28 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-alpha" }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-value-on-both",
+      "label": "missing",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "checkout",
+            "startEvent": "checkout_started",
+            "completionEvent": "checkout_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_started",
+            "location": { "path": "src/checkout/start.ts", "line": 12 },
+            "properties": []
+          },
+          {
+            "sequence": 2,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_completed",
+            "location": { "path": "src/checkout/complete.ts", "line": 28 },
+            "properties": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "repeated-starts-ambiguous",
+      "label": "inconclusive",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "checkout",
+            "startEvent": "checkout_started",
+            "completionEvent": "checkout_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_started",
+            "location": { "path": "src/checkout/start.ts", "line": 12 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-1" }]
+          },
+          {
+            "sequence": 2,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_started",
+            "location": { "path": "src/checkout/start.ts", "line": 19 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-2" }]
+          },
+          {
+            "sequence": 3,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_completed",
+            "location": { "path": "src/checkout/complete.ts", "line": 28 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-2" }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-trace",
+      "label": "inconclusive",
+      "input": {
+        "complete": false,
+        "rules": [
+          {
+            "flowId": "checkout",
+            "startEvent": "checkout_started",
+            "completionEvent": "checkout_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_started",
+            "location": { "path": "src/checkout/start.ts", "line": 12 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-1" }]
+          },
+          {
+            "sequence": 2,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_completed",
+            "location": { "path": "src/checkout/complete.ts", "line": 28 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-2" }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "absent-completion-event",
+      "label": "inconclusive",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "checkout",
+            "startEvent": "checkout_started",
+            "completionEvent": "checkout_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_started",
+            "location": { "path": "src/checkout/start.ts", "line": 12 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-1" }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "absent-start-event",
+      "label": "inconclusive",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "checkout",
+            "startEvent": "checkout_started",
+            "completionEvent": "checkout_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_completed",
+            "location": { "path": "src/checkout/complete.ts", "line": 28 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-1" }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "duplicate-sequence-position",
+      "label": "inconclusive",
+      "input": {
+        "complete": true,
+        "rules": [
+          {
+            "flowId": "checkout",
+            "startEvent": "checkout_started",
+            "completionEvent": "checkout_completed",
+            "properties": ["correlation_id"]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_started",
+            "location": { "path": "src/checkout/start.ts", "line": 12 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-1" }]
+          },
+          {
+            "sequence": 1,
+            "flowId": "checkout",
+            "attemptId": "attempt-1",
+            "event": "checkout_completed",
+            "location": { "path": "src/checkout/complete.ts", "line": 28 },
+            "properties": [{ "property": "correlation_id", "valueIdentity": "tok-2" }]
+          }
+        ]
+      }
+    }
+  ]
+}
