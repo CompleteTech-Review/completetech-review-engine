@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "validity-loss-only",
+      "description": "A ready index loses validity while readiness remains true.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "accounts_email_idx",
+            "valid": true,
+            "ready": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "accounts_email_idx",
+            "valid": false,
+            "ready": true
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/040_account_indexes.sql", "line": 8 }],
+      "labels": {
+        "transitions": [
+          {
+            "code": "index-became-invalid",
+            "schema": "app",
+            "table": "accounts",
+            "name": "accounts_email_idx"
+          }
+        ],
+        "unknown": false,
+        "sourceAttribution": [{ "path": "migrations/040_account_indexes.sql", "line": 8 }]
+      }
+    },
+    {
+      "id": "readiness-loss-only",
+      "description": "A valid index loses readiness while validity remains true.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "accounts_email_idx",
+            "valid": true,
+            "ready": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "accounts_email_idx",
+            "valid": true,
+            "ready": false
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/041_account_indexes.sql", "line": 12 }],
+      "labels": {
+        "transitions": [
+          {
+            "code": "index-became-unready",
+            "schema": "app",
+            "table": "accounts",
+            "name": "accounts_email_idx"
+          }
+        ],
+        "unknown": false,
+        "sourceAttribution": [{ "path": "migrations/041_account_indexes.sql", "line": 12 }]
+      }
+    },
+    {
+      "id": "both-flags-lost",
+      "description": "The same retained index independently loses validity and readiness.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "events",
+            "name": "events_created_idx",
+            "valid": true,
+            "ready": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "events",
+            "name": "events_created_idx",
+            "valid": false,
+            "ready": false
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/042_event_indexes.sql", "line": 19 }],
+      "labels": {
+        "transitions": [
+          {
+            "code": "index-became-invalid",
+            "schema": "app",
+            "table": "events",
+            "name": "events_created_idx"
+          },
+          {
+            "code": "index-became-unready",
+            "schema": "app",
+            "table": "events",
+            "name": "events_created_idx"
+          }
+        ],
+        "unknown": false,
+        "sourceAttribution": [{ "path": "migrations/042_event_indexes.sql", "line": 19 }]
+      }
+    },
+    {
+      "id": "already-invalid-loses-readiness",
+      "description": "An already invalid index newly loses readiness, so only that transition is attributable.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "sessions",
+            "name": "sessions_user_idx",
+            "valid": false,
+            "ready": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "sessions",
+            "name": "sessions_user_idx",
+            "valid": false,
+            "ready": false
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/043_session_indexes.sql", "line": 6 }],
+      "labels": {
+        "transitions": [
+          {
+            "code": "index-became-unready",
+            "schema": "app",
+            "table": "sessions",
+            "name": "sessions_user_idx"
+          }
+        ],
+        "unknown": false,
+        "sourceAttribution": [{ "path": "migrations/043_session_indexes.sql", "line": 6 }]
+      }
+    },
+    {
+      "id": "recovery-is-not-loss",
+      "description": "An index recovers both flags and produces no loss transition.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "jobs",
+            "name": "jobs_state_idx",
+            "valid": false,
+            "ready": false
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "jobs",
+            "name": "jobs_state_idx",
+            "valid": true,
+            "ready": true
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/044_job_indexes.sql", "line": 15 }],
+      "labels": {
+        "transitions": [],
+        "unknown": false,
+        "sourceAttribution": [{ "path": "migrations/044_job_indexes.sql", "line": 15 }]
+      }
+    },
+    {
+      "id": "removed-index-is-not-compared",
+      "description": "An index absent from the after snapshot has no retained-index transition.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_status_idx",
+            "valid": true,
+            "ready": true
+          }
+        ]
+      },
+      "after": { "complete": true, "indexes": [] },
+      "sources": [{ "path": "migrations/045_order_indexes.sql", "line": 22 }],
+      "labels": {
+        "transitions": [],
+        "unknown": false,
+        "sourceAttribution": [{ "path": "migrations/045_order_indexes.sql", "line": 22 }]
+      }
+    },
+    {
+      "id": "same-index-name-distinct-schemas",
+      "description": "Identically named indexes on identically named tables are isolated by schema.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "records",
+            "name": "records_key_idx",
+            "valid": true,
+            "ready": true
+          },
+          {
+            "schema": "archive",
+            "table": "records",
+            "name": "records_key_idx",
+            "valid": true,
+            "ready": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "records",
+            "name": "records_key_idx",
+            "valid": true,
+            "ready": true
+          },
+          {
+            "schema": "archive",
+            "table": "records",
+            "name": "records_key_idx",
+            "valid": false,
+            "ready": true
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/046_archive_indexes.sql", "line": 31 }],
+      "labels": {
+        "transitions": [
+          {
+            "code": "index-became-invalid",
+            "schema": "archive",
+            "table": "records",
+            "name": "records_key_idx"
+          }
+        ],
+        "unknown": false,
+        "sourceAttribution": [{ "path": "migrations/046_archive_indexes.sql", "line": 31 }]
+      }
+    },
+    {
+      "id": "missing-flag-visible-candidate",
+      "description": "A visible candidate has no readiness flag, so its transition is unknown and withheld.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          { "schema": "app", "table": "profiles", "name": "profiles_handle_idx", "valid": true }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "profiles",
+            "name": "profiles_handle_idx",
+            "valid": true,
+            "ready": false
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/047_profile_indexes.sql", "line": 10 }],
+      "labels": {
+        "transitions": [],
+        "unknown": true,
+        "sourceAttribution": [{ "path": "migrations/047_profile_indexes.sql", "line": 10 }]
+      }
+    },
+    {
+      "id": "incomplete-inventory-visible-candidate",
+      "description": "A complete visible flag change is withheld because the before inventory is incomplete.",
+      "before": {
+        "complete": false,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "payments",
+            "name": "payments_ref_idx",
+            "valid": true,
+            "ready": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "payments",
+            "name": "payments_ref_idx",
+            "valid": false,
+            "ready": true
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/048_payment_indexes.sql", "line": 17 }],
+      "labels": {
+        "transitions": [],
+        "unknown": true,
+        "sourceAttribution": [{ "path": "migrations/048_payment_indexes.sql", "line": 17 }]
+      }
+    }
+  ]
+}
