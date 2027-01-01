@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "description": "Hand-labeled offline TestPilot shard replay for exact line and contributor reconciliation.",
+  "binding": {
+    "repository": "synthetic/test-pilot",
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "changedFiles": [
+    { "path": "src/checkout.ts", "lines": [{ "start": 1, "end": 6 }] },
+    { "path": "src/tax.ts", "lines": [{ "start": 10, "end": 13 }] }
+  ],
+  "inventory": [
+    { "testId": "checkout-unit", "executionId": "run-checkout", "shardId": "part-1" },
+    { "testId": "checkout-unit", "executionId": "run-checkout", "shardId": "part-2" },
+    { "testId": "shared-unit", "executionId": "run-shared", "shardId": "only" }
+  ],
+  "initialShards": [
+    {
+      "testId": "checkout-unit",
+      "executionId": "run-checkout",
+      "shardId": "part-1",
+      "format": "lcov",
+      "content": "SF:src/checkout.ts\nDA:1,1\nDA:2,1\nDA:3,1\nDA:5,0\nend_of_record\nSF:src/tax.ts\nDA:10,1\nDA:12,0\nend_of_record\n"
+    },
+    {
+      "testId": "shared-unit",
+      "executionId": "run-shared",
+      "shardId": "only",
+      "format": "lcov",
+      "content": "SF:src/checkout.ts\nDA:2,1\nDA:3,1\nDA:4,1\nDA:5,0\nend_of_record\nSF:src/tax.ts\nDA:11,1\nDA:12,0\nend_of_record\n"
+    }
+  ],
+  "lateShard": {
+    "testId": "checkout-unit",
+    "executionId": "run-checkout",
+    "shardId": "part-2",
+    "format": "cobertura-xml",
+    "content": "<coverage><packages><package><classes><class filename=\"src/checkout.ts\"><lines><line number=\"5\" hits=\"0\"/><line number=\"6\" hits=\"0\"/></lines></class><class filename=\"src/tax.ts\"><lines><line number=\"12\" hits=\"0\"/></lines></class></classes></package></packages></coverage>"
+  },
+  "labels": {
+    "initialCompleteSupport": [
+      {
+        "path": "src/checkout.ts",
+        "line": 2,
+        "complete": ["shared-unit"],
+        "partial": ["checkout-unit"]
+      },
+      {
+        "path": "src/checkout.ts",
+        "line": 3,
+        "complete": ["shared-unit"],
+        "partial": ["checkout-unit"]
+      },
+      { "path": "src/checkout.ts", "line": 4, "complete": ["shared-unit"], "partial": [] },
+      { "path": "src/tax.ts", "line": 11, "complete": ["shared-unit"], "partial": [] }
+    ],
+    "final": [
+      { "path": "src/checkout.ts", "line": 1, "complete": ["checkout-unit"], "partial": [] },
+      {
+        "path": "src/checkout.ts",
+        "line": 2,
+        "complete": ["checkout-unit", "shared-unit"],
+        "partial": []
+      },
+      {
+        "path": "src/checkout.ts",
+        "line": 3,
+        "complete": ["checkout-unit", "shared-unit"],
+        "partial": []
+      },
+      { "path": "src/checkout.ts", "line": 4, "complete": ["shared-unit"], "partial": [] },
+      { "path": "src/tax.ts", "line": 10, "complete": ["checkout-unit"], "partial": [] },
+      { "path": "src/tax.ts", "line": 11, "complete": ["shared-unit"], "partial": [] }
+    ],
+    "uncovered": [
+      { "path": "src/checkout.ts", "line": 5 },
+      { "path": "src/checkout.ts", "line": 6 },
+      { "path": "src/tax.ts", "line": 12 }
+    ],
+    "notInstrumented": [{ "path": "src/tax.ts", "line": 13 }]
+  }
+}
