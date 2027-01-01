@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "selectedRules": ["react/hooks", "jsx-a11y/alt-text"],
+  "cases": [
+    {
+      "id": "seeded-hooks",
+      "report": [
+        {
+          "filePath": "src/Widget.tsx",
+          "messages": [
+            {
+              "ruleId": "react/hooks",
+              "line": 12,
+              "severity": 2,
+              "message": "synthetic diagnostic"
+            },
+            {
+              "ruleId": "react/hooks-extra",
+              "line": 12,
+              "severity": 2,
+              "message": "synthetic diagnostic"
+            },
+            {
+              "ruleId": "no-unused-vars",
+              "line": 12,
+              "severity": 2,
+              "message": "synthetic diagnostic"
+            }
+          ],
+          "errorCount": 3,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        }
+      ],
+      "changedFiles": [
+        {
+          "path": "src/Widget.tsx",
+          "lines": [
+            {
+              "start": 12,
+              "end": 12
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "react/hooks",
+          "path": "src/Widget.tsx",
+          "line": 12
+        }
+      ],
+      "expectedParseErrors": []
+    },
+    {
+      "id": "seeded-accessibility",
+      "report": [
+        {
+          "filePath": "src/Card.tsx",
+          "messages": [
+            {
+              "ruleId": "jsx-a11y/alt-text",
+              "line": 8,
+              "severity": 2,
+              "message": "synthetic diagnostic"
+            },
+            {
+              "ruleId": "@lookalike/jsx-a11y/alt-text",
+              "line": 8,
+              "severity": 2,
+              "message": "synthetic diagnostic"
+            }
+          ],
+          "errorCount": 2,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        }
+      ],
+      "changedFiles": [
+        {
+          "path": "src/Card.tsx",
+          "lines": [
+            {
+              "start": 8,
+              "end": 8
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "jsx-a11y/alt-text",
+          "path": "src/Card.tsx",
+          "line": 8
+        }
+      ],
+      "expectedParseErrors": []
+    },
+    {
+      "id": "selected-on-changed-file",
+      "report": [
+        {
+          "filePath": "src/Panel.tsx",
+          "messages": [
+            {
+              "ruleId": "react/hooks",
+              "line": 3,
+              "severity": 2,
+              "message": "synthetic diagnostic"
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        }
+      ],
+      "changedFiles": [
+        {
+          "path": "src/Panel.tsx",
+          "lines": [
+            {
+              "start": 9,
+              "end": 10
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "react/hooks",
+          "path": "src/Panel.tsx",
+          "line": 3
+        }
+      ],
+      "expectedParseErrors": []
+    },
+    {
+      "id": "unrelated-diagnostics",
+      "report": [
+        {
+          "filePath": "src/Other.tsx",
+          "messages": [
+            {
+              "ruleId": "no-console",
+              "line": 4,
+              "severity": 2,
+              "message": "synthetic diagnostic"
+            },
+            {
+              "ruleId": "some-plugin/rule",
+              "line": 6,
+              "severity": 2,
+              "message": "synthetic diagnostic"
+            }
+          ],
+          "errorCount": 2,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        }
+      ],
+      "changedFiles": [
+        {
+          "path": "src/Other.tsx",
+          "lines": [
+            {
+              "start": 4,
+              "end": 6
+            }
+          ]
+        }
+      ],
+      "expected": [],
+      "expectedParseErrors": []
+    },
+    {
+      "id": "parser-error",
+      "report": [
+        {
+          "filePath": "src/Broken.tsx",
+          "messages": [
+            {
+              "ruleId": null,
+              "line": 5,
+              "severity": 2,
+              "message": "synthetic diagnostic",
+              "fatal": true
+            },
+            {
+              "ruleId": "react/hooks",
+              "line": 6,
+              "severity": 2,
+              "message": "synthetic diagnostic"
+            }
+          ],
+          "errorCount": 2,
+          "warningCount": 0,
+          "fatalErrorCount": 1
+        }
+      ],
+      "changedFiles": [
+        {
+          "path": "src/Broken.tsx",
+          "lines": [
+            {
+              "start": 5,
+              "end": 6
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "react/hooks",
+          "path": "src/Broken.tsx",
+          "line": 6
+        }
+      ],
+      "expectedParseErrors": [
+        {
+          "path": "src/Broken.tsx",
+          "line": 5
+        }
+      ]
+    },
+    {
+      "id": "corrected",
+      "report": [
+        {
+          "filePath": "src/Widget.tsx",
+          "messages": [],
+          "errorCount": 0,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        }
+      ],
+      "changedFiles": [
+        {
+          "path": "src/Widget.tsx",
+          "lines": [
+            {
+              "start": 12,
+              "end": 12
+            }
+          ]
+        }
+      ],
+      "expected": [],
+      "expectedParseErrors": []
+    },
+    {
+      "id": "clean-head",
+      "report": [],
+      "changedFiles": [],
+      "expected": [],
+      "expectedParseErrors": []
+    }
+  ]
+}
