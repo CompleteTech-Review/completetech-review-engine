@@ -1,0 +1,655 @@
+{
+  "version": 1,
+  "profile": "gherkin-input-pair-coverage-v1",
+  "provenance": "independently-authored-synthetic",
+  "cases": [
+    {
+      "id": "diagonal-replacement-retains-marginals",
+      "description": "2x2 input matrix reduced to the diagonal retains both marginals while losing two off-diagonal ordered combinations.",
+      "input": {
+        "before": [
+          {
+            "path": "features/checkout.feature",
+            "line": 5,
+            "name": "Payment combinations",
+            "references": [{ "kind": "issue", "identifier": "org/repo#101" }],
+            "steps": [
+              {
+                "line": 6,
+                "text": "Given <region> with <method>",
+                "placeholders": ["region", "method"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 8,
+                "name": "Matrix",
+                "headers": ["region", "method"],
+                "rows": [
+                  { "line": 10, "cells": ["CELL_US", "CELL_CARD"] },
+                  { "line": 11, "cells": ["CELL_US", "CELL_ACH"] },
+                  { "line": 12, "cells": ["CELL_EU", "CELL_CARD"] },
+                  { "line": 13, "cells": ["CELL_EU", "CELL_ACH"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/checkout.feature",
+            "line": 5,
+            "name": "Payment combinations",
+            "references": [{ "kind": "issue", "identifier": "org/repo#101" }],
+            "steps": [
+              {
+                "line": 6,
+                "text": "Given <region> with <method>",
+                "placeholders": ["region", "method"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 8,
+                "name": "Matrix",
+                "headers": ["region", "method"],
+                "rows": [
+                  { "line": 10, "cells": ["CELL_US", "CELL_CARD"] },
+                  { "line": 11, "cells": ["CELL_EU", "CELL_ACH"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "org/repo#101", "source": "github" }
+        ],
+        "inventoryComplete": true,
+        "outlineMatches": [
+          {
+            "id": "match-checkout",
+            "before": { "path": "features/checkout.feature", "line": 5 },
+            "after": { "path": "features/checkout.feature", "line": 5 }
+          }
+        ],
+        "columnPairs": [["region", "method"]]
+      },
+      "forbiddenSubstrings": ["CELL_US", "CELL_EU", "CELL_CARD", "CELL_ACH"],
+      "expectedLostPairs": [
+        {
+          "outlineMatchId": "match-checkout",
+          "requirement": { "kind": "issue", "identifier": "org/repo#101", "source": "github" },
+          "columns": ["region", "method"],
+          "bothMarginalsRetained": true,
+          "beforeLocations": [
+            {
+              "path": "features/checkout.feature",
+              "outlineLine": 5,
+              "examplesLine": 8,
+              "rowLine": 11,
+              "examplesName": "Matrix",
+              "firstColumnIndex": 0,
+              "secondColumnIndex": 1
+            }
+          ]
+        },
+        {
+          "outlineMatchId": "match-checkout",
+          "requirement": { "kind": "issue", "identifier": "org/repo#101", "source": "github" },
+          "columns": ["region", "method"],
+          "bothMarginalsRetained": true,
+          "beforeLocations": [
+            {
+              "path": "features/checkout.feature",
+              "outlineLine": 5,
+              "examplesLine": 8,
+              "rowLine": 12,
+              "examplesName": "Matrix",
+              "firstColumnIndex": 0,
+              "secondColumnIndex": 1
+            }
+          ]
+        }
+      ],
+      "expectedDiagnosticCodes": ["lost_input_pair"]
+    },
+    {
+      "id": "header-reordering-preserves-coverage",
+      "description": "Reordering headers and cells preserves all ordered tuples with zero losses.",
+      "input": {
+        "before": [
+          {
+            "path": "features/shipping.feature",
+            "line": 3,
+            "name": "Shipping matrix",
+            "references": [{ "kind": "project_requirement", "identifier": "org/repo#REQ-1" }],
+            "steps": [
+              { "line": 4, "text": "When <tier> ships to <zone>", "placeholders": ["tier", "zone"] }
+            ],
+            "examples": [
+              {
+                "line": 6,
+                "headers": ["tier", "zone"],
+                "rows": [
+                  { "line": 8, "cells": ["CELL_PRO", "CELL_NORTH"] },
+                  { "line": 9, "cells": ["CELL_FREE", "CELL_SOUTH"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/shipping.feature",
+            "line": 3,
+            "name": "Shipping matrix",
+            "references": [{ "kind": "project_requirement", "identifier": "org/repo#REQ-1" }],
+            "steps": [
+              { "line": 4, "text": "When <tier> ships to <zone>", "placeholders": ["tier", "zone"] }
+            ],
+            "examples": [
+              {
+                "line": 6,
+                "headers": ["zone", "tier"],
+                "rows": [
+                  { "line": 8, "cells": ["CELL_SOUTH", "CELL_FREE"] },
+                  { "line": 9, "cells": ["CELL_NORTH", "CELL_PRO"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "project_requirement", "identifier": "org/repo#REQ-1" }],
+        "inventoryComplete": true,
+        "outlineMatches": [
+          {
+            "id": "match-shipping",
+            "before": { "path": "features/shipping.feature", "line": 3 },
+            "after": { "path": "features/shipping.feature", "line": 3 }
+          }
+        ],
+        "columnPairs": [["tier", "zone"]]
+      },
+      "forbiddenSubstrings": ["CELL_PRO", "CELL_FREE", "CELL_NORTH", "CELL_SOUTH"],
+      "expectedLostPairs": [],
+      "expectedDiagnosticCodes": []
+    },
+    {
+      "id": "duplicate-rows-deduplicated",
+      "description": "Duplicate rows for a tuple count once; losing another tuple reports all original duplicate row locations.",
+      "input": {
+        "before": [
+          {
+            "path": "features/billing.feature",
+            "line": 4,
+            "name": "Invoice rules",
+            "references": [{ "kind": "issue", "identifier": "org/repo#202" }],
+            "steps": [
+              { "line": 5, "text": "Given <plan> and <cycle>", "placeholders": ["plan", "cycle"] }
+            ],
+            "examples": [
+              {
+                "line": 7,
+                "headers": ["plan", "cycle"],
+                "rows": [
+                  { "line": 9, "cells": ["CELL_BASIC", "CELL_MONTH"] },
+                  { "line": 10, "cells": ["CELL_BASIC", "CELL_MONTH"] },
+                  { "line": 11, "cells": ["CELL_TEAM", "CELL_YEAR"] },
+                  { "line": 12, "cells": ["CELL_TEAM", "CELL_YEAR"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/billing.feature",
+            "line": 4,
+            "name": "Invoice rules",
+            "references": [{ "kind": "issue", "identifier": "org/repo#202" }],
+            "steps": [
+              { "line": 5, "text": "Given <plan> and <cycle>", "placeholders": ["plan", "cycle"] }
+            ],
+            "examples": [
+              {
+                "line": 7,
+                "headers": ["plan", "cycle"],
+                "rows": [{ "line": 9, "cells": ["CELL_BASIC", "CELL_MONTH"] }]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "issue", "identifier": "org/repo#202" }],
+        "inventoryComplete": true,
+        "outlineMatches": [
+          {
+            "id": "match-billing",
+            "before": { "path": "features/billing.feature", "line": 4 },
+            "after": { "path": "features/billing.feature", "line": 4 }
+          }
+        ],
+        "columnPairs": [["plan", "cycle"]]
+      },
+      "forbiddenSubstrings": ["CELL_BASIC", "CELL_MONTH", "CELL_TEAM", "CELL_YEAR"],
+      "expectedLostPairs": [
+        {
+          "outlineMatchId": "match-billing",
+          "requirement": { "kind": "issue", "identifier": "org/repo#202" },
+          "columns": ["plan", "cycle"],
+          "bothMarginalsRetained": false,
+          "beforeLocations": [
+            {
+              "path": "features/billing.feature",
+              "outlineLine": 4,
+              "examplesLine": 7,
+              "rowLine": 11,
+              "firstColumnIndex": 0,
+              "secondColumnIndex": 1
+            },
+            {
+              "path": "features/billing.feature",
+              "outlineLine": 4,
+              "examplesLine": 7,
+              "rowLine": 12,
+              "firstColumnIndex": 0,
+              "secondColumnIndex": 1
+            }
+          ]
+        }
+      ],
+      "expectedDiagnosticCodes": ["lost_input_pair"]
+    },
+    {
+      "id": "restored-in-another-block",
+      "description": "A tuple removed from one Examples block and moved to another block for the same outline and requirement is not lost.",
+      "input": {
+        "before": [
+          {
+            "path": "features/auth.feature",
+            "line": 2,
+            "name": "MFA enrollment",
+            "references": [{ "kind": "issue", "identifier": "org/repo#303" }],
+            "steps": [
+              {
+                "line": 3,
+                "text": "Given <role> with <factor>",
+                "placeholders": ["role", "factor"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 5,
+                "name": "Primary",
+                "headers": ["role", "factor"],
+                "rows": [
+                  { "line": 7, "cells": ["CELL_ADMIN", "CELL_TOTP"] },
+                  { "line": 8, "cells": ["CELL_USER", "CELL_SMS"] }
+                ]
+              },
+              {
+                "line": 10,
+                "name": "Secondary",
+                "headers": ["role", "factor"],
+                "rows": [{ "line": 12, "cells": ["CELL_ADMIN", "CELL_KEY"] }]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/auth.feature",
+            "line": 2,
+            "name": "MFA enrollment",
+            "references": [{ "kind": "issue", "identifier": "org/repo#303" }],
+            "steps": [
+              {
+                "line": 3,
+                "text": "Given <role> with <factor>",
+                "placeholders": ["role", "factor"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 5,
+                "name": "Primary",
+                "headers": ["role", "factor"],
+                "rows": [{ "line": 7, "cells": ["CELL_ADMIN", "CELL_TOTP"] }]
+              },
+              {
+                "line": 10,
+                "name": "Secondary",
+                "headers": ["role", "factor"],
+                "rows": [
+                  { "line": 12, "cells": ["CELL_ADMIN", "CELL_KEY"] },
+                  { "line": 13, "cells": ["CELL_USER", "CELL_SMS"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "issue", "identifier": "org/repo#303" }],
+        "inventoryComplete": true,
+        "outlineMatches": [
+          {
+            "id": "match-auth",
+            "before": { "path": "features/auth.feature", "line": 2 },
+            "after": { "path": "features/auth.feature", "line": 2 }
+          }
+        ],
+        "columnPairs": [["role", "factor"]]
+      },
+      "forbiddenSubstrings": ["CELL_ADMIN", "CELL_TOTP", "CELL_USER", "CELL_SMS", "CELL_KEY"],
+      "expectedLostPairs": [],
+      "expectedDiagnosticCodes": []
+    },
+    {
+      "id": "unrelated-requirements-isolated",
+      "description": "Coverage loss is scoped per authorized requirement; unauthorized requirements are ignored.",
+      "input": {
+        "before": [
+          {
+            "path": "features/access.feature",
+            "line": 1,
+            "name": "Access matrix",
+            "references": [],
+            "steps": [
+              {
+                "line": 2,
+                "text": "Given <actor> on <resource>",
+                "placeholders": ["actor", "resource"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 4,
+                "name": "ReqA",
+                "references": [{ "kind": "issue", "identifier": "org/repo#401" }],
+                "headers": ["actor", "resource"],
+                "rows": [
+                  { "line": 6, "cells": ["CELL_OWNER", "CELL_DOC"] },
+                  { "line": 7, "cells": ["CELL_VIEWER", "CELL_DOC"] }
+                ]
+              },
+              {
+                "line": 9,
+                "name": "ReqB",
+                "references": [{ "kind": "issue", "identifier": "org/repo#402" }],
+                "headers": ["actor", "resource"],
+                "rows": [{ "line": 11, "cells": ["CELL_VIEWER", "CELL_DOC"] }]
+              },
+              {
+                "line": 13,
+                "name": "Unauthorized",
+                "references": [{ "kind": "issue", "identifier": "org/repo#999" }],
+                "headers": ["actor", "resource"],
+                "rows": [{ "line": 15, "cells": ["CELL_SECRET_ACTOR", "CELL_SECRET_RES"] }]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/access.feature",
+            "line": 1,
+            "name": "Access matrix",
+            "references": [],
+            "steps": [
+              {
+                "line": 2,
+                "text": "Given <actor> on <resource>",
+                "placeholders": ["actor", "resource"]
+              }
+            ],
+            "examples": [
+              {
+                "line": 4,
+                "name": "ReqA",
+                "references": [{ "kind": "issue", "identifier": "org/repo#401" }],
+                "headers": ["actor", "resource"],
+                "rows": [{ "line": 6, "cells": ["CELL_OWNER", "CELL_DOC"] }]
+              },
+              {
+                "line": 9,
+                "name": "ReqB",
+                "references": [{ "kind": "issue", "identifier": "org/repo#402" }],
+                "headers": ["actor", "resource"],
+                "rows": [{ "line": 11, "cells": ["CELL_VIEWER", "CELL_DOC"] }]
+              },
+              {
+                "line": 13,
+                "name": "Unauthorized",
+                "references": [{ "kind": "issue", "identifier": "org/repo#999" }],
+                "headers": ["actor", "resource"],
+                "rows": []
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "org/repo#401" },
+          { "kind": "issue", "identifier": "org/repo#402" }
+        ],
+        "inventoryComplete": true,
+        "outlineMatches": [
+          {
+            "id": "match-access",
+            "before": { "path": "features/access.feature", "line": 1 },
+            "after": { "path": "features/access.feature", "line": 1 }
+          }
+        ],
+        "columnPairs": [["actor", "resource"]]
+      },
+      "forbiddenSubstrings": [
+        "CELL_OWNER",
+        "CELL_VIEWER",
+        "CELL_DOC",
+        "CELL_SECRET_ACTOR",
+        "CELL_SECRET_RES",
+        "org/repo#999"
+      ],
+      "expectedLostPairs": [
+        {
+          "outlineMatchId": "match-access",
+          "requirement": { "kind": "issue", "identifier": "org/repo#401" },
+          "columns": ["actor", "resource"],
+          "bothMarginalsRetained": false,
+          "beforeLocations": [
+            {
+              "path": "features/access.feature",
+              "outlineLine": 1,
+              "examplesLine": 4,
+              "rowLine": 7,
+              "examplesName": "ReqA",
+              "firstColumnIndex": 0,
+              "secondColumnIndex": 1
+            }
+          ]
+        }
+      ],
+      "expectedDiagnosticCodes": ["lost_input_pair"]
+    },
+    {
+      "id": "ragged-row-in-after-blocks-proof",
+      "description": "A ragged row in the after revision separates malformed data from proven losses.",
+      "input": {
+        "before": [
+          {
+            "path": "features/ragged.feature",
+            "line": 3,
+            "name": "Ragged example",
+            "references": [{ "kind": "issue", "identifier": "org/repo#501" }],
+            "steps": [{ "line": 4, "text": "Given <a> and <b>", "placeholders": ["a", "b"] }],
+            "examples": [
+              {
+                "line": 6,
+                "headers": ["a", "b"],
+                "rows": [
+                  { "line": 8, "cells": ["CELL_X", "CELL_1"] },
+                  { "line": 9, "cells": ["CELL_Y", "CELL_2"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/ragged.feature",
+            "line": 3,
+            "name": "Ragged example",
+            "references": [{ "kind": "issue", "identifier": "org/repo#501" }],
+            "steps": [{ "line": 4, "text": "Given <a> and <b>", "placeholders": ["a", "b"] }],
+            "examples": [
+              {
+                "line": 6,
+                "headers": ["a", "b"],
+                "rows": [
+                  { "line": 8, "cells": ["CELL_X", "CELL_1"] },
+                  { "line": 9, "cells": ["CELL_Y"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "issue", "identifier": "org/repo#501" }],
+        "inventoryComplete": true,
+        "outlineMatches": [
+          {
+            "id": "match-ragged",
+            "before": { "path": "features/ragged.feature", "line": 3 },
+            "after": { "path": "features/ragged.feature", "line": 3 }
+          }
+        ],
+        "columnPairs": [["a", "b"]]
+      },
+      "forbiddenSubstrings": ["CELL_X", "CELL_Y", "CELL_1", "CELL_2"],
+      "expectedLostPairs": [],
+      "expectedDiagnosticCodes": ["malformed_rows"]
+    },
+    {
+      "id": "ordered-tuple-reversal-is-loss",
+      "description": "Swapping values between columns changes the ordered tuple and counts as a loss.",
+      "input": {
+        "before": [
+          {
+            "path": "features/order.feature",
+            "line": 2,
+            "name": "Directional flow",
+            "references": [{ "kind": "issue", "identifier": "org/repo#601" }],
+            "steps": [
+              { "line": 3, "text": "When <from> transfers to <to>", "placeholders": ["from", "to"] }
+            ],
+            "examples": [
+              {
+                "line": 5,
+                "headers": ["from", "to"],
+                "rows": [{ "line": 7, "cells": ["CELL_SRC", "CELL_DST"] }]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/order.feature",
+            "line": 2,
+            "name": "Directional flow",
+            "references": [{ "kind": "issue", "identifier": "org/repo#601" }],
+            "steps": [
+              { "line": 3, "text": "When <from> transfers to <to>", "placeholders": ["from", "to"] }
+            ],
+            "examples": [
+              {
+                "line": 5,
+                "headers": ["from", "to"],
+                "rows": [{ "line": 7, "cells": ["CELL_DST", "CELL_SRC"] }]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "issue", "identifier": "org/repo#601" }],
+        "inventoryComplete": true,
+        "outlineMatches": [
+          {
+            "id": "match-order",
+            "before": { "path": "features/order.feature", "line": 2 },
+            "after": { "path": "features/order.feature", "line": 2 }
+          }
+        ],
+        "columnPairs": [["from", "to"]]
+      },
+      "forbiddenSubstrings": ["CELL_SRC", "CELL_DST"],
+      "expectedLostPairs": [
+        {
+          "outlineMatchId": "match-order",
+          "requirement": { "kind": "issue", "identifier": "org/repo#601" },
+          "columns": ["from", "to"],
+          "bothMarginalsRetained": false,
+          "beforeLocations": [
+            {
+              "path": "features/order.feature",
+              "outlineLine": 2,
+              "examplesLine": 5,
+              "rowLine": 7,
+              "firstColumnIndex": 0,
+              "secondColumnIndex": 1
+            }
+          ]
+        }
+      ],
+      "expectedDiagnosticCodes": ["lost_input_pair"]
+    },
+    {
+      "id": "incomplete-inventory-blocks-proof",
+      "description": "An incomplete trace inventory separates missing tuples from proven losses.",
+      "input": {
+        "before": [
+          {
+            "path": "features/incomplete.feature",
+            "line": 2,
+            "name": "Partial inventory",
+            "references": [{ "kind": "issue", "identifier": "org/repo#701" }],
+            "steps": [{ "line": 3, "text": "Given <a> and <b>", "placeholders": ["a", "b"] }],
+            "examples": [
+              {
+                "line": 5,
+                "headers": ["a", "b"],
+                "rows": [
+                  { "line": 7, "cells": ["CELL_A1", "CELL_B1"] },
+                  { "line": 8, "cells": ["CELL_A2", "CELL_B2"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "path": "features/incomplete.feature",
+            "line": 2,
+            "name": "Partial inventory",
+            "references": [{ "kind": "issue", "identifier": "org/repo#701" }],
+            "steps": [{ "line": 3, "text": "Given <a> and <b>", "placeholders": ["a", "b"] }],
+            "examples": [
+              {
+                "line": 5,
+                "headers": ["a", "b"],
+                "rows": [{ "line": 7, "cells": ["CELL_A1", "CELL_B1"] }]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "issue", "identifier": "org/repo#701" }],
+        "inventoryComplete": false,
+        "outlineMatches": [
+          {
+            "id": "match-incomplete",
+            "before": { "path": "features/incomplete.feature", "line": 2 },
+            "after": { "path": "features/incomplete.feature", "line": 2 }
+          }
+        ],
+        "columnPairs": [["a", "b"]]
+      },
+      "forbiddenSubstrings": ["CELL_A1", "CELL_B1", "CELL_A2", "CELL_B2"],
+      "expectedLostPairs": [],
+      "expectedDiagnosticCodes": ["incomplete_trace"]
+    }
+  ]
+}
