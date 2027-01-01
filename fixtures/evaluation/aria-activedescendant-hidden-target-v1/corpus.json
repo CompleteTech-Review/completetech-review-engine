@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "provenance": { "status": "executed", "tool": "aria-lint", "toolVersion": "1.0.0" },
+  "mappings": {
+    "version": "2026.1",
+    "rules": [
+      {
+        "tool": "aria-lint",
+        "toolVersion": "1.0.0",
+        "rule": "hidden-active-descendant",
+        "findingType": "aria",
+        "wcag": ["4.1.2"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "seeded-direct-hide-and-independent-doc-labels",
+      "changedFiles": [{ "path": "src/menu.tsx", "lines": [{ "start": 4, "end": 4 }] }],
+      "before": [
+        {
+          "documentId": "doc-a",
+          "ownerId": "menu-a",
+          "targetId": "item-shared",
+          "effectiveVisibility": "visible",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/menu.tsx", "line": 4 },
+          "hidingAncestorLocation": null
+        },
+        {
+          "documentId": "doc-b",
+          "ownerId": "menu-b",
+          "targetId": "item-shared",
+          "effectiveVisibility": "visible",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/menu.tsx", "line": 12 },
+          "hidingAncestorLocation": null
+        }
+      ],
+      "after": [
+        {
+          "documentId": "doc-a",
+          "ownerId": "menu-a",
+          "targetId": "item-shared",
+          "effectiveVisibility": "hidden",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/menu.tsx", "line": 4 },
+          "hidingAncestorLocation": null
+        },
+        {
+          "documentId": "doc-b",
+          "ownerId": "menu-b",
+          "targetId": "item-shared",
+          "effectiveVisibility": "visible",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/menu.tsx", "line": 12 },
+          "hidingAncestorLocation": null
+        }
+      ],
+      "expected": [
+        {
+          "documentId": "doc-a",
+          "ownerId": "menu-a",
+          "targetId": "item-shared",
+          "path": "src/menu.tsx",
+          "line": 4
+        }
+      ]
+    },
+    {
+      "id": "seeded-ancestor-hide-reference-unchanged",
+      "changedFiles": [{ "path": "src/tree.tsx", "lines": [{ "start": 20, "end": 20 }] }],
+      "before": [
+        {
+          "documentId": "doc-tree",
+          "ownerId": "tree",
+          "targetId": "node",
+          "effectiveVisibility": "visible",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/tree.tsx", "line": 5 },
+          "hidingAncestorLocation": null
+        }
+      ],
+      "after": [
+        {
+          "documentId": "doc-tree",
+          "ownerId": "tree",
+          "targetId": "node",
+          "effectiveVisibility": "hidden",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/tree.tsx", "line": 5 },
+          "hidingAncestorLocation": { "path": "src/tree.tsx", "line": 20 }
+        }
+      ],
+      "expected": [
+        {
+          "documentId": "doc-tree",
+          "ownerId": "tree",
+          "targetId": "node",
+          "path": "src/tree.tsx",
+          "line": 20
+        }
+      ]
+    },
+    {
+      "id": "clean-already-hidden-visible-replacement-and-dynamic",
+      "changedFiles": [{ "path": "src/clean.tsx", "lines": [{ "start": 1, "end": 20 }] }],
+      "before": [
+        {
+          "documentId": "doc-clean",
+          "ownerId": "already",
+          "targetId": "hidden",
+          "effectiveVisibility": "hidden",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/clean.tsx", "line": 2 },
+          "hidingAncestorLocation": null
+        },
+        {
+          "documentId": "doc-clean",
+          "ownerId": "replace",
+          "targetId": "old",
+          "effectiveVisibility": "visible",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/clean.tsx", "line": 3 },
+          "hidingAncestorLocation": null
+        },
+        {
+          "documentId": "doc-clean",
+          "ownerId": "uncertain",
+          "targetId": "dynamic",
+          "effectiveVisibility": "visible",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/clean.tsx", "line": 4 },
+          "hidingAncestorLocation": null
+        }
+      ],
+      "after": [
+        {
+          "documentId": "doc-clean",
+          "ownerId": "already",
+          "targetId": "hidden",
+          "effectiveVisibility": "hidden",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/clean.tsx", "line": 2 },
+          "hidingAncestorLocation": null
+        },
+        {
+          "documentId": "doc-clean",
+          "ownerId": "replace",
+          "targetId": "new",
+          "effectiveVisibility": "hidden",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/clean.tsx", "line": 3 },
+          "hidingAncestorLocation": null
+        },
+        {
+          "documentId": "doc-clean",
+          "ownerId": "uncertain",
+          "targetId": "dynamic",
+          "effectiveVisibility": "dynamic",
+          "rule": "hidden-active-descendant",
+          "location": { "path": "src/clean.tsx", "line": 4 },
+          "hidingAncestorLocation": null
+        }
+      ],
+      "expected": [],
+      "expectedUncertain": 1
+    }
+  ]
+}
