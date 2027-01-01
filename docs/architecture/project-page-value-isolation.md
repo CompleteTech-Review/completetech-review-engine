@@ -10,10 +10,13 @@ its page arrives. Field option reads use the captured field ID for every page,
 and each response must name that same field. Later changes to source rows cannot
 rewrite identities already collected into the inventory.
 
-View `settings` are opaque source values. The reader carries the settings value
-through without inspecting or modifying it. The additive proposal consumes the
-successful inventory and proposes only missing fields, options, and views;
-options already observed remain intact and do not become create operations.
+View `settings` are captured when each page arrives. The reader copies bounded
+JSON values using the same depth, node, byte, and string limits as the
+preservation verifier. Missing or unsupported values remain unverified. This
+keeps later page reuse and later inventory reads from rewriting an earlier view
+observation. The additive proposal consumes the successful inventory and
+proposes only missing fields, options, and views; options already observed
+remain intact and do not become create operations.
 
 Pagination remains bounded by the configured page limit and the 500-node cap.
 Repeated or missing cursors, mismatched Project or field bindings, invalid
