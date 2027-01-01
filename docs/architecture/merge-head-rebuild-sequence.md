@@ -1,0 +1,7 @@
+# Merge head rebuild sequence
+
+`packages/review/test/merge-head-rebuild-sequence.test.ts` exercises one retained `createMergeGroupScopedExecution` instance and recording check writer across three merge group heads. The first head has the original tree and publishes the completed PR result through queued, in-progress and completed check states on that exact head. A second head changes a runtime dependency, so only the shared dependency specialist and runtime-only specialist run, both with receipts bound to the middle head. The third head restores the original tree under a distinct SHA and publishes its own complete check lifecycle. Replaying the delayed first delivery after the third publication is rejected by the retained reporter, creates no duplicate check and does not dispatch specialists to any other head.
+
+A control case changes the effective policy digest while changing a path covered by specialists. It returns `full` before specialist dispatch or check writes, showing that matching path overlap does not make changed policy eligible for a scoped review.
+
+This is offline unit evidence for coordinator behavior and the recording writer. It does not authenticate GitHub webhook deliveries, prove the trusted association or completeness of captured review inputs, execute a full model review, estimate model costs, or verify live GitHub check writes. Those runtime and provenance properties remain unproven and require integration evidence in the application and GitHub environment.
