@@ -1,0 +1,414 @@
+{
+  "version": 1,
+  "repositoryId": 42,
+  "cases": [
+    {
+      "id": "mixed-outcome-pair",
+      "workflowIds": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/recover.yml",
+        ".github/workflows/unchanged.yml",
+        ".github/workflows/pending.yml"
+      ],
+      "baseline": {
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 100,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 100,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/recover.yml",
+            "runId": 110,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/unchanged.yml",
+            "runId": 120,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/pending.yml",
+            "runId": 130,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "defect": {
+        "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 200,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 200,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 201,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/recover.yml",
+            "runId": 210,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/unchanged.yml",
+            "runId": 220,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/pending.yml",
+            "runId": 230,
+            "attempt": 1,
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ],
+        "expectedBaselineStatus": "completed",
+        "expectedCurrentStatus": "pending",
+        "expectedInventory": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "completed",
+            "outcome": "newly_failing",
+            "newlyObservedFailure": true
+          },
+          {
+            "workflowId": ".github/workflows/pending.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "pending",
+            "outcome": "pending",
+            "newlyObservedFailure": false
+          },
+          {
+            "workflowId": ".github/workflows/recover.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "completed",
+            "outcome": "recovered_to_success",
+            "newlyObservedFailure": false
+          },
+          {
+            "workflowId": ".github/workflows/unchanged.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "completed",
+            "outcome": "still_failing",
+            "newlyObservedFailure": false
+          }
+        ],
+        "expectedNewlyFailing": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 201,
+            "attempt": 1,
+            "conclusion": "failure"
+          }
+        ],
+        "retryAttributionCounterexample": {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 200,
+          "attempt": 1,
+          "conclusion": "failure"
+        }
+      },
+      "corrected": {
+        "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 300,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 300,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 301,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/recover.yml",
+            "runId": 310,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/unchanged.yml",
+            "runId": 320,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/pending.yml",
+            "runId": 330,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ],
+        "expectedBaselineStatus": "completed",
+        "expectedCurrentStatus": "completed",
+        "expectedInventory": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "completed",
+            "outcome": "all_success",
+            "newlyObservedFailure": false
+          },
+          {
+            "workflowId": ".github/workflows/pending.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "completed",
+            "outcome": "all_success",
+            "newlyObservedFailure": false
+          },
+          {
+            "workflowId": ".github/workflows/recover.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "completed",
+            "outcome": "recovered_to_success",
+            "newlyObservedFailure": false
+          },
+          {
+            "workflowId": ".github/workflows/unchanged.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "completed",
+            "outcome": "still_failing",
+            "newlyObservedFailure": false
+          }
+        ],
+        "expectedNewlyFailing": []
+      }
+    },
+    {
+      "id": "incomplete-current-pair",
+      "workflowIds": [".github/workflows/ci.yml", ".github/workflows/deploy.yml"],
+      "baseline": {
+        "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 400,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "runId": 410,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "defect": {
+        "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "truncated": true,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 500,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 500,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "timed_out"
+          },
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "runId": 510,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ],
+        "expectedBaselineStatus": "completed",
+        "expectedCurrentStatus": "incomplete",
+        "expectedInventory": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "incomplete",
+            "outcome": "newly_failing",
+            "newlyObservedFailure": true
+          },
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "incomplete",
+            "outcome": "incomplete",
+            "newlyObservedFailure": false
+          }
+        ],
+        "expectedNewlyFailing": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 500,
+            "attempt": 2,
+            "conclusion": "timed_out"
+          }
+        ]
+      },
+      "corrected": {
+        "headSha": "ffffffffffffffffffffffffffffffffffffffff",
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 600,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "runId": 610,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ],
+        "expectedBaselineStatus": "completed",
+        "expectedCurrentStatus": "completed",
+        "expectedInventory": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "completed",
+            "outcome": "all_success",
+            "newlyObservedFailure": false
+          },
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "baselineStatus": "completed",
+            "currentStatus": "completed",
+            "outcome": "all_success",
+            "newlyObservedFailure": false
+          }
+        ],
+        "expectedNewlyFailing": []
+      }
+    },
+    {
+      "id": "incomplete-baseline-pair",
+      "workflowIds": [".github/workflows/ci.yml"],
+      "baseline": {
+        "headSha": "1111111111111111111111111111111111111111",
+        "truncated": true,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 700,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "defect": {
+        "headSha": "2222222222222222222222222222222222222222",
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 800,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          }
+        ],
+        "expectedBaselineStatus": "incomplete",
+        "expectedCurrentStatus": "completed",
+        "expectedInventory": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "baselineStatus": "incomplete",
+            "currentStatus": "completed",
+            "outcome": "still_failing",
+            "newlyObservedFailure": false
+          }
+        ],
+        "expectedNewlyFailing": []
+      },
+      "corrected": {
+        "headSha": "3333333333333333333333333333333333333333",
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 900,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ],
+        "expectedBaselineStatus": "incomplete",
+        "expectedCurrentStatus": "completed",
+        "expectedInventory": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "baselineStatus": "incomplete",
+            "currentStatus": "completed",
+            "outcome": "all_success",
+            "newlyObservedFailure": false
+          }
+        ],
+        "expectedNewlyFailing": []
+      }
+    }
+  ]
+}
