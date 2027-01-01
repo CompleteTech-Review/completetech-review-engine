@@ -1,0 +1,513 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-201-overrides-2xx",
+      "kind": "defect",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "content": {
+                    "application/json": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "shadowed-response-media-type",
+            "path": "/orders",
+            "method": "post",
+            "firstStatus": "201",
+            "lastStatus": "201",
+            "beforeResponseKey": "2XX",
+            "afterResponseKey": "201",
+            "mediaType": "text/plain",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "seeded-2xx-shadows-default-with-explicit-200",
+      "kind": "defect",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {}
+                  }
+                },
+                "default": {
+                  "description": "Fallback",
+                  "content": {
+                    "application/json": {},
+                    "application/xml": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {}
+                  }
+                },
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "application/json": {}
+                  }
+                },
+                "default": {
+                  "description": "Fallback",
+                  "content": {
+                    "application/json": {},
+                    "application/xml": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "shadowed-response-media-type",
+            "path": "/reports",
+            "method": "get",
+            "firstStatus": "201",
+            "lastStatus": "299",
+            "beforeResponseKey": "default",
+            "afterResponseKey": "2XX",
+            "mediaType": "application/xml",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "seeded-2xx-shadows-default-splits-around-explicit-204",
+      "kind": "defect",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items/{id}": {
+            "put": {
+              "responses": {
+                "204": {
+                  "description": "No Content"
+                },
+                "default": {
+                  "description": "Fallback",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items/{id}": {
+            "put": {
+              "responses": {
+                "204": {
+                  "description": "No Content"
+                },
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "application/json": {}
+                  }
+                },
+                "default": {
+                  "description": "Fallback",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "shadowed-response-media-type",
+            "path": "/items/{id}",
+            "method": "put",
+            "firstStatus": "200",
+            "lastStatus": "203",
+            "beforeResponseKey": "default",
+            "afterResponseKey": "2XX",
+            "mediaType": "text/plain",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "shadowed-response-media-type",
+            "path": "/items/{id}",
+            "method": "put",
+            "firstStatus": "205",
+            "lastStatus": "299",
+            "beforeResponseKey": "default",
+            "afterResponseKey": "2XX",
+            "mediaType": "text/plain",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-201-overrides-2xx-with-equivalent-media",
+      "kind": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "Application/JSON": {
+                      "schema": { "type": "string" }
+                    },
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "Application/JSON": {
+                      "schema": { "type": "string" }
+                    },
+                    "text/plain": {}
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "integer" }
+                    },
+                    "TEXT/PLAIN": {},
+                    "application/xml": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "clean-unaffected-explicit-200-and-4xx",
+      "kind": "clean",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/health": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {}
+                  }
+                },
+                "default": {
+                  "description": "Fallback",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/health": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {},
+                    "text/csv": {}
+                  }
+                },
+                "4XX": {
+                  "description": "Client Error",
+                  "content": {
+                    "application/problem+json": {}
+                  }
+                },
+                "default": {
+                  "description": "Fallback",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "clean-corrected-201-restores-media",
+      "kind": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unknown-unsupported-response-ref",
+      "kind": "unknown",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          },
+          "/reports": {
+            "get": {
+              "responses": {
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                },
+                "201": {
+                  "$ref": "#/components/responses/Created"
+                }
+              }
+            }
+          },
+          "/reports": {
+            "get": {
+              "responses": {
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "content": {
+                    "application/json": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-incomplete-contract-missing-responses",
+      "kind": "unknown",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "2XX": {
+                  "description": "Success",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {}
+          }
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      }
+    }
+  ]
+}
