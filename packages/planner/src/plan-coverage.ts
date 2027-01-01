@@ -38,13 +38,20 @@ export function checkPlanCoverage(
   requirements: readonly CoverageRequirement[],
   tasks: readonly CoverageTask[],
 ) {
-  const duplicateRequirements = duplicates(requirements.map((item) => item.key));
+  const normalizedRequirements = requirements.map((item) => {
+    const { key, status } = item;
+    if (status !== 'decided' && status !== 'proposed') {
+      throw new Error('Invalid requirement status');
+    }
+    return { key, status };
+  });
+  const duplicateRequirements = duplicates(normalizedRequirements.map((item) => item.key));
   const duplicateTasks = duplicates(tasks.map((item) => item.key));
   const ambiguousRequirements = new Set(duplicateRequirements);
   const ambiguousTasks = new Set(duplicateTasks);
-  const known = new Set(requirements.map((item) => item.key));
+  const known = new Set(normalizedRequirements.map((item) => item.key));
   const decided = sorted(
-    requirements.filter((item) => item.status === 'decided').map((item) => item.key),
+    normalizedRequirements.filter((item) => item.status === 'decided').map((item) => item.key),
   );
   const covered = new Set<string>();
   const untraced = new Set<string>();
@@ -52,7 +59,7 @@ export function checkPlanCoverage(
   const unknownReferences: Reference[] = [];
   const duplicateReferences: Reference[] = [];
 
-  for (const key of sorted(requirements.map((item) => item.key))) {
+  for (const key of sorted(normalizedRequirements.map((item) => item.key))) {
     if (!requirementKey.test(key)) invalidKeys.push({ kind: 'requirement', key });
   }
   for (const key of sorted(tasks.map((item) => item.key))) {
