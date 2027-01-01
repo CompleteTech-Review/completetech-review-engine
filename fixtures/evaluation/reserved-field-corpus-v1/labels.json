@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "neighboring-range-and-scoped-message",
+      "expectedStatus": "compared",
+      "expectedReuses": [
+        {
+          "fullName": "fictional.billing.v1.Invoice",
+          "fieldNumber": 11,
+          "reservationSource": { "file": "proto/billing/invoice.proto", "line": 5 },
+          "fieldSource": { "file": "proto/billing/invoice.proto", "line": 12 }
+        },
+        {
+          "fullName": "fictional.billing.v1.Invoice",
+          "fieldNumber": 13,
+          "reservationSource": { "file": "proto/billing/invoice.proto", "line": 6 },
+          "fieldSource": { "file": "proto/billing/invoice.proto", "line": 13 }
+        }
+      ],
+      "expectedNotices": []
+    },
+    {
+      "id": "range-endpoints-and-wide-interval",
+      "expectedStatus": "compared",
+      "expectedReuses": [
+        {
+          "fullName": "fictional.ledger.v1.Entry",
+          "fieldNumber": 100,
+          "reservationSource": { "file": "proto/ledger/entry.proto", "line": 4 },
+          "fieldSource": { "file": "proto/ledger/entry.proto", "line": 7 }
+        },
+        {
+          "fullName": "fictional.ledger.v1.Entry",
+          "fieldNumber": 100000,
+          "reservationSource": { "file": "proto/ledger/entry.proto", "line": 4 },
+          "fieldSource": { "file": "proto/ledger/entry.proto", "line": 8 }
+        }
+      ],
+      "expectedNotices": []
+    },
+    {
+      "id": "corrected-revision-reassigned-tag",
+      "expectedStatus": "compared",
+      "expectedReuses": [],
+      "expectedNotices": []
+    },
+    {
+      "id": "added-field-outside-reserved-ranges",
+      "expectedStatus": "compared",
+      "expectedReuses": [],
+      "expectedNotices": []
+    },
+    {
+      "id": "clean-sibling-message-reuse",
+      "expectedStatus": "compared",
+      "expectedReuses": [],
+      "expectedNotices": []
+    },
+    {
+      "id": "partial-inventory-incomplete-before",
+      "expectedStatus": "inconclusive",
+      "expectedReuses": [
+        {
+          "fullName": "fictional.billing.v1.Refund",
+          "fieldNumber": 8,
+          "reservationSource": { "file": "proto/billing/refund.proto", "line": 4 },
+          "fieldSource": { "file": "proto/billing/refund.proto", "line": 9 }
+        }
+      ],
+      "expectedNotices": [
+        {
+          "code": "inventory-incomplete",
+          "side": "before"
+        }
+      ]
+    },
+    {
+      "id": "partial-message-incomplete-after",
+      "expectedStatus": "inconclusive",
+      "expectedReuses": [],
+      "expectedNotices": [
+        {
+          "code": "incomplete-message",
+          "fullName": "fictional.billing.v1.Receipt",
+          "side": "after",
+          "source": { "file": "proto/billing/receipt.proto", "line": 2 }
+        }
+      ]
+    },
+    {
+      "id": "unknown-inventory-after",
+      "expectedStatus": "inconclusive",
+      "expectedReuses": [],
+      "expectedNotices": [
+        {
+          "code": "inventory-unknown",
+          "side": "after"
+        }
+      ]
+    }
+  ]
+}

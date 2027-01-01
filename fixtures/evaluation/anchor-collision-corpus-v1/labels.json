@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "anchor-collision-corpus-v1",
+  "agentId": "docsmith",
+  "description": "Expected labels authored separately from corpus inputs and computed analyzer results.",
+  "cases": [
+    {
+      "caseId": "seeded-same-page-and-cross-page-repeat",
+      "collisions": [
+        {
+          "path": "docs/setup.md",
+          "id": "configuration",
+          "locations": [{ "line": 4 }, { "line": 12 }, { "line": 18 }]
+        },
+        {
+          "path": "docs/setup.md",
+          "id": "examples",
+          "locations": [{ "line": 25 }, { "line": 30 }]
+        }
+      ],
+      "unavailableFiles": []
+    },
+    {
+      "caseId": "suffixed-and-duplicate-observations",
+      "collisions": [],
+      "unavailableFiles": []
+    },
+    {
+      "caseId": "unavailable-inventory-alongside-known-clean",
+      "collisions": [],
+      "unavailableFiles": ["docs/incomplete.md"]
+    },
+    {
+      "caseId": "corrected-revision",
+      "collisions": [],
+      "unavailableFiles": []
+    },
+    {
+      "caseId": "clean-heading-rename",
+      "collisions": [],
+      "unavailableFiles": []
+    },
+    {
+      "caseId": "clean-new-page-reusing-common-headings",
+      "collisions": [],
+      "unavailableFiles": []
+    },
+    {
+      "caseId": "seeded-mixed-collision-and-unavailable",
+      "collisions": [
+        {
+          "path": "docs/api.md",
+          "id": "auth",
+          "locations": [{ "line": 9 }, { "line": 22 }]
+        }
+      ],
+      "unavailableFiles": ["docs/generated.md"]
+    }
+  ]
+}

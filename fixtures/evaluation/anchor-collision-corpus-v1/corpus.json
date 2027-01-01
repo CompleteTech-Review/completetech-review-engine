@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "anchor-collision-corpus-v1",
+  "agentId": "docsmith",
+  "scope": "Offline supplied renderer observations for rendered documentation anchor IDs after heading edits. No slug rules are derived and no network or live renderer calls are made. Local results cannot establish an approved floor or change the external evaluation gate.",
+  "cases": [
+    {
+      "id": "seeded-same-page-and-cross-page-repeat",
+      "description": "A heading edit introduces two duplicate IDs within docs/setup.md while repeating both IDs legally on docs/reference.md.",
+      "files": [
+        {
+          "path": "docs/setup.md",
+          "anchors": [
+            { "id": "configuration", "line": 18 },
+            { "id": "configuration", "line": 4 },
+            { "id": "configuration", "line": 12 },
+            { "id": "examples", "line": 30 },
+            { "id": "examples", "line": 25 }
+          ]
+        },
+        {
+          "path": "docs/reference.md",
+          "anchors": [
+            { "id": "configuration", "line": 6 },
+            { "id": "examples", "line": 14 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "suffixed-and-duplicate-observations",
+      "description": "Renderer-supplied automatically suffixed anchors, identical duplicate observations, and case-distinct IDs remain clean.",
+      "files": [
+        {
+          "path": "docs/guide.md",
+          "anchors": [
+            { "id": "overview", "line": 2 },
+            { "id": "overview", "line": 2 },
+            { "id": "Overview", "line": 2 },
+            { "id": "overview-1", "line": 9 },
+            { "id": "overview-2", "line": 16 }
+          ]
+        },
+        {
+          "path": "docs/other.md",
+          "anchors": [
+            { "id": "overview", "line": 5 },
+            { "id": "overview-1", "line": 11 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unavailable-inventory-alongside-known-clean",
+      "description": "A page with an omitted (incomplete) renderer inventory is marked unavailable without hiding known empty or clean pages.",
+      "files": [
+        {
+          "path": "docs/incomplete.md"
+        },
+        {
+          "path": "docs/empty.md",
+          "anchors": []
+        },
+        {
+          "path": "docs/single.md",
+          "anchors": [{ "id": "install", "line": 3 }]
+        }
+      ]
+    },
+    {
+      "id": "corrected-revision",
+      "description": "Corrected revision of seeded-same-page-and-cross-page-repeat where the renderer emits unique suffixed IDs on docs/setup.md.",
+      "files": [
+        {
+          "path": "docs/setup.md",
+          "anchors": [
+            { "id": "configuration", "line": 4 },
+            { "id": "configuration-1", "line": 12 },
+            { "id": "configuration-2", "line": 18 },
+            { "id": "examples", "line": 25 },
+            { "id": "examples-1", "line": 30 }
+          ]
+        },
+        {
+          "path": "docs/reference.md",
+          "anchors": [
+            { "id": "configuration", "line": 6 },
+            { "id": "examples", "line": 14 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "clean-heading-rename",
+      "description": "An independent clean heading rename change with distinct rendered IDs on a single page.",
+      "files": [
+        {
+          "path": "docs/changelog.md",
+          "anchors": [
+            { "id": "release-notes", "line": 3 },
+            { "id": "upgrade-steps", "line": 10 },
+            { "id": "known-issues", "line": 21 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "clean-new-page-reusing-common-headings",
+      "description": "An independent clean change adding a second page that legally reuses common heading IDs from an existing page.",
+      "files": [
+        {
+          "path": "docs/faq.md",
+          "anchors": [
+            { "id": "setup", "line": 2 },
+            { "id": "troubleshooting", "line": 14 }
+          ]
+        },
+        {
+          "path": "docs/getting-started.md",
+          "anchors": [
+            { "id": "setup", "line": 5 },
+            { "id": "troubleshooting", "line": 19 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seeded-mixed-collision-and-unavailable",
+      "description": "One page contains a duplicate ID alongside an unrelated suffixed ID while another page lacks a complete renderer inventory.",
+      "files": [
+        {
+          "path": "docs/api.md",
+          "anchors": [
+            { "id": "auth", "line": 9 },
+            { "id": "auth", "line": 22 },
+            { "id": "auth-1", "line": 31 }
+          ]
+        },
+        {
+          "path": "docs/generated.md"
+        }
+      ]
+    }
+  ]
+}
