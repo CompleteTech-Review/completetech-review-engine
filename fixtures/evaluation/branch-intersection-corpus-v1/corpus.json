@@ -1,0 +1,311 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-discriminator",
+      "category": "defect",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "type": "string", "enum": ["invoice", "credit"] } }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "type": "string", "enum": ["credit", "refund"] } }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "firstBranch": 0,
+          "secondBranch": 1,
+          "kind": "partial-overlap",
+          "witness": { "kind": "credit" }
+        }
+      ]
+    },
+    {
+      "id": "separated-discriminators",
+      "category": "clean",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "type": "string", "enum": ["invoice", "credit"] } }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "type": "string", "enum": ["refund"] } }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "exclusive-required-keys",
+      "category": "clean",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "draftId"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["order"] },
+              "draftId": { "type": "integer", "enum": [1] }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "orderId"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["order"] },
+              "orderId": { "type": "integer", "enum": [1] }
+            }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "incompatible-required-values",
+      "category": "clean",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "revision"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["order"] },
+              "revision": { "type": "integer", "enum": [1] }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "revision"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["order"] },
+              "revision": { "type": "string", "enum": ["1"] }
+            }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "optional-only",
+      "category": "defect",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {
+              "kind": { "type": "string", "enum": ["invoice"] },
+              "memo": { "type": "null", "enum": [null] }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {
+              "kind": { "type": "string", "enum": ["credit"] },
+              "approved": { "type": "boolean", "enum": [false] }
+            }
+          }
+        ]
+      },
+      "expected": [
+        { "firstBranch": 0, "secondBranch": 1, "kind": "partial-overlap", "witness": {} }
+      ]
+    },
+    {
+      "id": "mixed-pairs",
+      "category": "defect",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["revision", "kind"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["invoice", "credit"] },
+              "revision": { "type": "integer", "enum": [1, 2] },
+              "approved": { "type": "boolean", "enum": [true, false] }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "approved"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["credit", "refund"] },
+              "revision": { "type": "number", "enum": [1.5, 2] },
+              "approved": { "type": "boolean", "enum": [true] }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "revision"],
+            "properties": {
+              "approved": { "type": "boolean", "enum": [false, true] },
+              "revision": { "type": "integer", "enum": [2, 1] },
+              "kind": { "type": "string", "enum": ["credit", "invoice"] }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "type": "string", "enum": ["receipt"] } }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "firstBranch": 0,
+          "secondBranch": 1,
+          "kind": "partial-overlap",
+          "witness": { "kind": "credit", "revision": 2, "approved": true }
+        },
+        {
+          "firstBranch": 0,
+          "secondBranch": 2,
+          "kind": "duplicate",
+          "witness": { "kind": "invoice", "revision": 1 }
+        },
+        {
+          "firstBranch": 1,
+          "secondBranch": 2,
+          "kind": "partial-overlap",
+          "witness": { "kind": "credit", "revision": 2, "approved": true }
+        }
+      ]
+    },
+    {
+      "id": "reordered-pairs",
+      "category": "defect",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "type": "string", "enum": ["receipt"] } }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "revision"],
+            "properties": {
+              "approved": { "type": "boolean", "enum": [false, true] },
+              "revision": { "type": "integer", "enum": [2, 1] },
+              "kind": { "type": "string", "enum": ["credit", "invoice"] }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["revision", "kind"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["invoice", "credit"] },
+              "revision": { "type": "integer", "enum": [1, 2] },
+              "approved": { "type": "boolean", "enum": [true, false] }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "approved"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["credit", "refund"] },
+              "revision": { "type": "number", "enum": [1.5, 2] },
+              "approved": { "type": "boolean", "enum": [true] }
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "firstBranch": 1,
+          "secondBranch": 2,
+          "kind": "duplicate",
+          "witness": { "kind": "invoice", "revision": 1 }
+        },
+        {
+          "firstBranch": 1,
+          "secondBranch": 3,
+          "kind": "partial-overlap",
+          "witness": { "kind": "credit", "revision": 2, "approved": true }
+        },
+        {
+          "firstBranch": 2,
+          "secondBranch": 3,
+          "kind": "partial-overlap",
+          "witness": { "kind": "credit", "revision": 2, "approved": true }
+        }
+      ]
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "open-third-branch",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "type": "string", "enum": ["invoice", "credit"] } }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "type": "string", "enum": ["credit", "refund"] } }
+          },
+          {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["kind"],
+            "properties": { "kind": { "type": "string", "enum": ["receipt"] } }
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-enum",
+      "schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "type": "string", "enum": ["invoice", "credit"] } }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": { "kind": { "type": "string" } }
+          }
+        ]
+      }
+    }
+  ]
+}
