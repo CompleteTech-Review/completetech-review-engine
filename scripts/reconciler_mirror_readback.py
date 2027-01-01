@@ -16,6 +16,7 @@ from reconciler_write_scope import evaluate_write_scope
 
 ALLOWED_FIELDS = frozenset({"Readiness", "Readiness Note", "Status"})
 COMPUTED_STATUSES = frozenset({"Backlog", "Ready", "Needs triage"})
+_BINDING_FIELDS = ("org", "repo", "number", "project_item_id", "node_id")
 MAX_RECEIPT_TEXT = 160
 MAX_RECEIPT_CHANGES = 32
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
@@ -37,8 +38,44 @@ def _bound(value: Any) -> Any:
     return value if value is None or type(value) in (bool, int, float) else None
 
 
-def _out(status: str, reason: str | None = None, receipt: dict[str, Any] | None = None) -> dict[str, Any]:
-    return {"status": status, "reason": reason, "receipt": receipt}
+def _out(
+    status: str,
+    reason: str | None = None,
+    receipt: dict[str, Any] | None = None,
+    audit: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    result: dict[str, Any] = {"status": status, "reason": reason, "receipt": receipt}
+    if audit is not None:
+        result["audit"] = audit
+    return result
+
+
+def _denial_audit(
+    reason_code: str,
+    reason: str,
+    item: dict[str, Any],
+    observed_issue: dict[str, Any],
+    trusted_project: dict[str, Any],
+) -> dict[str, Any]:
+    """Return bounded denial audit data matching ScopeDecision.to_audit_record()."""
+    issue_number = observed_issue.get("number")
+    project_number = trusted_project.get("number") if isinstance(trusted_project, dict) else None
+    return {
+        "allowed": False,
+        "reason_code": _bound(reason_code),
+        "reason": _bound(reason),
+        "affected": {
+            "key": _bound(item.get("key")),
+            "org": _bound(observed_issue.get("org")),
+            "repo": _bound(observed_issue.get("repo")),
+            "issue": issue_number if type(issue_number) is int and issue_number >= 0 else None,
+            "project_id": _bound(trusted_project.get("node_id")) if isinstance(trusted_project, dict) else None,
+            "project_number": project_number if type(project_number) is int and project_number >= 0 else None,
+            "project_item_id": _bound(observed_issue.get("project_item_id")),
+            "kind": None,
+            "field": None,
+        },
+    }
 
 
 def _receipt_target(op: dict[str, Any]) -> dict[str, Any]:
@@ -60,11 +97,16 @@ def reconcile_dependent(
     observed_issue: dict[str, Any], project: dict[str, Any], project_item: dict[str, Any],
     trusted_project: dict[str, Any], ports: MirrorReadbackPorts,
     *, now: int | float, max_age_seconds: int | float,
+    observed_issues: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Reconcile readiness, its note, computed status and mirror labels for one item.
 
-    Observations must be complete and bound. A refused scope, uncertain planner
-    result, write exception or incomplete/mismatched readback stops the sequence.
+    Observations must be complete and bound. When ``observed_issues`` is supplied,
+    the caller is responsible for providing a complete issue binding inventory; the
+    adapter snapshots it, verifies the selected observation matches its entry, and
+    passes the full captured mapping to ``evaluate_write_scope`` for every proposed
+    operation. A refused scope, uncertain planner result, write exception or
+    incomplete/mismatched readback stops the sequence.
     """
     if not isinstance(item, dict) or not isinstance(observed_issue, dict) or not isinstance(project_item, dict):
         return _out("unresolved", "invalid_observation")
@@ -81,6 +123,51 @@ def reconcile_dependent(
         return _out("denied", "wrong_target")
     if not isinstance(project, dict) or project.get("id") != trusted_project.get("node_id"):
         return _out("denied", "project_mismatch")
+    if observed_issues is None:
+        scope_issues: dict[str, dict[str, Any]] = {item.get("key"): observed_issue}
+    else:
+        if not isinstance(observed_issues, dict):
+            return _out(
+                "denied",
+                "invalid_binding_inventory",
+                audit=_denial_audit(
+                    "invalid_binding_inventory",
+                    "observed issue binding inventory must be a mapping",
+                    item,
+                    observed_issue,
+                    trusted_project,
+                ),
+            )
+        scope_issues = copy.deepcopy(observed_issues)
+        selected_key = item.get("key")
+        entry = scope_issues.get(selected_key) if isinstance(selected_key, str) else None
+        if not isinstance(entry, dict):
+            return _out(
+                "denied",
+                "unbound_issue",
+                audit=_denial_audit(
+                    "unbound_issue",
+                    "selected manifest key is missing from the observed issue binding inventory",
+                    item,
+                    observed_issue,
+                    trusted_project,
+                ),
+            )
+        for binding_field in _BINDING_FIELDS:
+            obs_val = observed_issue.get(binding_field)
+            inv_val = entry.get(binding_field)
+            if type(obs_val) is not type(inv_val) or obs_val != inv_val:
+                return _out(
+                    "denied",
+                    "binding_inventory_mismatch",
+                    audit=_denial_audit(
+                        "binding_inventory_mismatch",
+                        f"selected observation {binding_field} does not match binding inventory entry",
+                        item,
+                        observed_issue,
+                        trusted_project,
+                    ),
+                )
     desired = compute_desired_state(item, blocker_states, window, milestone_title_by_key)
     if desired.get("uncertain"):
         return _out("unresolved", "uncertain_desired_state")
@@ -104,9 +191,9 @@ def reconcile_dependent(
         op = {"key": item.get("key"), "org": observed_issue.get("org"), "repo": observed_issue.get("repo"), "issue": observed_issue.get("number"), **raw}
         if raw.get("kind") == "field":
             op.update({"project_id": trusted_project.get("node_id"), "project_number": trusted_project.get("number"), "project_title": trusted_project.get("title"), "project_item_id": observed_issue.get("project_item_id")})
-        decision = evaluate_write_scope(manifest, trusted_project, {item.get("key"): observed_issue}, op)
+        decision = evaluate_write_scope(manifest, trusted_project, scope_issues, op)
         if not decision.allowed or decision.operation is None:
-            return _out("denied", decision.reason_code)
+            return _out("denied", decision.reason_code, audit=decision.to_audit_record())
         enriched.append(decision.operation)
     if not enriched:
         values = {"labels": _bound(observed_issue["labels"]), "fields": {k: _bound(fields.get(k)) for k in sorted(ALLOWED_FIELDS)}}
