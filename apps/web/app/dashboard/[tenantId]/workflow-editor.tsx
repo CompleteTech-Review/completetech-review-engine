@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   parseDraft,
   previewDraft,
@@ -31,6 +31,21 @@ export default function WorkflowEditor({
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
+  const previousSource = useRef(source);
+  const invalidate = useCallback(() => {
+    generation.current++;
+    controller.current?.abort();
+    setResult(null);
+    setPreview('');
+    setMessage('');
+    setBusy(false);
+  }, []);
+  useLayoutEffect(() => {
+    if (previousSource.current !== source) {
+      previousSource.current = source;
+      invalidate();
+    }
+  }, [invalidate, source]);
   useEffect(
     () => () => {
       generation.current++;
@@ -38,14 +53,6 @@ export default function WorkflowEditor({
     },
     [],
   );
-  const invalidate = () => {
-    generation.current++;
-    controller.current?.abort();
-    setResult(null);
-    setPreview('');
-    setMessage('');
-    setBusy(false);
-  };
   const validate = async () => {
     invalidate();
     let draft: unknown;
