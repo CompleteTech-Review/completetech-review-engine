@@ -1,0 +1,540 @@
+{
+  "version": 1,
+  "corpusId": "response-link-bindings-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic pull request snapshots replayed through compareOpenApiResponseLinkParameterLoss. Labels are literal and independently authored. No GitHub access, external corpus, or production review is involved.",
+  "cases": [
+    {
+      "id": "two-independent-binding-losses",
+      "pr": "synthetic-pr-101",
+      "description": "Two required bindings disappear from separate retained links on the same source operation; the `next` link on response 201 remains bound.",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/source": {
+            "get": {
+              "operationId": "source",
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "target",
+                      "parameters": {
+                        "id": "$response.body#/id"
+                      }
+                    },
+                    "audit": {
+                      "operationId": "auditTarget",
+                      "parameters": {
+                        "tenant": "$response.body#/tenant"
+                      }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "target",
+                      "parameters": {
+                        "id": "$response.body#/id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/target": {
+            "get": {
+              "operationId": "target",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          },
+          "/audit": {
+            "get": {
+              "operationId": "auditTarget",
+              "parameters": [
+                {
+                  "name": "tenant",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/source": {
+            "get": {
+              "operationId": "source",
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "target",
+                      "parameters": {}
+                    },
+                    "audit": {
+                      "operationId": "auditTarget",
+                      "parameters": {}
+                    }
+                  }
+                },
+                "201": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "target",
+                      "parameters": {
+                        "id": "$response.body#/id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/target": {
+            "get": {
+              "operationId": "target",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          },
+          "/audit": {
+            "get": {
+              "operationId": "auditTarget",
+              "parameters": [
+                {
+                  "name": "tenant",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-required-link-parameter-binding",
+          "source": {
+            "path": "/source",
+            "method": "get"
+          },
+          "status": "200",
+          "link": "audit",
+          "target": {
+            "path": "/audit",
+            "method": "get"
+          },
+          "parameter": {
+            "name": "tenant",
+            "in": "query"
+          }
+        },
+        {
+          "code": "removed-required-link-parameter-binding",
+          "source": {
+            "path": "/source",
+            "method": "get"
+          },
+          "status": "200",
+          "link": "next",
+          "target": {
+            "path": "/target",
+            "method": "get"
+          },
+          "parameter": {
+            "name": "id",
+            "in": "query"
+          }
+        }
+      ]
+    },
+    {
+      "id": "requirement-removed",
+      "pr": "synthetic-pr-102",
+      "description": "The target parameter becomes optional as its response link binding is removed.",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/source": {
+            "get": {
+              "operationId": "source",
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "target",
+                      "parameters": {
+                        "id": "$response.body#/id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/target": {
+            "get": {
+              "operationId": "target",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/source": {
+            "get": {
+              "operationId": "source",
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "target",
+                      "parameters": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/target": {
+            "get": {
+              "operationId": "target",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "new-required-parameter",
+      "pr": "synthetic-pr-103",
+      "description": "A target gains a required tenant parameter without a matching link binding.",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/source": {
+            "get": {
+              "operationId": "source",
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "target",
+                      "parameters": {
+                        "id": "$response.body#/id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/target": {
+            "get": {
+              "operationId": "target",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/source": {
+            "get": {
+              "operationId": "source",
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "target",
+                      "parameters": {
+                        "id": "$response.body#/id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/target": {
+            "get": {
+              "operationId": "target",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": true
+                },
+                {
+                  "name": "tenant",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "new-required-link-target-parameter",
+          "source": {
+            "path": "/source",
+            "method": "get"
+          },
+          "status": "200",
+          "link": "next",
+          "target": {
+            "path": "/target",
+            "method": "get"
+          },
+          "parameter": {
+            "name": "tenant",
+            "in": "query"
+          }
+        }
+      ]
+    },
+    {
+      "id": "changed-link-target",
+      "pr": "synthetic-pr-104",
+      "description": "A retained link is redirected from one operation to another.",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/source": {
+            "get": {
+              "operationId": "source",
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "target",
+                      "parameters": {
+                        "id": "$response.body#/id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/target": {
+            "get": {
+              "operationId": "target",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          },
+          "/other": {
+            "post": {
+              "operationId": "other",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/source": {
+            "get": {
+              "operationId": "source",
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "other",
+                      "parameters": {
+                        "id": "$response.body#/id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/target": {
+            "get": {
+              "operationId": "target",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          },
+          "/other": {
+            "post": {
+              "operationId": "other",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-response-link-target",
+          "source": {
+            "path": "/source",
+            "method": "get"
+          },
+          "status": "200",
+          "link": "next",
+          "beforeTarget": {
+            "path": "/target",
+            "method": "get"
+          },
+          "afterTarget": {
+            "path": "/other",
+            "method": "post"
+          }
+        }
+      ]
+    },
+    {
+      "id": "unchanged-bindings",
+      "pr": "synthetic-pr-105",
+      "description": "The response link and required target parameter binding are unchanged.",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/source": {
+            "get": {
+              "operationId": "source",
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "target",
+                      "parameters": {
+                        "id": "$response.body#/id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/target": {
+            "get": {
+              "operationId": "target",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/source": {
+            "get": {
+              "operationId": "source",
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "links": {
+                    "next": {
+                      "operationId": "target",
+                      "parameters": {
+                        "id": "$response.body#/id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/target": {
+            "get": {
+              "operationId": "target",
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": []
+    }
+  ]
+}
