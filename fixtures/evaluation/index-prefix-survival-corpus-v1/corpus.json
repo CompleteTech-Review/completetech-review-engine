@@ -1,0 +1,334 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "index-prefix-survival-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline normalized PostgreSQL index inventories replayed through compareMigrationIndexColumnOrder. SQL parsing, query plans, workload impact, live database extraction, and production DataGuard behavior are excluded.",
+  "cases": [
+    {
+      "id": "rename-suffix-stable",
+      "description": "An explicit rename and appended trailing key preserve the old leading prefix.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_old",
+            "keyColumns": ["tenant_id", "created_at"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_new",
+            "keyColumns": ["tenant_id", "created_at", "id"]
+          }
+        ]
+      },
+      "renames": [{ "schema": "app", "table": "orders", "from": "orders_old", "to": "orders_new" }],
+      "sources": [{ "path": "migrations/021_rename_stable.sql", "line": 8 }],
+      "expected": [],
+      "expectedInconclusive": []
+    },
+    {
+      "id": "rename-reversal",
+      "description": "An explicit rename reverses the two key columns and loses the prior leading prefix.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_old",
+            "keyColumns": ["tenant_id", "created_at"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_new",
+            "keyColumns": ["created_at", "tenant_id"]
+          }
+        ]
+      },
+      "renames": [{ "schema": "app", "table": "orders", "from": "orders_old", "to": "orders_new" }],
+      "sources": [{ "path": "migrations/022_rename_reverse.sql", "line": 14 }],
+      "expected": [
+        {
+          "schema": "app",
+          "table": "orders",
+          "name": "orders_old",
+          "afterName": "orders_new",
+          "change": "reordered",
+          "beforeKeyColumns": ["tenant_id", "created_at"],
+          "afterKeyColumns": ["created_at", "tenant_id"]
+        }
+      ],
+      "expectedInconclusive": []
+    },
+    {
+      "id": "replacement-orders-table",
+      "description": "A key column is replaced on the orders table.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_lookup",
+            "keyColumns": ["tenant_id", "created_at"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_lookup",
+            "keyColumns": ["tenant_id", "status"]
+          }
+        ]
+      },
+      "renames": [],
+      "sources": [{ "path": "migrations/023_order_status.sql", "line": 21 }],
+      "expected": [
+        {
+          "schema": "app",
+          "table": "orders",
+          "name": "orders_lookup",
+          "change": "replaced",
+          "beforeKeyColumns": ["tenant_id", "created_at"],
+          "afterKeyColumns": ["tenant_id", "status"]
+        }
+      ],
+      "expectedInconclusive": []
+    },
+    {
+      "id": "shortening-invoices-table",
+      "description": "The composite key is shortened on the separate invoices table.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "invoices",
+            "name": "invoices_lookup",
+            "keyColumns": ["tenant_id", "issued_at"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "invoices",
+            "name": "invoices_lookup",
+            "keyColumns": ["tenant_id"]
+          }
+        ]
+      },
+      "renames": [],
+      "sources": [{ "path": "migrations/024_invoice_key.sql", "line": 6 }],
+      "expected": [
+        {
+          "schema": "app",
+          "table": "invoices",
+          "name": "invoices_lookup",
+          "change": "shortened",
+          "beforeKeyColumns": ["tenant_id", "issued_at"],
+          "afterKeyColumns": ["tenant_id"]
+        }
+      ],
+      "expectedInconclusive": []
+    },
+    {
+      "id": "included-column-only",
+      "description": "Only included columns change; ordered key columns stay the same.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_cover",
+            "keyColumns": ["tenant_id", "created_at"],
+            "includedColumns": ["status"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_cover",
+            "keyColumns": ["tenant_id", "created_at"],
+            "includedColumns": ["status", "total_cents"]
+          }
+        ]
+      },
+      "renames": [],
+      "sources": [{ "path": "migrations/025_covering_index.sql", "line": 11 }],
+      "expected": [],
+      "expectedInconclusive": []
+    },
+    {
+      "id": "same-name-distinct-schemas",
+      "description": "Identical index names in two schemas remain separate; only schema_b loses its prefix.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "schema_a",
+            "table": "orders",
+            "name": "idx_lookup",
+            "keyColumns": ["tenant_id", "created_at"]
+          },
+          {
+            "schema": "schema_b",
+            "table": "orders",
+            "name": "idx_lookup",
+            "keyColumns": ["tenant_id", "created_at"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "schema_a",
+            "table": "orders",
+            "name": "idx_lookup",
+            "keyColumns": ["tenant_id", "created_at"]
+          },
+          {
+            "schema": "schema_b",
+            "table": "orders",
+            "name": "idx_lookup",
+            "keyColumns": ["created_at", "tenant_id"]
+          }
+        ]
+      },
+      "renames": [],
+      "sources": [{ "path": "migrations/026_schema_indexes.sql", "line": 17 }],
+      "expected": [
+        {
+          "schema": "schema_b",
+          "table": "orders",
+          "name": "idx_lookup",
+          "change": "reordered",
+          "beforeKeyColumns": ["tenant_id", "created_at"],
+          "afterKeyColumns": ["created_at", "tenant_id"]
+        }
+      ],
+      "expectedInconclusive": []
+    },
+    {
+      "id": "ambiguous-rename-control",
+      "description": "Two old indexes claim the same renamed identity, so comparison is inconclusive.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_a",
+            "keyColumns": ["tenant_id", "created_at"]
+          },
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_b",
+            "keyColumns": ["tenant_id", "status"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_target",
+            "keyColumns": ["created_at", "tenant_id"]
+          }
+        ]
+      },
+      "renames": [
+        { "schema": "app", "table": "orders", "from": "orders_a", "to": "orders_target" },
+        { "schema": "app", "table": "orders", "from": "orders_b", "to": "orders_target" }
+      ],
+      "sources": [{ "path": "migrations/027_ambiguous_rename.sql", "line": 9 }],
+      "expected": [],
+      "expectedInconclusive": [
+        {
+          "side": "both",
+          "reason": "ambiguous-rename",
+          "schema": "app",
+          "table": "orders",
+          "name": "orders_a"
+        },
+        {
+          "side": "both",
+          "reason": "ambiguous-rename",
+          "schema": "app",
+          "table": "orders",
+          "name": "orders_b"
+        },
+        {
+          "side": "both",
+          "reason": "ambiguous-rename",
+          "schema": "app",
+          "table": "orders",
+          "name": "orders_target"
+        }
+      ]
+    },
+    {
+      "id": "expression-key-control",
+      "description": "An expression key is excluded from scoring as inconclusive, even if ordinary key metadata differs.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "users",
+            "name": "users_email",
+            "keyColumns": ["email"],
+            "expressions": ["lower(email)"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          { "schema": "app", "table": "users", "name": "users_email", "keyColumns": ["tenant_id"] }
+        ]
+      },
+      "renames": [],
+      "sources": [{ "path": "migrations/028_expression_key.sql", "line": 4 }],
+      "expected": [],
+      "expectedInconclusive": [
+        {
+          "side": "before",
+          "reason": "expression-key",
+          "schema": "app",
+          "table": "users",
+          "name": "users_email"
+        }
+      ]
+    }
+  ]
+}

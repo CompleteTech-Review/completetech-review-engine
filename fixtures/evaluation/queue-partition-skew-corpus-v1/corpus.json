@@ -1,0 +1,215 @@
+[
+  {
+    "id": "hidden-two-slow-partitions",
+    "inventory": "complete",
+    "aggregate": {
+      "backlog": 20,
+      "age": 0,
+      "capacity": 10
+    },
+    "partitions": [
+      {
+        "id": "a-fast",
+        "backlog": 10,
+        "age": 6000,
+        "capacity": 10
+      },
+      {
+        "id": "b-slow",
+        "backlog": 5,
+        "age": 6000,
+        "capacity": 1
+      },
+      {
+        "id": "c-slow",
+        "backlog": 5,
+        "age": 6000,
+        "capacity": 1
+      }
+    ],
+    "expected": {
+      "partitionOutcomes": {
+        "a-fast": "within-retention",
+        "b-slow": "projected-shortfall",
+        "c-slow": "projected-shortfall"
+      },
+      "shortfallPartitionIds": ["b-slow", "c-slow"],
+      "concealedShortfall": true
+    }
+  },
+  {
+    "id": "balanced-same-total-load",
+    "inventory": "complete",
+    "aggregate": {
+      "backlog": 20,
+      "age": 0,
+      "capacity": 10
+    },
+    "partitions": [
+      {
+        "id": "a",
+        "backlog": 10,
+        "age": 1000,
+        "capacity": 10
+      },
+      {
+        "id": "b",
+        "backlog": 10,
+        "age": 1000,
+        "capacity": 10
+      }
+    ],
+    "expected": {
+      "partitionOutcomes": {
+        "a": "within-retention",
+        "b": "within-retention"
+      },
+      "shortfallPartitionIds": [],
+      "concealedShortfall": false
+    }
+  },
+  {
+    "id": "exact-lifetime-equality",
+    "inventory": "complete",
+    "aggregate": {
+      "backlog": 10,
+      "age": 9000,
+      "capacity": 1
+    },
+    "partitions": [
+      {
+        "id": "equal",
+        "backlog": 1,
+        "age": 9000,
+        "capacity": 1
+      }
+    ],
+    "expected": {
+      "partitionOutcomes": {
+        "equal": "within-retention"
+      },
+      "shortfallPartitionIds": [],
+      "concealedShortfall": false
+    }
+  },
+  {
+    "id": "visible-aggregate-shortfall",
+    "inventory": "complete",
+    "aggregate": {
+      "backlog": 20,
+      "age": 0,
+      "capacity": 1
+    },
+    "partitions": [
+      {
+        "id": "slow",
+        "backlog": 20,
+        "age": 0,
+        "capacity": 1
+      }
+    ],
+    "expected": {
+      "partitionOutcomes": {
+        "slow": "projected-shortfall"
+      },
+      "shortfallPartitionIds": ["slow"],
+      "concealedShortfall": false
+    }
+  },
+  {
+    "id": "expired-partition",
+    "inventory": "complete",
+    "aggregate": {
+      "backlog": 1,
+      "age": 0,
+      "capacity": 1
+    },
+    "partitions": [
+      {
+        "id": "expired",
+        "backlog": 1,
+        "age": 10001,
+        "capacity": 1
+      }
+    ],
+    "expected": {
+      "partitionOutcomes": {
+        "expired": "already-expired"
+      },
+      "shortfallPartitionIds": [],
+      "concealedShortfall": false
+    }
+  },
+  {
+    "id": "incomplete-inventory",
+    "inventory": "partial",
+    "aggregate": {
+      "backlog": 5,
+      "age": 0,
+      "capacity": 1
+    },
+    "partitions": [
+      {
+        "id": "observed",
+        "backlog": 5,
+        "age": 0,
+        "capacity": 1
+      }
+    ],
+    "expected": {
+      "partitionOutcomes": {
+        "observed": "within-retention"
+      },
+      "shortfallPartitionIds": [],
+      "concealedShortfall": false
+    }
+  },
+  {
+    "id": "unknown-age",
+    "inventory": "complete",
+    "aggregate": {
+      "backlog": 1,
+      "age": 0,
+      "capacity": 1
+    },
+    "partitions": [
+      {
+        "id": "unknown",
+        "backlog": 5,
+        "age": "unknown",
+        "capacity": 1
+      }
+    ],
+    "expected": {
+      "partitionOutcomes": {
+        "unknown": "age-unknown"
+      },
+      "shortfallPartitionIds": [],
+      "concealedShortfall": false
+    }
+  },
+  {
+    "id": "unknown-capacity",
+    "inventory": "complete",
+    "aggregate": {
+      "backlog": 1,
+      "age": 0,
+      "capacity": 1
+    },
+    "partitions": [
+      {
+        "id": "unmeasured",
+        "backlog": 5,
+        "age": 0,
+        "capacity": null
+      }
+    ],
+    "expected": {
+      "partitionOutcomes": {
+        "unmeasured": "capacity-missing"
+      },
+      "shortfallPartitionIds": [],
+      "concealedShortfall": false
+    }
+  }
+]
