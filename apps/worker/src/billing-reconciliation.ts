@@ -140,12 +140,13 @@ export async function reconcileStripeSubscriptions(options: {
   readonly sink: ReconciliationSink;
   readonly signal?: AbortSignal;
 }): Promise<ReconciliationSummary> {
-  if (!RUN_ID.test(options.runId)) throw new Error('Invalid reconciliation run id');
+  const { runId, subscriptions, processor, sink, signal } = options;
+  if (!RUN_ID.test(runId)) throw new Error('Invalid reconciliation run id');
   const counts = { matched: 0, mismatched: 0, missing: 0, duplicate: 0, failed: 0, replayed: 0 };
   const sinkFailed = { conflict: 0, invalid: 0, unsafe_role: 0, unavailable: 0 };
   const claimsById = new Map<string, { first: LocalSubscriptionState; claims: string[] }>();
-  for (const local of options.subscriptions) {
-    options.signal?.throwIfAborted();
+  for (const local of subscriptions) {
+    signal?.throwIfAborted();
     const id = local.processorSubscriptionId;
     if (
       !SUBSCRIPTION_ID.test(id) ||
@@ -154,7 +155,7 @@ export async function reconcileStripeSubscriptions(options: {
       !LOCAL_STATUSES.has(local.status) ||
       !quantityIsValid(local.quantity) ||
       local.quantity === 0 ||
-      `stripe:subscription:${id}:${options.runId}`.length > 255
+      `stripe:subscription:${id}:${runId}`.length > 255
     )
       throw new Error('Invalid local subscription');
     const claim = JSON.stringify([
@@ -171,10 +172,10 @@ export async function reconcileStripeSubscriptions(options: {
   for (const [id, { first: local, claims }] of [...claimsById.entries()].sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   )) {
-    options.signal?.throwIfAborted();
+    signal?.throwIfAborted();
     const base = {
       provider: 'stripe' as const,
-      reconciliationKey: `stripe:subscription:${id}:${options.runId}`,
+      reconciliationKey: `stripe:subscription:${id}:${runId}`,
       objectType: 'subscription' as const,
       objectId: id,
     };
@@ -184,7 +185,7 @@ export async function reconcileStripeSubscriptions(options: {
         ...base,
         outcome: 'duplicate',
         details: {
-          runId: options.runId,
+          runId,
           claimCount: claims.length,
           claimDigest: createHash('sha256').update(JSON.stringify(claims.sort())).digest('hex'),
         },
@@ -194,7 +195,8 @@ export async function reconcileStripeSubscriptions(options: {
       const localView = { status: local.status, quantity: local.quantity };
       let remote: ProcessorSubscription | undefined;
       try {
-        remote = await options.processor.retrieveSubscription(id, options.signal);
+        remote = await processor.retrieveSubscription(id, signal);
+        signal?.throwIfAborted();
         if (
           remote !== undefined &&
           (!remote ||
@@ -204,7 +206,7 @@ export async function reconcileStripeSubscriptions(options: {
         )
           throw new Error('Processor response is malformed');
       } catch {
-        options.signal?.throwIfAborted();
+        signal?.throwIfAborted();
         counts.failed += 1;
         continue;
       }
@@ -213,7 +215,7 @@ export async function reconcileStripeSubscriptions(options: {
           ...base,
           ...attribution,
           outcome: 'missing',
-          details: { runId: options.runId, local: localView },
+          details: { runId, local: localView },
         };
       } else {
         const differences = [
@@ -225,7 +227,7 @@ export async function reconcileStripeSubscriptions(options: {
           ...attribution,
           outcome: differences.length === 0 ? 'matched' : 'mismatched',
           details: {
-            runId: options.runId,
+            runId,
             local: localView,
             processor: { status: remote.status, quantity: remote.quantity },
             differences,
@@ -235,9 +237,9 @@ export async function reconcileStripeSubscriptions(options: {
     }
     let written: PaymentWriteResult;
     try {
-      written = await options.sink.recordReconciliation(input);
+      written = await sink.recordReconciliation(input);
     } catch (error) {
-      options.signal?.throwIfAborted();
+      signal?.throwIfAborted();
       sinkFailed[sinkFailureReason(error)] += 1;
       continue;
     }
