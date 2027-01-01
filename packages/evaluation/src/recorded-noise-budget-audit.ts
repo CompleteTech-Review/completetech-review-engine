@@ -29,14 +29,53 @@ export interface RecordedNoiseBudgetAudit {
   };
 }
 
+function snapshotRecords(
+  corpus: LoadedEvaluationCorpus,
+  records: readonly RecordedEvaluationOutput[],
+): RecordedEvaluationOutput[] {
+  // Enforce replay's case bound before reading or cloning any entries.
+  const count = Array.isArray(records) ? records.length : 0;
+  if (count < 1 || count > 32 || !Array.isArray(corpus.cases) || count !== corpus.cases.length)
+    throw new Error('Recorded evaluation invalid input');
+
+  const snapshot: RecordedEvaluationOutput[] = [];
+  for (let index = 0; index < count; index++) {
+    if (!Object.hasOwn(records, index)) throw new Error('Recorded evaluation invalid input');
+    const record = records[index];
+    // Capture only the enumerable wrapper fields replay uses, each exactly once.
+    const read = <K extends keyof RecordedEvaluationOutput>(
+      key: K,
+    ): RecordedEvaluationOutput[K] => {
+      if (!record || !Object.prototype.propertyIsEnumerable.call(record, key))
+        throw new Error('Recorded evaluation invalid input');
+      return record[key];
+    };
+    const binding = {
+      caseId: read('caseId'),
+      caseDigest: read('caseDigest'),
+      headDigest: read('headDigest'),
+      corpusDigest: read('corpusDigest'),
+      configurationDigest: read('configurationDigest'),
+      elapsedMs: read('elapsedMs'),
+    };
+    const evidence = { result: read('result'), publication: read('publication') };
+    // Validate before cloning so getters and hidden fields cannot disappear.
+    // Replay bounds each evidence pair separately, excluding its wrapper.
+    evaluationDocumentDigest(evidence);
+    snapshot.push({ ...binding, ...structuredClone(evidence) });
+  }
+  return snapshot;
+}
+
 /** Replay one trusted recording completely before reporting its published noise budget. */
 export function auditRecordedInlineNoiseBudget(
   corpus: LoadedEvaluationCorpus,
   configuration: RecordedEvaluationConfiguration,
   records: readonly RecordedEvaluationOutput[],
 ): RecordedNoiseBudgetAudit {
-  const replay = replayRecordedEvaluation(corpus, configuration, records);
-  const byId = new Map(records.map((record) => [record.caseId, record]));
+  const snapshot = snapshotRecords(corpus, records);
+  const replay = replayRecordedEvaluation(corpus, configuration, snapshot);
+  const byId = new Map(snapshot.map((record) => [record.caseId, record]));
   const cases = replay.results.map((result): RecordedNoiseBudgetCase => {
     const record = byId.get(result.caseId);
     if (!record) throw new Error('Recorded evaluation invalid input');
