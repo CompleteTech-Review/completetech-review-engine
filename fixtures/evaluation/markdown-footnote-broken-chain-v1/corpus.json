@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "markdown-footnote-broken-chain-v1",
+  "agentId": "docsmith",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline paired snapshots for caller-extracted local Markdown footnote chains. No Markdown parsing, rendering, or network fetches are performed. Labels are independent by document path and stable root occurrence ID; external evaluation floors remain open.",
+  "externalFloorStatus": "open",
+  "cases": [
+    {
+      "id": "removed-leaf-two-roots",
+      "description": "Two visible body references share a nested definition whose leaf target is removed in head.",
+      "category": "seeded",
+      "base": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "root-1",
+            "documentPath": "docs/guide.md",
+            "line": 2,
+            "label": "shared"
+          },
+          {
+            "occurrenceId": "root-2",
+            "documentPath": "docs/guide.md",
+            "line": 5,
+            "label": "shared"
+          },
+          {
+            "occurrenceId": "shared-to-leaf",
+            "documentPath": "docs/guide.md",
+            "line": 12,
+            "label": "leaf",
+            "owner": { "documentPath": "docs/guide.md", "label": "shared" }
+          }
+        ],
+        "definitions": [
+          { "documentPath": "docs/guide.md", "line": 10, "label": "shared" },
+          { "documentPath": "docs/guide.md", "line": 20, "label": "leaf" }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "root-1",
+            "documentPath": "docs/guide.md",
+            "line": 2,
+            "label": "shared"
+          },
+          {
+            "occurrenceId": "root-2",
+            "documentPath": "docs/guide.md",
+            "line": 5,
+            "label": "shared"
+          },
+          {
+            "occurrenceId": "shared-to-leaf",
+            "documentPath": "docs/guide.md",
+            "line": 12,
+            "label": "leaf",
+            "owner": { "documentPath": "docs/guide.md", "label": "shared" }
+          }
+        ],
+        "definitions": [{ "documentPath": "docs/guide.md", "line": 10, "label": "shared" }]
+      },
+      "expected": [
+        {
+          "documentPath": "docs/guide.md",
+          "rootOccurrenceId": "root-1",
+          "endpointOccurrenceId": "shared-to-leaf",
+          "resolution": "missing-definition"
+        },
+        {
+          "documentPath": "docs/guide.md",
+          "rootOccurrenceId": "root-2",
+          "endpointOccurrenceId": "shared-to-leaf",
+          "resolution": "missing-definition"
+        }
+      ],
+      "expectedUncertainties": []
+    },
+    {
+      "id": "diamond-single-shortest-witness",
+      "description": "A diamond graph reaches one newly broken endpoint through two branches; report one shortest witness.",
+      "category": "seeded",
+      "base": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "root", "documentPath": "docs/diamond.md", "line": 1, "label": "top" },
+          {
+            "occurrenceId": "top-to-left",
+            "documentPath": "docs/diamond.md",
+            "line": 11,
+            "label": "left",
+            "owner": { "documentPath": "docs/diamond.md", "label": "top" }
+          },
+          {
+            "occurrenceId": "top-to-right",
+            "documentPath": "docs/diamond.md",
+            "line": 12,
+            "label": "right",
+            "owner": { "documentPath": "docs/diamond.md", "label": "top" }
+          },
+          {
+            "occurrenceId": "left-to-join",
+            "documentPath": "docs/diamond.md",
+            "line": 21,
+            "label": "join",
+            "owner": { "documentPath": "docs/diamond.md", "label": "left" }
+          },
+          {
+            "occurrenceId": "right-to-join",
+            "documentPath": "docs/diamond.md",
+            "line": 31,
+            "label": "join",
+            "owner": { "documentPath": "docs/diamond.md", "label": "right" }
+          },
+          {
+            "occurrenceId": "join-to-missing",
+            "documentPath": "docs/diamond.md",
+            "line": 41,
+            "label": "leaf",
+            "owner": { "documentPath": "docs/diamond.md", "label": "join" }
+          }
+        ],
+        "definitions": [
+          { "documentPath": "docs/diamond.md", "line": 10, "label": "top" },
+          { "documentPath": "docs/diamond.md", "line": 20, "label": "left" },
+          { "documentPath": "docs/diamond.md", "line": 30, "label": "right" },
+          { "documentPath": "docs/diamond.md", "line": 40, "label": "join" },
+          { "documentPath": "docs/diamond.md", "line": 50, "label": "leaf" }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "root", "documentPath": "docs/diamond.md", "line": 1, "label": "top" },
+          {
+            "occurrenceId": "top-to-left",
+            "documentPath": "docs/diamond.md",
+            "line": 11,
+            "label": "left",
+            "owner": { "documentPath": "docs/diamond.md", "label": "top" }
+          },
+          {
+            "occurrenceId": "top-to-right",
+            "documentPath": "docs/diamond.md",
+            "line": 12,
+            "label": "right",
+            "owner": { "documentPath": "docs/diamond.md", "label": "top" }
+          },
+          {
+            "occurrenceId": "left-to-join",
+            "documentPath": "docs/diamond.md",
+            "line": 21,
+            "label": "join",
+            "owner": { "documentPath": "docs/diamond.md", "label": "left" }
+          },
+          {
+            "occurrenceId": "right-to-join",
+            "documentPath": "docs/diamond.md",
+            "line": 31,
+            "label": "join",
+            "owner": { "documentPath": "docs/diamond.md", "label": "right" }
+          },
+          {
+            "occurrenceId": "join-to-missing",
+            "documentPath": "docs/diamond.md",
+            "line": 41,
+            "label": "leaf",
+            "owner": { "documentPath": "docs/diamond.md", "label": "join" }
+          }
+        ],
+        "definitions": [
+          { "documentPath": "docs/diamond.md", "line": 10, "label": "top" },
+          { "documentPath": "docs/diamond.md", "line": 20, "label": "left" },
+          { "documentPath": "docs/diamond.md", "line": 30, "label": "right" },
+          { "documentPath": "docs/diamond.md", "line": 40, "label": "join" }
+        ]
+      },
+      "expected": [
+        {
+          "documentPath": "docs/diamond.md",
+          "rootOccurrenceId": "root",
+          "endpointOccurrenceId": "join-to-missing",
+          "resolution": "missing-definition"
+        }
+      ],
+      "expectedUncertainties": []
+    },
+    {
+      "id": "cycle-with-broken-exit",
+      "description": "A cycle between two definitions also exits to a newly unresolved reference without looping.",
+      "category": "seeded",
+      "base": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "root", "documentPath": "docs/cycle.md", "line": 2, "label": "a" },
+          {
+            "occurrenceId": "a-to-b",
+            "documentPath": "docs/cycle.md",
+            "line": 11,
+            "label": "b",
+            "owner": { "documentPath": "docs/cycle.md", "label": "a" }
+          },
+          {
+            "occurrenceId": "b-to-a",
+            "documentPath": "docs/cycle.md",
+            "line": 21,
+            "label": "a",
+            "owner": { "documentPath": "docs/cycle.md", "label": "b" }
+          },
+          {
+            "occurrenceId": "b-to-exit",
+            "documentPath": "docs/cycle.md",
+            "line": 22,
+            "label": "exit",
+            "owner": { "documentPath": "docs/cycle.md", "label": "b" }
+          }
+        ],
+        "definitions": [
+          { "documentPath": "docs/cycle.md", "line": 10, "label": "a" },
+          { "documentPath": "docs/cycle.md", "line": 20, "label": "b" },
+          { "documentPath": "docs/cycle.md", "line": 30, "label": "exit" }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "root", "documentPath": "docs/cycle.md", "line": 2, "label": "a" },
+          {
+            "occurrenceId": "a-to-b",
+            "documentPath": "docs/cycle.md",
+            "line": 11,
+            "label": "b",
+            "owner": { "documentPath": "docs/cycle.md", "label": "a" }
+          },
+          {
+            "occurrenceId": "b-to-a",
+            "documentPath": "docs/cycle.md",
+            "line": 21,
+            "label": "a",
+            "owner": { "documentPath": "docs/cycle.md", "label": "b" }
+          },
+          {
+            "occurrenceId": "b-to-exit",
+            "documentPath": "docs/cycle.md",
+            "line": 22,
+            "label": "exit",
+            "owner": { "documentPath": "docs/cycle.md", "label": "b" }
+          }
+        ],
+        "definitions": [
+          { "documentPath": "docs/cycle.md", "line": 10, "label": "a" },
+          { "documentPath": "docs/cycle.md", "line": 20, "label": "b" }
+        ]
+      },
+      "expected": [
+        {
+          "documentPath": "docs/cycle.md",
+          "rootOccurrenceId": "root",
+          "endpointOccurrenceId": "b-to-exit",
+          "resolution": "missing-definition"
+        }
+      ],
+      "expectedUncertainties": []
+    },
+    {
+      "id": "unreachable-broken-definition",
+      "description": "An unused definition containing a broken reference produces no diagnostic.",
+      "category": "clean",
+      "base": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "root", "documentPath": "docs/clean.md", "line": 1, "label": "ok" }
+        ],
+        "definitions": [
+          { "documentPath": "docs/clean.md", "line": 10, "label": "ok" },
+          { "documentPath": "docs/clean.md", "line": 20, "label": "orphan" }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "root", "documentPath": "docs/clean.md", "line": 1, "label": "ok" },
+          {
+            "occurrenceId": "orphan-broken",
+            "documentPath": "docs/clean.md",
+            "line": 21,
+            "label": "gone",
+            "owner": { "documentPath": "docs/clean.md", "label": "orphan" }
+          }
+        ],
+        "definitions": [
+          { "documentPath": "docs/clean.md", "line": 10, "label": "ok" },
+          { "documentPath": "docs/clean.md", "line": 20, "label": "orphan" }
+        ]
+      },
+      "expected": [],
+      "expectedUncertainties": []
+    },
+    {
+      "id": "identical-labels-separate-documents",
+      "description": "Identical labels in two documents stay isolated; only the document with the removed leaf reports a diagnostic.",
+      "category": "seeded",
+      "base": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "a-root", "documentPath": "docs/a.md", "line": 2, "label": "note" },
+          {
+            "occurrenceId": "a-edge",
+            "documentPath": "docs/a.md",
+            "line": 11,
+            "label": "leaf",
+            "owner": { "documentPath": "docs/a.md", "label": "note" }
+          },
+          { "occurrenceId": "b-root", "documentPath": "docs/b.md", "line": 2, "label": "note" },
+          {
+            "occurrenceId": "b-edge",
+            "documentPath": "docs/b.md",
+            "line": 11,
+            "label": "leaf",
+            "owner": { "documentPath": "docs/b.md", "label": "note" }
+          }
+        ],
+        "definitions": [
+          { "documentPath": "docs/a.md", "line": 10, "label": "note" },
+          { "documentPath": "docs/a.md", "line": 20, "label": "leaf" },
+          { "documentPath": "docs/b.md", "line": 10, "label": "note" },
+          { "documentPath": "docs/b.md", "line": 20, "label": "leaf" }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "a-root", "documentPath": "docs/a.md", "line": 2, "label": "note" },
+          {
+            "occurrenceId": "a-edge",
+            "documentPath": "docs/a.md",
+            "line": 11,
+            "label": "leaf",
+            "owner": { "documentPath": "docs/a.md", "label": "note" }
+          },
+          { "occurrenceId": "b-root", "documentPath": "docs/b.md", "line": 2, "label": "note" },
+          {
+            "occurrenceId": "b-edge",
+            "documentPath": "docs/b.md",
+            "line": 11,
+            "label": "leaf",
+            "owner": { "documentPath": "docs/b.md", "label": "note" }
+          }
+        ],
+        "definitions": [
+          { "documentPath": "docs/a.md", "line": 10, "label": "note" },
+          { "documentPath": "docs/b.md", "line": 10, "label": "note" },
+          { "documentPath": "docs/b.md", "line": 20, "label": "leaf" }
+        ]
+      },
+      "expected": [
+        {
+          "documentPath": "docs/a.md",
+          "rootOccurrenceId": "a-root",
+          "endpointOccurrenceId": "a-edge",
+          "resolution": "missing-definition"
+        }
+      ],
+      "expectedUncertainties": []
+    },
+    {
+      "id": "pre-existing-broken-chain-moved",
+      "description": "A chain that was already broken in base moves lines in head and is suppressed as pre-existing.",
+      "category": "clean",
+      "base": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "root", "documentPath": "docs/legacy.md", "line": 2, "label": "outer" },
+          {
+            "occurrenceId": "outer-to-missing",
+            "documentPath": "docs/legacy.md",
+            "line": 11,
+            "label": "gone",
+            "owner": { "documentPath": "docs/legacy.md", "label": "outer" }
+          }
+        ],
+        "definitions": [{ "documentPath": "docs/legacy.md", "line": 10, "label": "outer" }]
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "root", "documentPath": "docs/legacy.md", "line": 8, "label": "outer" },
+          {
+            "occurrenceId": "outer-to-missing",
+            "documentPath": "docs/legacy.md",
+            "line": 24,
+            "label": "gone",
+            "owner": { "documentPath": "docs/legacy.md", "label": "outer" }
+          }
+        ],
+        "definitions": [{ "documentPath": "docs/legacy.md", "line": 20, "label": "outer" }]
+      },
+      "expected": [],
+      "expectedUncertainties": []
+    },
+    {
+      "id": "incomplete-inventory-uncertainty",
+      "description": "An incomplete base snapshot cannot establish a new regression and is tracked as uncertainty.",
+      "category": "uncertain",
+      "base": {
+        "complete": false,
+        "uses": [
+          { "occurrenceId": "root", "documentPath": "docs/partial.md", "line": 2, "label": "outer" }
+        ],
+        "definitions": [{ "documentPath": "docs/partial.md", "line": 10, "label": "outer" }]
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "root",
+            "documentPath": "docs/partial.md",
+            "line": 2,
+            "label": "outer"
+          },
+          {
+            "occurrenceId": "outer-to-missing",
+            "documentPath": "docs/partial.md",
+            "line": 11,
+            "label": "gone",
+            "owner": { "documentPath": "docs/partial.md", "label": "outer" }
+          }
+        ],
+        "definitions": [{ "documentPath": "docs/partial.md", "line": 10, "label": "outer" }]
+      },
+      "expected": [],
+      "expectedUncertainties": ["incomplete-inventory"]
+    },
+    {
+      "id": "ambiguous-owner-uncertainty",
+      "description": "A nested reference whose owner definition is duplicated is tracked as ambiguous-owner uncertainty.",
+      "category": "uncertain",
+      "base": {
+        "complete": true,
+        "uses": [],
+        "definitions": []
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "root", "documentPath": "docs/ambig.md", "line": 2, "label": "dup" },
+          {
+            "occurrenceId": "dup-edge",
+            "documentPath": "docs/ambig.md",
+            "line": 12,
+            "label": "gone",
+            "owner": { "documentPath": "docs/ambig.md", "label": "dup" }
+          }
+        ],
+        "definitions": [
+          { "documentPath": "docs/ambig.md", "line": 10, "label": "dup" },
+          { "documentPath": "docs/ambig.md", "line": 15, "label": "dup" }
+        ]
+      },
+      "expected": [],
+      "expectedUncertainties": ["ambiguous-owner", "ambiguous-root"]
+    }
+  ]
+}
