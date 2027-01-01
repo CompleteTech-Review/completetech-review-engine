@@ -82,6 +82,13 @@ The current local producer marks the TypeScript-family top-level symbol map
 observations do not imply an empty file. Pre-stage evidence remains `unknown`,
 with no items or source digest.
 
+The consumer (`consumeSharedPrContext`) snapshots the scalar request fields
+(`tenantId`, `runId`, `expectedHeadSha`, and `budgetBytes`) once before the
+first `await`, and uses that snapshot for admitted capture reads, run-binding
+checks, artifact resolution, and byte-budget enforcement. Later mutations to the
+caller's request object while awaiting capture admission cannot redirect binding
+validation or raise the budget.
+
 The consumer (`consumeSharedPrContext`) accepts an optional server-composed
 `TrustedSharedContextRequirementsLoader` for the v1 `requirements` section. When
 the loader is omitted, requirements remain `unknown` with no items, source ID, or
@@ -104,6 +111,8 @@ invoking the requirements loader again. Older immutable artifacts are not
 retrofitted, and retention and the v1 codec remain unchanged.
 
 No production planner requirements source is selected here, and normalized
-evidence has no pre-stage completeness marker. These states do not meet the
-original full-content acceptance criterion; full #343 remains open along with
-#789 and the existing human, security, legal, privacy and live gates.
+evidence has no pre-stage completeness marker. Request-snapshot verification
+runs offline with fake readers, loaders, and repositories; live database,
+Temporal, and S3 integration remain covered only on GitHub CI. These states do
+not meet the original full-content acceptance criterion; full #343 remains open
+along with #789 and the existing human, security, legal, privacy and live gates.
