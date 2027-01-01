@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "helm-validation-coverage-corpus-v1",
+  "checkerVersion": "helm-validation-regressions-v1",
+  "scope": "Synthetic offline chart inventories and normalized validation reports; no Helm, cluster, raw manifests, or schema inspection.",
+  "cases": [
+    {
+      "id": "revision-1-to-2",
+      "description": "A resource moves templates and changes schema version; another namespace has a new invalidation while an old failure and a repair remain controls.",
+      "before": {
+        "revision": "chart-rev-1",
+        "chartVersion": "1.0.0",
+        "resources": [
+          {
+            "path": "templates/legacy.yaml",
+            "index": 0,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "status": "valid",
+            "schemaVersion": "1.28.0"
+          },
+          {
+            "path": "templates/workers.yaml",
+            "index": 0,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "worker",
+            "namespace": "green",
+            "status": "valid",
+            "schemaVersion": "1.28.0"
+          },
+          {
+            "path": "templates/legacy.yaml",
+            "index": 1,
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "old-bad",
+            "namespace": "blue",
+            "status": "invalid",
+            "schemaVersion": "1.28.0"
+          },
+          {
+            "path": "templates/legacy.yaml",
+            "index": 2,
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "repaired",
+            "namespace": "red",
+            "status": "invalid",
+            "schemaVersion": "1.28.0"
+          }
+        ]
+      },
+      "after": {
+        "revision": "chart-rev-2",
+        "chartVersion": "2.0.0",
+        "resources": [
+          {
+            "path": "templates/services/api.yaml",
+            "index": 3,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "templates/workers.yaml",
+            "index": 1,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "worker",
+            "namespace": "green",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "templates/legacy.yaml",
+            "index": 4,
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "old-bad",
+            "namespace": "blue",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "templates/config/repaired.yaml",
+            "index": 0,
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "repaired",
+            "namespace": "red",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          }
+        ]
+      },
+      "expected": {
+        "invalidations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "beforeSource": { "templatePath": "templates/legacy.yaml", "documentIndex": 0 },
+            "afterSource": { "templatePath": "templates/services/api.yaml", "documentIndex": 3 },
+            "beforeSchemaVersion": "1.28.0",
+            "afterSchemaVersion": "1.30.0",
+            "beforeStatus": "valid",
+            "afterStatus": "invalid"
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "worker",
+            "namespace": "green",
+            "beforeSource": { "templatePath": "templates/workers.yaml", "documentIndex": 0 },
+            "afterSource": { "templatePath": "templates/workers.yaml", "documentIndex": 1 },
+            "beforeSchemaVersion": "1.28.0",
+            "afterSchemaVersion": "1.30.0",
+            "beforeStatus": "valid",
+            "afterStatus": "invalid"
+          }
+        ],
+        "coverageLosses": [],
+        "cleanControls": ["old-bad", "repaired"]
+      }
+    },
+    {
+      "id": "revision-2-to-3-unavailable-validation",
+      "description": "A retained valid resource has no report in the next revision, so evidence is unavailable rather than a confirmed schema violation.",
+      "before": {
+        "revision": "chart-rev-2",
+        "chartVersion": "2.0.0",
+        "resources": [
+          {
+            "path": "templates/services/api.yaml",
+            "index": 3,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          }
+        ]
+      },
+      "after": {
+        "revision": "chart-rev-3",
+        "chartVersion": "3.0.0",
+        "resources": [
+          {
+            "path": "templates/services/api.yaml",
+            "index": 0,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "status": "unknown"
+          }
+        ]
+      },
+      "expected": {
+        "invalidations": [],
+        "coverageLosses": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "beforeSource": { "templatePath": "templates/services/api.yaml", "documentIndex": 3 },
+            "afterSource": { "templatePath": "templates/services/api.yaml", "documentIndex": 0 },
+            "beforeSchemaVersion": "1.30.0",
+            "afterSchemaVersion": null,
+            "beforeStatus": "valid",
+            "afterStatus": "unknown"
+          }
+        ],
+        "unavailableEvidence": true
+      }
+    },
+    {
+      "id": "revision-3-to-4-clean",
+      "description": "Unchanged valid and already failing resources remain clean controls for regression detection.",
+      "before": {
+        "revision": "chart-rev-3",
+        "chartVersion": "3.0.0",
+        "resources": [
+          {
+            "path": "templates/steady.yaml",
+            "index": 0,
+            "apiVersion": "v1",
+            "kind": "Service",
+            "name": "steady",
+            "namespace": "blue",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "templates/steady.yaml",
+            "index": 1,
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "known-bad",
+            "namespace": "green",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          }
+        ]
+      },
+      "after": {
+        "revision": "chart-rev-4",
+        "chartVersion": "4.0.0",
+        "resources": [
+          {
+            "path": "templates/steady.yaml",
+            "index": 0,
+            "apiVersion": "v1",
+            "kind": "Service",
+            "name": "steady",
+            "namespace": "blue",
+            "status": "valid",
+            "schemaVersion": "1.31.0"
+          },
+          {
+            "path": "templates/steady.yaml",
+            "index": 1,
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "known-bad",
+            "namespace": "green",
+            "status": "invalid",
+            "schemaVersion": "1.31.0"
+          }
+        ]
+      },
+      "expected": {
+        "invalidations": [],
+        "coverageLosses": [],
+        "cleanControls": ["steady", "known-bad"]
+      }
+    }
+  ]
+}
