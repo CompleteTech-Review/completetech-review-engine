@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "argument-tag-ownership-v1",
+  "agentId": "evidence",
+  "checkerVersion": "1.0.0",
+  "scope": "Versioned synthetic already-parsed ICU observations evaluated through compareIcuRichTextArgumentScope. The corpus measures argument identity and enclosing tag ownership while preserving occurrence totals and tag structure. It does not parse markup, execute ICU, or assess translation quality.",
+  "cases": [
+    {
+      "id": "text-only-translation",
+      "description": "Translated text is absent from the observations; arguments and markup keep their ownership.",
+      "input": {
+        "source": [
+          {
+            "messageId": "welcome",
+            "location": { "file": "en.json", "line": 2 },
+            "status": "parsed",
+            "nodes": [
+              { "kind": "tag", "id": "link", "children": [{ "kind": "argument", "name": "name" }] }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "welcome",
+            "location": { "file": "fr.json", "line": 5 },
+            "status": "parsed",
+            "nodes": [
+              { "kind": "tag", "id": "link", "children": [{ "kind": "argument", "name": "name" }] }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "stable-nested-markup",
+      "description": "Nested tags and each argument's enclosing tag path stay stable despite translated text.",
+      "input": {
+        "source": [
+          {
+            "messageId": "profile",
+            "location": { "file": "en.json", "line": 8 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "strong",
+                "children": [
+                  { "kind": "argument", "name": "name" },
+                  {
+                    "kind": "tag",
+                    "id": "link",
+                    "children": [{ "kind": "argument", "name": "url" }]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "profile",
+            "location": { "file": "fr.json", "line": 12 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "strong",
+                "children": [
+                  { "kind": "argument", "name": "name" },
+                  {
+                    "kind": "tag",
+                    "id": "link",
+                    "children": [{ "kind": "argument", "name": "url" }]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "name-escapes-link",
+      "description": "The name argument moves from inside a link to the root while the link and total argument count remain unchanged.",
+      "input": {
+        "source": [
+          {
+            "messageId": "greeting",
+            "location": { "file": "en.json", "line": 18 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [
+                  {
+                    "kind": "argument",
+                    "name": "name",
+                    "location": { "file": "en.json", "line": 18, "column": 20 }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "greeting",
+            "location": { "file": "fr.json", "line": 22 },
+            "status": "parsed",
+            "nodes": [
+              { "kind": "tag", "id": "link" },
+              {
+                "kind": "argument",
+                "name": "name",
+                "location": { "file": "fr.json", "line": 22, "column": 31 }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "argument-scope-mismatch",
+          "messageId": "greeting",
+          "argumentName": "name",
+          "selectorPath": [],
+          "tagPath": [],
+          "sourceCount": 0,
+          "targetCount": 1,
+          "sourceLocation": { "file": "en.json", "line": 18 },
+          "targetLocation": { "file": "fr.json", "line": 22, "column": 31 }
+        },
+        {
+          "code": "argument-scope-mismatch",
+          "messageId": "greeting",
+          "argumentName": "name",
+          "selectorPath": [],
+          "tagPath": ["link"],
+          "sourceCount": 1,
+          "targetCount": 0,
+          "sourceLocation": { "file": "en.json", "line": 18, "column": 20 },
+          "targetLocation": { "file": "fr.json", "line": 22 }
+        }
+      ]
+    },
+    {
+      "id": "swapped-sibling-arguments",
+      "description": "Two argument identities swap between sibling tags while counts and tag structure remain unchanged.",
+      "input": {
+        "source": [
+          {
+            "messageId": "summary",
+            "location": { "file": "en.json", "line": 30 },
+            "status": "parsed",
+            "nodes": [
+              { "kind": "tag", "id": "a", "children": [{ "kind": "argument", "name": "first" }] },
+              { "kind": "tag", "id": "b", "children": [{ "kind": "argument", "name": "second" }] }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "summary",
+            "location": { "file": "fr.json", "line": 34 },
+            "status": "parsed",
+            "nodes": [
+              { "kind": "tag", "id": "a", "children": [{ "kind": "argument", "name": "second" }] },
+              { "kind": "tag", "id": "b", "children": [{ "kind": "argument", "name": "first" }] }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "argument-scope-mismatch",
+          "messageId": "summary",
+          "argumentName": "first",
+          "selectorPath": [],
+          "tagPath": ["a"],
+          "sourceCount": 1,
+          "targetCount": 0,
+          "sourceLocation": { "file": "en.json", "line": 30 },
+          "targetLocation": { "file": "fr.json", "line": 34 }
+        },
+        {
+          "code": "argument-scope-mismatch",
+          "messageId": "summary",
+          "argumentName": "second",
+          "selectorPath": [],
+          "tagPath": ["a"],
+          "sourceCount": 0,
+          "targetCount": 1,
+          "sourceLocation": { "file": "en.json", "line": 30 },
+          "targetLocation": { "file": "fr.json", "line": 34 }
+        },
+        {
+          "code": "argument-scope-mismatch",
+          "messageId": "summary",
+          "argumentName": "first",
+          "selectorPath": [],
+          "tagPath": ["b"],
+          "sourceCount": 0,
+          "targetCount": 1,
+          "sourceLocation": { "file": "en.json", "line": 30 },
+          "targetLocation": { "file": "fr.json", "line": 34 }
+        },
+        {
+          "code": "argument-scope-mismatch",
+          "messageId": "summary",
+          "argumentName": "second",
+          "selectorPath": [],
+          "tagPath": ["b"],
+          "sourceCount": 1,
+          "targetCount": 0,
+          "sourceLocation": { "file": "en.json", "line": 30 },
+          "targetLocation": { "file": "fr.json", "line": 34 }
+        }
+      ]
+    },
+    {
+      "id": "one-selector-branch-moves-argument",
+      "description": "Only the other branch moves its name argument out of a link; the one branch is stable.",
+      "input": {
+        "source": [
+          {
+            "messageId": "items",
+            "location": { "file": "en.json", "line": 40 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "plural",
+                "name": "count",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "children": [
+                      {
+                        "kind": "tag",
+                        "id": "link",
+                        "children": [{ "kind": "argument", "name": "name" }]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "children": [
+                      {
+                        "kind": "tag",
+                        "id": "link",
+                        "children": [{ "kind": "argument", "name": "name" }]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "items",
+            "location": { "file": "fr.json", "line": 45 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "plural",
+                "name": "count",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "children": [
+                      {
+                        "kind": "tag",
+                        "id": "link",
+                        "children": [{ "kind": "argument", "name": "name" }]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "children": [
+                      { "kind": "tag", "id": "link" },
+                      { "kind": "argument", "name": "name" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "argument-scope-mismatch",
+          "messageId": "items",
+          "argumentName": "name",
+          "selectorPath": ["plural:count=other"],
+          "tagPath": [],
+          "sourceCount": 0,
+          "targetCount": 1,
+          "sourceLocation": { "file": "en.json", "line": 40 },
+          "targetLocation": { "file": "fr.json", "line": 45 }
+        },
+        {
+          "code": "argument-scope-mismatch",
+          "messageId": "items",
+          "argumentName": "name",
+          "selectorPath": ["plural:count=other"],
+          "tagPath": ["link"],
+          "sourceCount": 1,
+          "targetCount": 0,
+          "sourceLocation": { "file": "en.json", "line": 40 },
+          "targetLocation": { "file": "fr.json", "line": 45 }
+        }
+      ]
+    }
+  ]
+}
