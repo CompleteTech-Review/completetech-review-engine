@@ -247,6 +247,194 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
       inspector.release();
     }
   }, 30000);
+  it('rejects crossed run and expected-head bindings without consuming reservations or returning the wrong receipt', async () => {
+    const first = await seed();
+    const second = await seed();
+    expect(first.runId).not.toBe(second.runId);
+    expect(first.prepared.headSha).not.toBe(second.prepared.headSha);
+    expect(first.prepared.pullRequestNumber).toBe(second.prepared.pullRequestNumber);
+
+    const store = openReviewExecutionStore(fixture.database);
+    const requestFor = (run, expectedHeadSha = run.prepared.headSha) => ({
+      tenantId,
+      runId: run.runId,
+      expectedHeadSha,
+      expectedRepository: 'fixture/repo',
+      expectedPullRequestNumber: run.prepared.pullRequestNumber,
+      configuration: run.configuration.execution,
+    });
+    const outcome = {
+      status: 'failed',
+      decision: 'incomplete',
+      result: null,
+      publication: null,
+      reason: 'execution_failed',
+    };
+
+    const reservations = await fixture.postgres.admin.query(
+      `SELECT id, review_run_id, status FROM ${fixture.table('usage_reservations')}
+       WHERE tenant_id=$1 AND review_run_id=ANY($2::uuid[])`,
+      [tenantId, [first.runId, second.runId]],
+    );
+    const reservationFor = new Map(reservations.rows.map((row) => [row.review_run_id, row.id]));
+    const firstReservationId = reservationFor.get(first.runId);
+    const secondReservationId = reservationFor.get(second.runId);
+    expect(firstReservationId).toBeTruthy();
+    expect(secondReservationId).toBeTruthy();
+    expect(firstReservationId).not.toBe(secondReservationId);
+
+    const readState = async (runId) => {
+      const state = await fixture.postgres.admin.query(
+        `SELECT r.status,
+                (SELECT count(*)::int FROM ${fixture.table('usage_reservations')} ur
+                 WHERE ur.tenant_id=$1 AND ur.review_run_id=r.id AND ur.status='reserved') AS open_reservations,
+                (SELECT count(*)::int FROM ${fixture.table('review_execution_evidence')} e
+                 WHERE e.tenant_id=$1 AND e.review_run_id=r.id) AS receipts
+         FROM ${fixture.table('review_runs')} r
+         WHERE r.tenant_id=$1 AND r.id=$2`,
+        [tenantId, runId],
+      );
+      return state.rows[0];
+    };
+
+    let mismatchedInvocations = 0;
+    const forbiddenOperation = async () => {
+      mismatchedInvocations += 1;
+      throw new Error('crossed binding must not invoke executor');
+    };
+    const assertCrossedRejected = async () => {
+      await expect(
+        store.run(requestFor(first, second.prepared.headSha), forbiddenOperation),
+      ).rejects.toMatchObject({ name: 'TenantDatabaseError', reason: 'unavailable' });
+      await expect(
+        store.run(requestFor(second, first.prepared.headSha), forbiddenOperation),
+      ).rejects.toMatchObject({ name: 'TenantDatabaseError', reason: 'unavailable' });
+      expect(mismatchedInvocations).toBe(0);
+    };
+
+    const inspector = await fixture.postgres.admin.connect();
+    await inspector.query(`SET search_path TO "${fixture.schema}"`);
+    try {
+      // Phase 1: before either run executes.
+      await assertCrossedRejected();
+      expect(await inspectMockLedger(inspector, first.runId)).toEqual([]);
+      expect(await inspectMockLedger(inspector, second.runId)).toEqual([]);
+      expect(await readState(first.runId)).toEqual({
+        status: 'admitted',
+        open_reservations: 1,
+        receipts: 0,
+      });
+      expect(await readState(second.runId)).toEqual({
+        status: 'admitted',
+        open_reservations: 1,
+        receipts: 0,
+      });
+
+      // Phase 2: after first commits, while second is still admitted.
+      const firstReceipt = await store.run(requestFor(first), async () => outcome);
+      expect(firstReceipt.replayed).toBe(false);
+      expect(firstReceipt.runId).toBe(first.runId);
+      expect(firstReceipt.headSha).toBe(first.prepared.headSha);
+
+      const firstInitialRows = await inspectMockLedger(inspector, first.runId);
+      expect(firstInitialRows).toHaveLength(1);
+      expect(firstInitialRows[0]).toMatchObject({
+        tenant_id: tenantId,
+        review_run_id: first.runId,
+        reservation_id: firstReservationId,
+        kind: 'review',
+        units: '1.0000',
+        cost_micros: '0',
+        idempotency_key: `developer-mock-usage:${first.runId}`,
+        details: {
+          contract: 'developer-mock-v1',
+          execution_status: 'failed',
+          evidence_digest: firstReceipt.evidenceDigest,
+        },
+      });
+      expect(await inspectMockLedger(inspector, second.runId)).toEqual([]);
+
+      await assertCrossedRejected();
+      const firstMidRetry = await store.run(requestFor(first), async () => {
+        throw new Error('replay must not execute');
+      });
+      expect(firstMidRetry).toMatchObject({
+        replayed: true,
+        runId: first.runId,
+        headSha: first.prepared.headSha,
+        evidenceDigest: firstReceipt.evidenceDigest,
+      });
+      expect(await inspectMockLedger(inspector, first.runId)).toEqual(firstInitialRows);
+      expect(await inspectMockLedger(inspector, second.runId)).toEqual([]);
+      expect(await readState(second.runId)).toEqual({
+        status: 'admitted',
+        open_reservations: 1,
+        receipts: 0,
+      });
+
+      // Phase 3: after both runs commit, interleave crossed and valid retries.
+      const secondReceipt = await store.run(requestFor(second), async () => outcome);
+      expect(secondReceipt.replayed).toBe(false);
+      expect(secondReceipt.runId).toBe(second.runId);
+      expect(secondReceipt.headSha).toBe(second.prepared.headSha);
+      expect(secondReceipt.evidenceDigest).not.toBe(firstReceipt.evidenceDigest);
+
+      const secondInitialRows = await inspectMockLedger(inspector, second.runId);
+      expect(secondInitialRows).toHaveLength(1);
+      expect(secondInitialRows[0]).toMatchObject({
+        tenant_id: tenantId,
+        review_run_id: second.runId,
+        reservation_id: secondReservationId,
+        kind: 'review',
+        units: '1.0000',
+        cost_micros: '0',
+        idempotency_key: `developer-mock-usage:${second.runId}`,
+        details: {
+          contract: 'developer-mock-v1',
+          execution_status: 'failed',
+          evidence_digest: secondReceipt.evidenceDigest,
+        },
+      });
+      expect(secondInitialRows[0].id).not.toBe(firstInitialRows[0].id);
+
+      await assertCrossedRejected();
+      const secondRetry = await store.run(requestFor(second), async () => {
+        throw new Error('replay must not execute');
+      });
+      await assertCrossedRejected();
+      const firstRetry = await store.run(requestFor(first), async () => {
+        throw new Error('replay must not execute');
+      });
+
+      expect(firstRetry).toMatchObject({
+        replayed: true,
+        runId: first.runId,
+        headSha: first.prepared.headSha,
+        evidenceDigest: firstReceipt.evidenceDigest,
+      });
+      expect(secondRetry).toMatchObject({
+        replayed: true,
+        runId: second.runId,
+        headSha: second.prepared.headSha,
+        evidenceDigest: secondReceipt.evidenceDigest,
+      });
+      expect(await inspectMockLedger(inspector, first.runId)).toEqual(firstInitialRows);
+      expect(await inspectMockLedger(inspector, second.runId)).toEqual(secondInitialRows);
+      expect(await readState(first.runId)).toEqual({
+        status: 'failed',
+        open_reservations: 1,
+        receipts: 1,
+      });
+      expect(await readState(second.runId)).toEqual({
+        status: 'failed',
+        open_reservations: 1,
+        receipts: 1,
+      });
+      expect(mismatchedInvocations).toBe(0);
+    } finally {
+      inspector.release();
+    }
+  }, 30000);
   it('posts exactly one zero-cost event for an observed mock receipt and replay', async () => {
     const run = await seed();
     for (const [name, privileges] of [
