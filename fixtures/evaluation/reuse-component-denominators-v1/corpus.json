@@ -1,0 +1,161 @@
+{
+  "schemaVersion": "1.0.0",
+  "corpusId": "reuse-component-denominators-v1",
+  "description": "Synthetic offline fixtures evaluating PolicyAudit REUSE file coverage joined to overlapping component ownership. Measures attribution labels separately from repository-wide unique file denominators without legal compliance conclusions.",
+  "cases": [
+    {
+      "id": "overlapping-ownership",
+      "description": "Shared file missing license is assigned to both core and cli, a separate file in cli is missing copyright, and docs is clean. Includes an unmapped REUSE file, a component path outside the REUSE inventory, and an unobserved incomplete file.",
+      "reuseCoverage": {
+        "provenance": {
+          "origin": "executed",
+          "tool": "reuse",
+          "version": "4.0.3"
+        },
+        "complete": false,
+        "inventory": [
+          "docs/guide.md",
+          "scripts/release.sh",
+          "src/cli/entry.ts",
+          "src/core/engine.ts",
+          "src/core/pending.ts",
+          "src/shared.ts"
+        ],
+        "observations": [
+          { "path": "docs/guide.md", "hasLicense": true, "hasCopyright": true },
+          { "path": "scripts/release.sh", "hasLicense": true, "hasCopyright": true },
+          { "path": "src/cli/entry.ts", "hasLicense": true, "hasCopyright": false },
+          { "path": "src/core/engine.ts", "hasLicense": true, "hasCopyright": true },
+          { "path": "src/shared.ts", "hasLicense": false, "hasCopyright": true }
+        ]
+      },
+      "components": [
+        {
+          "component": "cli",
+          "files": ["src/cli/entry.ts", "src/shared.ts"]
+        },
+        {
+          "component": "core",
+          "files": [
+            "src/core/engine.ts",
+            "src/core/pending.ts",
+            "src/generated/meta.ts",
+            "src/shared.ts"
+          ]
+        },
+        {
+          "component": "docs",
+          "files": ["docs/guide.md"]
+        }
+      ],
+      "expectedSummary": {
+        "componentCount": 3,
+        "componentAssignments": 7,
+        "uniqueMappedFiles": 6,
+        "sharedFiles": 1,
+        "unmappedReuseFiles": 1,
+        "outsideReuseInventoryFiles": 1,
+        "coveredFiles": 2,
+        "missingLicenseFiles": 1,
+        "missingCopyrightFiles": 1,
+        "missingBothFiles": 0,
+        "unobservedIncompleteFiles": 1
+      },
+      "expectedMissingMetadataLabels": [
+        { "component": "cli", "path": "src/cli/entry.ts", "missing": "copyright" },
+        { "component": "cli", "path": "src/shared.ts", "missing": "license" },
+        { "component": "core", "path": "src/shared.ts", "missing": "license" }
+      ],
+      "expectedDiagnostics": [
+        { "code": "reuse-file-unmapped", "path": "scripts/release.sh" },
+        {
+          "code": "component-file-outside-reuse-inventory",
+          "component": "core",
+          "path": "src/generated/meta.ts"
+        }
+      ],
+      "expectedComponentCounts": [
+        { "component": "cli", "files": 2 },
+        { "component": "core", "files": 4 },
+        { "component": "docs", "files": 1 }
+      ]
+    },
+    {
+      "id": "reassigned-shared-ownership",
+      "description": "Moves the shared missing-license assignment from cli to docs while keeping every repository-wide unique file denominator identical. Demonstrates that exact component and file labels catch ownership shifts invisible to repository-wide counts.",
+      "reuseCoverage": {
+        "provenance": {
+          "origin": "executed",
+          "tool": "reuse",
+          "version": "4.0.3"
+        },
+        "complete": false,
+        "inventory": [
+          "docs/guide.md",
+          "scripts/release.sh",
+          "src/cli/entry.ts",
+          "src/core/engine.ts",
+          "src/core/pending.ts",
+          "src/shared.ts"
+        ],
+        "observations": [
+          { "path": "docs/guide.md", "hasLicense": true, "hasCopyright": true },
+          { "path": "scripts/release.sh", "hasLicense": true, "hasCopyright": true },
+          { "path": "src/cli/entry.ts", "hasLicense": true, "hasCopyright": false },
+          { "path": "src/core/engine.ts", "hasLicense": true, "hasCopyright": true },
+          { "path": "src/shared.ts", "hasLicense": false, "hasCopyright": true }
+        ]
+      },
+      "components": [
+        {
+          "component": "cli",
+          "files": ["src/cli/entry.ts"]
+        },
+        {
+          "component": "core",
+          "files": [
+            "src/core/engine.ts",
+            "src/core/pending.ts",
+            "src/generated/meta.ts",
+            "src/shared.ts"
+          ]
+        },
+        {
+          "component": "docs",
+          "files": ["docs/guide.md", "src/shared.ts"]
+        }
+      ],
+      "expectedSummary": {
+        "componentCount": 3,
+        "componentAssignments": 7,
+        "uniqueMappedFiles": 6,
+        "sharedFiles": 1,
+        "unmappedReuseFiles": 1,
+        "outsideReuseInventoryFiles": 1,
+        "coveredFiles": 2,
+        "missingLicenseFiles": 1,
+        "missingCopyrightFiles": 1,
+        "missingBothFiles": 0,
+        "unobservedIncompleteFiles": 1
+      },
+      "expectedMissingMetadataLabels": [
+        { "component": "cli", "path": "src/cli/entry.ts", "missing": "copyright" },
+        { "component": "core", "path": "src/shared.ts", "missing": "license" },
+        { "component": "docs", "path": "src/shared.ts", "missing": "license" }
+      ],
+      "expectedDiagnostics": [
+        { "code": "reuse-file-unmapped", "path": "scripts/release.sh" },
+        {
+          "code": "component-file-outside-reuse-inventory",
+          "component": "core",
+          "path": "src/generated/meta.ts"
+        }
+      ],
+      "expectedComponentCounts": [
+        { "component": "cli", "files": 1 },
+        { "component": "core", "files": 4 },
+        { "component": "docs", "files": 2 }
+      ]
+    }
+  ]
+}
