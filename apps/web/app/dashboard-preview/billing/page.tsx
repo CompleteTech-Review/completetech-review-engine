@@ -15,7 +15,7 @@ export default function BillingPage() {
         available.
       </p>
       {examples.map((example) => (
-        <BillingExample key={example.mode} example={example} />
+        <BillingExample key={example.id} example={example} />
       ))}
       <p>
         <Link href="/dashboard-preview">Return to dashboard preview</Link>
