@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "chart": { "name": "fictional-release", "version": "1.0.0" },
+  "release": {
+    "resources": [
+      {
+        "kind": "CronJob",
+        "name": "nightly",
+        "namespace": "prod",
+        "before": { "path": "templates/schedules.yaml", "index": 0 },
+        "after": { "path": "templates/schedules.yaml", "index": 0 },
+        "beforeSuspend": false,
+        "afterSuspend": true
+      },
+      {
+        "kind": "CronJob",
+        "name": "weekly",
+        "namespace": "prod",
+        "before": { "path": "templates/schedules.yaml", "index": 1 },
+        "after": { "path": "templates/schedules.yaml", "index": 1 },
+        "beforeSuspend": "omitted",
+        "afterSuspend": true
+      },
+      {
+        "kind": "CronJob",
+        "name": "nightly",
+        "namespace": "dev",
+        "before": { "path": "templates/dev.yaml", "index": 0 },
+        "after": { "path": "templates/dev.yaml", "index": 0 },
+        "beforeSuspend": false,
+        "afterSuspend": false
+      },
+      {
+        "kind": "CronJob",
+        "name": "unknown-spec",
+        "namespace": "prod",
+        "before": { "path": "templates/schedules.yaml", "index": 2 },
+        "after": { "path": "templates/schedules.yaml", "index": 2 },
+        "beforeSuspend": "unavailable",
+        "afterSuspend": true
+      },
+      {
+        "kind": "CronJob",
+        "name": "unblocked",
+        "namespace": "prod",
+        "before": { "path": "templates/schedules.yaml", "index": 3 },
+        "after": { "path": "templates/schedules.yaml", "index": 3 },
+        "beforeSuspend": true,
+        "afterSuspend": false
+      },
+      {
+        "kind": "CronJob",
+        "name": "scheduled-task",
+        "namespace": "prod",
+        "before": { "path": "templates/worker.yaml", "index": 0 },
+        "after": { "path": "templates/worker.yaml", "index": 0 },
+        "beforeSuspend": false,
+        "afterSuspend": true
+      },
+      {
+        "kind": "Job",
+        "name": "limited",
+        "namespace": "prod",
+        "before": { "path": "templates/jobs.yaml", "index": 0 },
+        "after": { "path": "templates/jobs.yaml", "index": 0 },
+        "beforeDeadline": 900,
+        "afterDeadline": 300
+      },
+      {
+        "kind": "Job",
+        "name": "new-limit",
+        "namespace": "prod",
+        "before": { "path": "templates/jobs.yaml", "index": 1 },
+        "after": { "path": "templates/jobs.yaml", "index": 1 },
+        "beforeDeadline": null,
+        "afterDeadline": 240
+      },
+      {
+        "kind": "Job",
+        "name": "removed-limit",
+        "namespace": "prod",
+        "before": { "path": "templates/jobs.yaml", "index": 2 },
+        "after": { "path": "templates/jobs.yaml", "index": 2 },
+        "beforeDeadline": 600,
+        "afterDeadline": null
+      },
+      {
+        "kind": "Job",
+        "name": "companion",
+        "namespace": "prod",
+        "before": { "path": "templates/jobs.yaml", "index": 3 },
+        "after": { "path": "templates/jobs.yaml", "index": 3 },
+        "beforeDeadline": 700,
+        "afterDeadline": 700
+      }
+    ]
+  },
+  "findingLabels": [
+    {
+      "helper": "suspension",
+      "code": "cronjob-newly-suspended",
+      "kind": "CronJob",
+      "name": "nightly",
+      "namespace": "prod",
+      "before": { "templatePath": "templates/schedules.yaml", "documentIndex": 0 },
+      "after": { "templatePath": "templates/schedules.yaml", "documentIndex": 0 }
+    },
+    {
+      "helper": "suspension",
+      "code": "cronjob-newly-suspended",
+      "kind": "CronJob",
+      "name": "weekly",
+      "namespace": "prod",
+      "before": { "templatePath": "templates/schedules.yaml", "documentIndex": 1 },
+      "after": { "templatePath": "templates/schedules.yaml", "documentIndex": 1 }
+    },
+    {
+      "helper": "suspension",
+      "code": "cronjob-newly-suspended",
+      "kind": "CronJob",
+      "name": "scheduled-task",
+      "namespace": "prod",
+      "before": { "templatePath": "templates/worker.yaml", "documentIndex": 0 },
+      "after": { "templatePath": "templates/worker.yaml", "documentIndex": 0 }
+    },
+    {
+      "helper": "deadline",
+      "code": "active-deadline-shortened",
+      "kind": "Job",
+      "name": "limited",
+      "namespace": "prod",
+      "beforeSource": { "templatePath": "templates/jobs.yaml", "documentIndex": 0 },
+      "afterSource": { "templatePath": "templates/jobs.yaml", "documentIndex": 0 }
+    },
+    {
+      "helper": "deadline",
+      "code": "deadline-limit-added",
+      "kind": "Job",
+      "name": "new-limit",
+      "namespace": "prod",
+      "beforeSource": { "templatePath": "templates/jobs.yaml", "documentIndex": 1 },
+      "afterSource": { "templatePath": "templates/jobs.yaml", "documentIndex": 1 }
+    }
+  ],
+  "cleanCases": [
+    { "id": "failed-suspension-render", "helper": "suspension", "beforeCompleteness": "failed" },
+    { "id": "failed-deadline-render", "helper": "deadline", "beforeCompleteness": "failed" },
+    { "id": "incomplete-deadline-render", "helper": "deadline", "afterCompleteness": "incomplete" },
+    {
+      "id": "incomparable-deadline-context",
+      "helper": "deadline",
+      "afterContext": "different-values"
+    }
+  ]
+}
