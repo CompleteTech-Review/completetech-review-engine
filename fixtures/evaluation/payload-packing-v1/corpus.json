@@ -1,0 +1,440 @@
+{
+  "version": 1,
+  "id": "payload-packing-v1",
+  "cases": [
+    {
+      "pullRequest": "pr-overhead-boundary",
+      "description": "One byte of fixed overhead turns an exact payload fit into two requests.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fetch-records",
+            "siteIdentity": "records-query",
+            "functionName": "fetchRecords",
+            "file": "src/records.ts",
+            "line": 20,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 0
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fetch-records",
+            "siteIdentity": "records-query",
+            "functionName": "fetchRecords",
+            "file": "src/records.ts",
+            "line": 24,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 2
+          }
+        ]
+      },
+      "itemSizesBytes": [4, 5],
+      "expected": [
+        {
+          "code": "payload-batch-requests-increased",
+          "functionIdentity": "fetch-records",
+          "siteIdentity": "records-query",
+          "functionName": "fetchRecords",
+          "before": {
+            "file": "src/records.ts",
+            "line": 20,
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 0,
+            "requests": 1
+          },
+          "after": {
+            "file": "src/records.ts",
+            "line": 24,
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 2,
+            "requests": 2
+          },
+          "additionalRequests": 1,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "pullRequest": "pr-exact-fit",
+      "description": "Overhead plus item bytes exactly reaches the payload cap.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "load-catalog",
+            "siteIdentity": "catalog-query",
+            "functionName": "loadCatalog",
+            "file": "src/catalog.ts",
+            "line": 8,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 1
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "load-catalog",
+            "siteIdentity": "catalog-query",
+            "functionName": "loadCatalog",
+            "file": "src/catalog.ts",
+            "line": 8,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 1
+          }
+        ]
+      },
+      "itemSizesBytes": [4, 5],
+      "expected": []
+    },
+    {
+      "pullRequest": "pr-one-byte-overflow",
+      "description": "The ordered items exceed a single request by one byte and need another request.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "read-events",
+            "siteIdentity": "events-query",
+            "functionName": "readEvents",
+            "file": "src/events.ts",
+            "line": 31,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 11,
+            "requestOverheadBytes": 1
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "read-events",
+            "siteIdentity": "events-query",
+            "functionName": "readEvents",
+            "file": "src/events.ts",
+            "line": 35,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 1
+          }
+        ]
+      },
+      "itemSizesBytes": [4, 6],
+      "expected": [
+        {
+          "code": "payload-batch-requests-increased",
+          "functionIdentity": "read-events",
+          "siteIdentity": "events-query",
+          "functionName": "readEvents",
+          "before": {
+            "file": "src/events.ts",
+            "line": 31,
+            "maxItems": 10,
+            "maxPayloadBytes": 11,
+            "requestOverheadBytes": 1,
+            "requests": 1
+          },
+          "after": {
+            "file": "src/events.ts",
+            "line": 35,
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 1,
+            "requests": 2
+          },
+          "additionalRequests": 1,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "pullRequest": "pr-item-cap",
+      "description": "A reduced item-count cap increases requests while payload bytes remain ample.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "hydrate-users",
+            "siteIdentity": "users-query",
+            "functionName": "hydrateUsers",
+            "file": "src/users.ts",
+            "line": 42,
+            "multiplicity": "repeated",
+            "maxItems": 3,
+            "maxPayloadBytes": 100,
+            "requestOverheadBytes": 0
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "hydrate-users",
+            "siteIdentity": "users-query",
+            "functionName": "hydrateUsers",
+            "file": "src/users.ts",
+            "line": 47,
+            "multiplicity": "repeated",
+            "maxItems": 2,
+            "maxPayloadBytes": 100,
+            "requestOverheadBytes": 0
+          }
+        ]
+      },
+      "itemSizesBytes": [1, 1, 1],
+      "expected": [
+        {
+          "code": "payload-batch-requests-increased",
+          "functionIdentity": "hydrate-users",
+          "siteIdentity": "users-query",
+          "functionName": "hydrateUsers",
+          "before": {
+            "file": "src/users.ts",
+            "line": 42,
+            "maxItems": 3,
+            "maxPayloadBytes": 100,
+            "requestOverheadBytes": 0,
+            "requests": 1
+          },
+          "after": {
+            "file": "src/users.ts",
+            "line": 47,
+            "maxItems": 2,
+            "maxPayloadBytes": 100,
+            "requestOverheadBytes": 0,
+            "requests": 2
+          },
+          "additionalRequests": 1,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "pullRequest": "pr-equal-bytes-order-a",
+      "description": "Twenty bytes packed as two greedy requests in this order.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "sync-a",
+            "siteIdentity": "items-query",
+            "functionName": "syncItemsA",
+            "file": "src/sync.ts",
+            "line": 11,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 11,
+            "requestOverheadBytes": 0
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "sync-a",
+            "siteIdentity": "items-query",
+            "functionName": "syncItemsA",
+            "file": "src/sync.ts",
+            "line": 11,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 0
+          }
+        ]
+      },
+      "itemSizesBytes": [6, 5, 4, 5],
+      "expected": [
+        {
+          "code": "payload-batch-requests-increased",
+          "functionIdentity": "sync-a",
+          "siteIdentity": "items-query",
+          "functionName": "syncItemsA",
+          "before": {
+            "file": "src/sync.ts",
+            "line": 11,
+            "maxItems": 10,
+            "maxPayloadBytes": 11,
+            "requestOverheadBytes": 0,
+            "requests": 2
+          },
+          "after": {
+            "file": "src/sync.ts",
+            "line": 11,
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 0,
+            "requests": 3
+          },
+          "additionalRequests": 1,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "pullRequest": "pr-equal-bytes-order-b",
+      "description": "The same twenty bytes in a different order pack into two requests as well.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "sync-b",
+            "siteIdentity": "items-query",
+            "functionName": "syncItemsB",
+            "file": "src/sync.ts",
+            "line": 18,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 0
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "sync-b",
+            "siteIdentity": "items-query",
+            "functionName": "syncItemsB",
+            "file": "src/sync.ts",
+            "line": 18,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 9,
+            "requestOverheadBytes": 0
+          }
+        ]
+      },
+      "itemSizesBytes": [4, 6, 6, 4],
+      "expected": [
+        {
+          "code": "payload-batch-requests-increased",
+          "functionIdentity": "sync-b",
+          "siteIdentity": "items-query",
+          "functionName": "syncItemsB",
+          "before": {
+            "file": "src/sync.ts",
+            "line": 18,
+            "maxItems": 10,
+            "maxPayloadBytes": 10,
+            "requestOverheadBytes": 0,
+            "requests": 2
+          },
+          "after": {
+            "file": "src/sync.ts",
+            "line": 18,
+            "maxItems": 10,
+            "maxPayloadBytes": 9,
+            "requestOverheadBytes": 0,
+            "requests": 4
+          },
+          "additionalRequests": 2,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "pullRequest": "pr-known-zero-regression",
+      "description": "Known inputs with identical limits are complete and have zero regression diagnostics.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "refresh-cache",
+            "siteIdentity": "cache-query",
+            "functionName": "refreshCache",
+            "file": "src/cache.ts",
+            "line": 9,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 20,
+            "requestOverheadBytes": 2
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "refresh-cache",
+            "siteIdentity": "cache-query",
+            "functionName": "refreshCache",
+            "file": "src/cache.ts",
+            "line": 9,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 20,
+            "requestOverheadBytes": 2
+          }
+        ]
+      },
+      "itemSizesBytes": [2, 3],
+      "expected": []
+    },
+    {
+      "pullRequest": "pr-unknown-sizes",
+      "description": "Unknown item sizes are inconclusive, distinct from a known zero regression.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "load-metrics",
+            "siteIdentity": "metrics-query",
+            "functionName": "loadMetrics",
+            "file": "src/metrics.ts",
+            "line": 14,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 20,
+            "requestOverheadBytes": 1
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "load-metrics",
+            "siteIdentity": "metrics-query",
+            "functionName": "loadMetrics",
+            "file": "src/metrics.ts",
+            "line": 14,
+            "multiplicity": "repeated",
+            "maxItems": 10,
+            "maxPayloadBytes": 20,
+            "requestOverheadBytes": 1
+          }
+        ]
+      },
+      "itemSizesBytes": null,
+      "expected": [
+        {
+          "code": "inconclusive",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
