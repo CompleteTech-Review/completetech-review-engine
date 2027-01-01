@@ -1,0 +1,7 @@
+# Offline Marketplace reconciliation clock
+
+`startMarketplaceReconciliationClock` is an internal opt-in scheduling seam around the existing `marketplaceDriftReport`. The caller supplies a positive interval, clock, interval and cancellation functions, normalized Marketplace and local paginated readers, and a result sink. There is no default cadence or package export; constructing the clock is the caller's explicit choice.
+
+Each eligible timer tick starts one report with an ID derived from the injected clock and a per-clock sequence. A tick arriving while readers or the sink are active is skipped. A failed or unavailable read produces no sink call, so an incomplete inventory cannot become a confirmed mismatch. Complete reports are sent unchanged to the sink. Reader and sink failures are contained to that tick and later ticks can retry.
+
+`stop()` cancels the interval once, prevents later work from starting and waits for the active report and sink to finish. Repeated calls share the same drain promise. The scheduler does not dispatch alerts, apply quarantine, change entitlements, persist results, contact Marketplace, or establish reader authenticity, snapshot consistency, cross-page stability or production cadence. The injected sink and readers remain caller-owned boundaries. Tests use a controlled interval and clock and stub readers and sink; live Marketplace behavior and durable delivery remain unproven.

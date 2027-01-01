@@ -3,6 +3,7 @@ import { realpath } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import {
   classifyChangedAreas,
+  evaluateAdditiveRouter,
   evaluateRoutingFloor,
   scoreDiffRisk,
   selectReviewFiles,
@@ -54,6 +55,42 @@ export type AdmittedRoutingFacts = Pick<
 > & {
   securityReviewerAgent?: string;
 };
+export type AdmittedAdditiveRoutingOptions = {
+  floorDepth: number;
+  eligibleAgentKeys: readonly string[];
+  proposal?: unknown;
+};
+
+function routingFloorInput(
+  selection: FileAnalysisRecord['selection'],
+  binding: {
+    githubRepositoryId: number;
+    pullNumber: number;
+    headSha: string;
+  },
+  trusted: AdmittedRoutingFacts,
+) {
+  const bot = trusted.dependencyBot;
+  if (bot) {
+    check(
+      bot.scope.repositoryId === String(binding.githubRepositoryId) &&
+        bot.scope.pullNumber === binding.pullNumber &&
+        bot.scope.headSha === binding.headSha,
+    );
+  }
+  return {
+    classification: classifyChangedAreas([...selection.routingPaths]),
+    context: trusted.context,
+    conditions: trusted.conditions,
+    policy: {
+      mandatoryAgents: [...selection.requiredAgents],
+      ...(trusted.securityReviewerAgent === undefined
+        ? {}
+        : { securityReviewerAgent: trusted.securityReviewerAgent }),
+    },
+    ...(bot === undefined ? {} : { dependencyBot: bot }),
+  };
+}
 /** Server-side capability: the caller authorizes tenant and supplies the pinned policy. */
 export function createAdmittedFileAnalysis(
   database: TenantDatabase,
@@ -263,28 +300,31 @@ export function createAdmittedFileAnalysis(
       const trusted = structuredClone(facts);
       const { analysis, binding } = await analyze(key, policy, signal);
       signal?.throwIfAborted();
-      const bot = trusted.dependencyBot;
-      if (bot) {
-        check(
-          bot.scope.repositoryId === String(binding.githubRepositoryId) &&
-            bot.scope.pullNumber === binding.pullNumber &&
-            bot.scope.headSha === binding.headSha,
-        );
-      }
-      const selection = analysis.selection;
-      const floor = evaluateRoutingFloor({
-        classification: classifyChangedAreas([...selection.routingPaths]),
-        context: trusted.context,
-        conditions: trusted.conditions,
-        policy: {
-          mandatoryAgents: [...selection.requiredAgents],
-          ...(trusted.securityReviewerAgent === undefined
-            ? {}
-            : { securityReviewerAgent: trusted.securityReviewerAgent }),
-        },
-        ...(bot === undefined ? {} : { dependencyBot: bot }),
-      });
+      const floor = evaluateRoutingFloor(routingFloorInput(analysis.selection, binding, trusted));
       return { analysis, floor };
+    },
+    /** Offline additive proposal evaluation. The result grants no execution authority. */
+    async routeAdditive(
+      key: Key,
+      policy: FileAnalysisPolicy,
+      facts: AdmittedRoutingFacts,
+      options: AdmittedAdditiveRoutingOptions,
+      signal?: AbortSignal,
+    ) {
+      const trusted = structuredClone(facts);
+      const floorDepth = options.floorDepth;
+      const eligibleAgentKeys = structuredClone(options.eligibleAgentKeys);
+      const proposal = structuredClone(options.proposal);
+      const { analysis, binding } = await analyze(key, policy, signal);
+      signal?.throwIfAborted();
+      const floor = routingFloorInput(analysis.selection, binding, trusted);
+      const decision = evaluateAdditiveRouter({
+        floor,
+        floorDepth,
+        eligibleAgentKeys,
+        proposal,
+      });
+      return { analysis, ...decision };
     },
   };
 }

@@ -50,7 +50,16 @@ and result. Changed inputs, a changed Git version, revoked access or a
 different result fail closed. The object cache can move if its identity
 and the Git result remain the same. Admission and analysis commit separately.
 A failure after either commit returns no plan. Retry with unchanged inputs.
-Routing facts are evaluated afresh and are not frozen by this analysis row.
+Routing facts are evaluated afresh and are not frozen by this analysis row. The
+existing `route` operation and the opt-in `routeAdditive` operation build the same
+routing-floor input from the verified selection and trusted facts. The additive
+operation snapshots its proposal, eligible agent keys and minimum depth before
+capture begins, then returns the original analysis with the router's selected
+agents, depth and justification. The proposal can add eligible agents or raise
+depth only; absent or malformed proposals retain the floor and minimum depth.
+Restricted dependency bots retain their restricted floor and cannot add agents
+or raise depth. This offline result does not authorize agent execution, persist a
+routing decision or invoke a model.
 
 ## Verification and rollback
 
