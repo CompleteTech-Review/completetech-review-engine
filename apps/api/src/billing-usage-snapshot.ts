@@ -1,9 +1,11 @@
 import {
   exportBillingUsageCsv,
   requireBillingUsageContext,
+  requireBillingUsageRange,
   type BillingUsageContext,
   type BillingUsageEvent,
   type BillingUsageCsvResult,
+  type BillingUsageRange,
 } from './billing-usage-csv.js';
 
 export interface BillingUsageSnapshotPage {
@@ -33,12 +35,12 @@ const validSnapshotId = (value: unknown): value is string =>
 /** Reads and verifies one complete snapshot before exporting any CSV bytes. */
 export async function exportBillingUsageSnapshotCsv(
   context: BillingUsageContext,
-  range: { readonly from: string; readonly to: string },
+  range: BillingUsageRange,
   source: BillingUsageSnapshotSource,
 ): Promise<BillingUsageCsvResult> {
   const authorized = requireBillingUsageContext(context);
+  const period = requireBillingUsageRange(range);
   try {
-    const period = { from: range.from, to: range.to };
     const snapshot = await source.open(authorized.tenantId);
     try {
       const { snapshotId, count } = snapshot;
