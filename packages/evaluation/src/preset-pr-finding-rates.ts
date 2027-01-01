@@ -23,14 +23,20 @@ export interface PresetPrFindingRatesReport {
         truePositives: number;
         falsePositives: number;
         falseNegatives: number;
+        blockingTruePositives: number;
+        blockingFalsePositives: number;
         precision: number | null;
         recall: number | null;
+        blockingPrecision: number | null;
       }>;
       unmapped: {
         completedCases: number;
         truePositives: number;
         falsePositives: number;
         falseNegatives: number;
+        blockingTruePositives: number;
+        blockingFalsePositives: number;
+        blockingPrecision: number | null;
       };
     }
   >;
@@ -77,6 +83,8 @@ export function presetPrFindingRatesReport(
       truePositives: number;
       falsePositives: number;
       falseNegatives: number;
+      blockingTruePositives: number;
+      blockingFalsePositives: number;
     }
   >();
   const unmapped = new Map<
@@ -86,6 +94,8 @@ export function presetPrFindingRatesReport(
       truePositives: number;
       falsePositives: number;
       falseNegatives: number;
+      blockingTruePositives: number;
+      blockingFalsePositives: number;
     }
   >();
   const resultsByCase = new Map<string, EvaluationReceipt['results'][number]>();
@@ -97,6 +107,8 @@ export function presetPrFindingRatesReport(
       truePositives: 0,
       falsePositives: 0,
       falseNegatives: 0,
+      blockingTruePositives: 0,
+      blockingFalsePositives: 0,
     });
   }
   for (const [runId, receipt] of runs) {
@@ -148,6 +160,8 @@ export function presetPrFindingRatesReport(
         truePositives: 0,
         falsePositives: 0,
         falseNegatives: 0,
+        blockingTruePositives: 0,
+        blockingFalsePositives: 0,
       };
       buckets.set(identity, bucket);
     }
@@ -155,6 +169,8 @@ export function presetPrFindingRatesReport(
     bucket.truePositives += result.truePositives;
     bucket.falsePositives += result.falsePositives;
     bucket.falseNegatives += result.falseNegatives;
+    bucket.blockingTruePositives += result.blockingTruePositives;
+    bucket.blockingFalsePositives += result.blockingFalsePositives;
   }
 
   for (const [runId, receipt] of runs) {
@@ -168,6 +184,8 @@ export function presetPrFindingRatesReport(
       counts.truePositives += result.truePositives;
       counts.falsePositives += result.falsePositives;
       counts.falseNegatives += result.falseNegatives;
+      counts.blockingTruePositives += result.blockingTruePositives;
+      counts.blockingFalsePositives += result.blockingFalsePositives;
     }
   }
 
@@ -193,8 +211,24 @@ export function presetPrFindingRatesReport(
             row.truePositives + row.falseNegatives
               ? row.truePositives / (row.truePositives + row.falseNegatives)
               : null,
+          blockingPrecision:
+            row.blockingTruePositives + row.blockingFalsePositives
+              ? row.blockingTruePositives / (row.blockingTruePositives + row.blockingFalsePositives)
+              : null,
         }));
-      return { ...group, pullRequests: rows, unmapped: unmapped.get(groupKey)! };
+      const unmappedCounts = unmapped.get(groupKey)!;
+      return {
+        ...group,
+        pullRequests: rows,
+        unmapped: {
+          ...unmappedCounts,
+          blockingPrecision:
+            unmappedCounts.blockingTruePositives + unmappedCounts.blockingFalsePositives
+              ? unmappedCounts.blockingTruePositives /
+                (unmappedCounts.blockingTruePositives + unmappedCounts.blockingFalsePositives)
+              : null,
+        },
+      };
     }),
   };
 }
