@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "description": "Synthetic PR heads with complete normalized lock acquisitions and hand-labeled qualifying lock components.",
+  "cases": [
+    {
+      "id": "disjoint-cycles",
+      "description": "Invoice processing and parcel dispatch introduce independent cycles in the same PR.",
+      "observations": [
+        {
+          "actor": "charge",
+          "heldLock": "invoice",
+          "nextLock": "ledger",
+          "location": { "path": "src/charge.ts", "line": 14 }
+        },
+        {
+          "actor": "pack",
+          "heldLock": "parcel",
+          "nextLock": "bin",
+          "location": { "path": "src/pack.ts", "line": 22 }
+        },
+        {
+          "actor": "refund",
+          "heldLock": "ledger",
+          "nextLock": "account",
+          "location": { "path": "src/refund.ts", "line": 27 }
+        },
+        {
+          "actor": "restock",
+          "heldLock": "bin",
+          "nextLock": "dock",
+          "location": { "path": "src/restock.ts", "line": 33 }
+        },
+        {
+          "actor": "reconcile",
+          "heldLock": "account",
+          "nextLock": "invoice",
+          "location": { "path": "src/reconcile.ts", "line": 41 }
+        },
+        {
+          "actor": "dispatch",
+          "heldLock": "dock",
+          "nextLock": "route",
+          "location": { "path": "src/dispatch.ts", "line": 56 }
+        },
+        {
+          "actor": "assign",
+          "heldLock": "route",
+          "nextLock": "parcel",
+          "location": { "path": "src/assign.ts", "line": 18 }
+        }
+      ],
+      "expectedComponents": [
+        ["account", "invoice", "ledger"],
+        ["bin", "dock", "parcel", "route"]
+      ]
+    },
+    {
+      "id": "alternative-routes",
+      "description": "The batch can reach the report through items or prices. Both routes share the return to the batch.",
+      "observations": [
+        {
+          "actor": "start",
+          "heldLock": "batch",
+          "nextLock": "catalog",
+          "location": { "path": "src/batch.ts", "line": 13 }
+        },
+        {
+          "actor": "price-sync",
+          "heldLock": "catalog",
+          "nextLock": "prices",
+          "location": { "path": "src/prices.ts", "line": 21 }
+        },
+        {
+          "actor": "item-sync",
+          "heldLock": "catalog",
+          "nextLock": "items",
+          "location": { "path": "src/items.ts", "line": 19 }
+        },
+        {
+          "actor": "price-writer",
+          "heldLock": "prices",
+          "nextLock": "report",
+          "location": { "path": "src/report.ts", "line": 34 }
+        },
+        {
+          "actor": "item-writer",
+          "heldLock": "items",
+          "nextLock": "report",
+          "location": { "path": "src/report.ts", "line": 28 }
+        },
+        {
+          "actor": "publish",
+          "heldLock": "report",
+          "nextLock": "batch",
+          "location": { "path": "src/publish.ts", "line": 42 }
+        }
+      ],
+      "expectedComponents": [["batch", "catalog", "items", "prices", "report"]]
+    },
+    {
+      "id": "repeated-edges",
+      "description": "Repeated observations and a second actor acquiring index under cache support a single component.",
+      "observations": [
+        {
+          "actor": "refresh",
+          "heldLock": "cache",
+          "nextLock": "index",
+          "location": { "path": "src/cache.ts", "line": 11 }
+        },
+        {
+          "actor": "refresh",
+          "heldLock": "index",
+          "nextLock": "shard",
+          "location": { "path": "src/cache.ts", "line": 26 }
+        },
+        {
+          "actor": "refresh",
+          "heldLock": "shard",
+          "nextLock": "cache",
+          "location": { "path": "src/cache.ts", "line": 39 }
+        },
+        {
+          "actor": "refresh",
+          "heldLock": "cache",
+          "nextLock": "index",
+          "location": { "path": "src/cache.ts", "line": 11 }
+        },
+        {
+          "actor": "rebuild",
+          "heldLock": "cache",
+          "nextLock": "index",
+          "location": { "path": "src/rebuild.ts", "line": 17 }
+        },
+        {
+          "actor": "rebuild",
+          "heldLock": "cache",
+          "nextLock": "index",
+          "location": { "path": "src/rebuild.ts", "line": 17 }
+        }
+      ],
+      "expectedComponents": [["cache", "index", "shard"]]
+    },
+    {
+      "id": "single-actor",
+      "description": "Only the refresh actor supplies the same three directions.",
+      "observations": [
+        {
+          "actor": "refresh",
+          "heldLock": "cache",
+          "nextLock": "index",
+          "location": { "path": "src/cache.ts", "line": 11 }
+        },
+        {
+          "actor": "refresh",
+          "heldLock": "index",
+          "nextLock": "shard",
+          "location": { "path": "src/cache.ts", "line": 26 }
+        },
+        {
+          "actor": "refresh",
+          "heldLock": "shard",
+          "nextLock": "cache",
+          "location": { "path": "src/cache.ts", "line": 39 }
+        }
+      ],
+      "expectedComponents": []
+    },
+    {
+      "id": "acyclic-fork",
+      "description": "Two export paths branch from the snapshot and rejoin at the sink without returning.",
+      "observations": [
+        {
+          "actor": "export-csv",
+          "heldLock": "snapshot",
+          "nextLock": "csv",
+          "location": { "path": "src/csv.ts", "line": 12 }
+        },
+        {
+          "actor": "export-json",
+          "heldLock": "snapshot",
+          "nextLock": "json",
+          "location": { "path": "src/json.ts", "line": 14 }
+        },
+        {
+          "actor": "export-csv",
+          "heldLock": "csv",
+          "nextLock": "sink",
+          "location": { "path": "src/csv.ts", "line": 24 }
+        },
+        {
+          "actor": "export-json",
+          "heldLock": "json",
+          "nextLock": "sink",
+          "location": { "path": "src/json.ts", "line": 29 }
+        }
+      ],
+      "expectedComponents": []
+    },
+    {
+      "id": "isolated-inversion",
+      "description": "The transfer and rollback paths reverse just two locks, outside the multi-lock scope.",
+      "observations": [
+        {
+          "actor": "transfer",
+          "heldLock": "source",
+          "nextLock": "target",
+          "location": { "path": "src/transfer.ts", "line": 32 }
+        },
+        {
+          "actor": "rollback",
+          "heldLock": "target",
+          "nextLock": "source",
+          "location": { "path": "src/rollback.ts", "line": 46 }
+        }
+      ],
+      "expectedComponents": []
+    },
+    {
+      "id": "repaired-order",
+      "description": "Refresh now acquires cache before shard. Both actors respect cache, index, shard order.",
+      "observations": [
+        {
+          "actor": "refresh",
+          "heldLock": "cache",
+          "nextLock": "index",
+          "location": { "path": "src/cache.ts", "line": 11 }
+        },
+        {
+          "actor": "refresh",
+          "heldLock": "index",
+          "nextLock": "shard",
+          "location": { "path": "src/cache.ts", "line": 26 }
+        },
+        {
+          "actor": "refresh",
+          "heldLock": "cache",
+          "nextLock": "shard",
+          "location": { "path": "src/cache.ts", "line": 39 }
+        },
+        {
+          "actor": "rebuild",
+          "heldLock": "cache",
+          "nextLock": "index",
+          "location": { "path": "src/rebuild.ts", "line": 17 }
+        }
+      ],
+      "expectedComponents": []
+    }
+  ]
+}
