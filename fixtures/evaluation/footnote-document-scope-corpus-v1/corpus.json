@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "paragraph-moves-between-documents",
+      "base": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "moved-paragraph-use",
+            "label": "source-note",
+            "documentPath": "docs/source.md",
+            "line": 8
+          },
+          {
+            "occurrenceId": "left-behind-use",
+            "label": "source-note",
+            "documentPath": "docs/source.md",
+            "line": 14
+          },
+          {
+            "occurrenceId": "duplicate-local-use",
+            "label": "local-note",
+            "documentPath": "docs/source.md",
+            "line": 19
+          },
+          {
+            "occurrenceId": "deleted-use",
+            "label": "deleted-note",
+            "documentPath": "docs/source.md",
+            "line": 26
+          }
+        ],
+        "definitions": [
+          { "label": "source-note", "documentPath": "docs/source.md", "line": 40 },
+          { "label": "local-note", "documentPath": "docs/source.md", "line": 42 },
+          { "label": "deleted-note", "documentPath": "docs/source.md", "line": 44 }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "left-behind-use",
+            "label": "source-note",
+            "documentPath": "docs/source.md",
+            "line": 14
+          },
+          {
+            "occurrenceId": "duplicate-local-use",
+            "label": "local-note",
+            "documentPath": "docs/source.md",
+            "line": 19
+          },
+          {
+            "occurrenceId": "moved-paragraph-use",
+            "label": "source-note",
+            "documentPath": "docs/target.md",
+            "line": 11
+          },
+          {
+            "occurrenceId": "new-use",
+            "label": "The paragraph prose",
+            "documentPath": "docs/target.md",
+            "line": 17
+          }
+        ],
+        "definitions": [
+          { "label": "source-note", "documentPath": "docs/source.md", "line": 40 },
+          { "label": "local-note", "documentPath": "docs/source.md", "line": 42 },
+          { "label": "local-note", "documentPath": "docs/source.md", "line": 43 }
+        ]
+      },
+      "expected": [
+        {
+          "code": "retained-reference-unresolved",
+          "resolution": "missing-definition",
+          "occurrenceId": "moved-paragraph-use",
+          "documentPath": "docs/target.md",
+          "line": 11
+        },
+        {
+          "code": "retained-reference-unresolved",
+          "resolution": "ambiguous-definition",
+          "occurrenceId": "duplicate-local-use",
+          "documentPath": "docs/source.md",
+          "line": 19
+        },
+        {
+          "code": "new-reference-unresolved",
+          "resolution": "missing-definition",
+          "occurrenceId": "new-use",
+          "documentPath": "docs/target.md",
+          "line": 17
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "corrected-target-definition",
+      "base": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "moved-paragraph-use",
+            "label": "source-note",
+            "documentPath": "docs/source.md",
+            "line": 8
+          }
+        ],
+        "definitions": [{ "label": "source-note", "documentPath": "docs/source.md", "line": 40 }]
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "moved-paragraph-use",
+            "label": "target-note",
+            "documentPath": "docs/target.md",
+            "line": 11
+          }
+        ],
+        "definitions": [{ "label": "target-note", "documentPath": "docs/target.md", "line": 30 }]
+      },
+      "expected": [],
+      "unavailable": []
+    },
+    {
+      "id": "incomplete-extraction-remains-uncertain",
+      "base": { "complete": true, "uses": [], "definitions": [] },
+      "head": {
+        "complete": false,
+        "uses": [
+          {
+            "occurrenceId": "partial-inventory-use",
+            "label": "not-captured",
+            "documentPath": "docs/partial.md",
+            "line": 23
+          }
+        ],
+        "definitions": []
+      },
+      "expected": [],
+      "unavailable": [
+        {
+          "code": "new-reference-unresolved",
+          "resolution": "incomplete-inventory",
+          "occurrenceId": "partial-inventory-use",
+          "documentPath": "docs/partial.md",
+          "line": 23
+        }
+      ]
+    }
+  ]
+}
