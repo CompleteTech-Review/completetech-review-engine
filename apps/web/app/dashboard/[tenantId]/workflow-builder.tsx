@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import WorkflowEditor from './workflow-editor';
 import { moveNode, readNodes, type BuilderNode } from './workflow-builder-data';
 import type { Snapshot } from './data';
@@ -20,6 +20,15 @@ export default function WorkflowBuilder({
   onInvalid: (state: 'unavailable') => void;
 }) {
   const drag = useRef<{ index: number; source: string } | null>(null);
+  const controls = useRef(
+    new Map<
+      string,
+      { up: HTMLButtonElement | null; down: HTMLButtonElement | null; item: HTMLLIElement | null }
+    >(),
+  );
+  const focusAfterMove = useRef<{ id: string; direction: 'up' | 'down'; source: string } | null>(
+    null,
+  );
   const [announcement, setAnnouncement] = useState('');
   const [revision, setRevision] = useState(0);
   let nodes: BuilderNode[] | null = null;
@@ -28,10 +37,30 @@ export default function WorkflowBuilder({
   } catch {
     /* The editor retains the draft for repair. */
   }
-  const move = (from: number, to: number, original: string) => {
+  useEffect(() => {
+    const target = focusAfterMove.current;
+    if (!target) return;
+    focusAfterMove.current = null;
+    if (source !== target.source) return;
+    const node = controls.current.get(target.id);
+    const opposite = target.direction === 'up' ? 'down' : 'up';
+    const preferred = node?.[target.direction];
+    const fallback = node?.[opposite];
+    if (preferred && !preferred.disabled) preferred.focus();
+    else if (fallback && !fallback.disabled) fallback.focus();
+    else node?.item?.focus();
+  }, [source]);
+  const move = (from: number, to: number, original: string, restoreFocus = false) => {
     if (original !== source) return;
     const updated = moveNode(source, from, to);
     if (updated !== null) {
+      if (restoreFocus) {
+        focusAfterMove.current = {
+          id: nodes?.[from]?.id ?? 'node',
+          direction: to < from ? 'up' : 'down',
+          source: updated,
+        };
+      }
       onSourceChange(updated);
       setRevision((value) => value + 1);
       setAnnouncement(`Moved ${nodes?.[from]?.id ?? 'node'} to position ${to + 1}.`);
@@ -51,6 +80,16 @@ export default function WorkflowBuilder({
           {nodes.map((node, index) => (
             <li
               key={node.id}
+              ref={(element) => {
+                const controlsForNode = controls.current.get(node.id) ?? {
+                  up: null,
+                  down: null,
+                  item: null,
+                };
+                controlsForNode.item = element;
+                controls.current.set(node.id, controlsForNode);
+              }}
+              tabIndex={-1}
               draggable
               onDragStart={(event) => {
                 drag.current = { index, source };
@@ -73,16 +112,34 @@ export default function WorkflowBuilder({
               <button
                 type="button"
                 disabled={index === 0}
-                onClick={() => move(index, index - 1, source)}
+                onClick={() => move(index, index - 1, source, true)}
                 aria-label={`Move ${node.id} up`}
+                ref={(element) => {
+                  const controlsForNode = controls.current.get(node.id) ?? {
+                    up: null,
+                    down: null,
+                    item: null,
+                  };
+                  controlsForNode.up = element;
+                  controls.current.set(node.id, controlsForNode);
+                }}
               >
                 Move up
               </button>{' '}
               <button
                 type="button"
                 disabled={index === nodes!.length - 1}
-                onClick={() => move(index, index + 1, source)}
+                onClick={() => move(index, index + 1, source, true)}
                 aria-label={`Move ${node.id} down`}
+                ref={(element) => {
+                  const controlsForNode = controls.current.get(node.id) ?? {
+                    up: null,
+                    down: null,
+                    item: null,
+                  };
+                  controlsForNode.down = element;
+                  controls.current.set(node.id, controlsForNode);
+                }}
               >
                 Move down
               </button>
