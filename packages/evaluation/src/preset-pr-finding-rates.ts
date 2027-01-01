@@ -36,6 +36,13 @@ export interface PresetPrFindingRatesReport {
   >;
 }
 
+/** One validated, detached view shared by reports that derive multiple projections. */
+export interface CapturedPresetPrFindingRatesInput {
+  readonly evaluations: readonly GroupedReceiptInput[];
+  readonly mappings: readonly EvaluationCasePullRequestMapping[];
+  readonly report: PresetPrFindingRatesReport;
+}
+
 const caseIdentity = (runId: string, caseId: string) => JSON.stringify([runId, caseId]);
 const groupIdentity = (corpusDigest: string, configuration: GroupedReceiptInput['configuration']) =>
   JSON.stringify([
@@ -54,13 +61,42 @@ const prIdentity = (runId: string, repository: string, number: number) =>
 export function presetPrFindingRatesReport(
   input: PresetPrFindingRatesInput,
 ): PresetPrFindingRatesReport {
-  if (!input || !Array.isArray(input.evaluations) || !Array.isArray(input.mappings))
+  return capturePresetPrFindingRatesInput(input).report;
+}
+
+/** Internal capture path so paired reports reuse precisely the rows used for PR rates. */
+export function capturePresetPrFindingRatesInput(
+  input: PresetPrFindingRatesInput,
+): CapturedPresetPrFindingRatesInput {
+  if (
+    !input ||
+    !Array.isArray(input.evaluations) ||
+    !Array.isArray(input.mappings) ||
+    input.evaluations.length > 10000
+  )
     throw new Error('Invalid preset PR finding rates input');
 
-  const base = groupedReceiptReport(input.evaluations);
+  const evaluations: GroupedReceiptInput[] = [];
+  for (let index = 0; index < input.evaluations.length; index++) {
+    const descriptor = Object.getOwnPropertyDescriptor(input.evaluations, String(index));
+    if (!descriptor || !('value' in descriptor))
+      throw new Error('Invalid preset PR finding rates input');
+    evaluationDocumentDigest(descriptor.value);
+    evaluations.push(JSON.parse(JSON.stringify(descriptor.value)) as GroupedReceiptInput);
+  }
+  const mappings: EvaluationCasePullRequestMapping[] = [];
+  for (let index = 0; index < input.mappings.length; index++) {
+    const descriptor = Object.getOwnPropertyDescriptor(input.mappings, String(index));
+    if (!descriptor || !('value' in descriptor))
+      throw new Error('Invalid preset PR finding rates input');
+    evaluationDocumentDigest(descriptor.value);
+    mappings.push(JSON.parse(JSON.stringify(descriptor.value)) as EvaluationCasePullRequestMapping);
+  }
+
+  const base = groupedReceiptReport(evaluations);
   const runs = new Map<string, EvaluationReceipt>();
   const configurations = new Map<string, GroupedReceiptInput['configuration']>();
-  for (const { receipt, configuration } of input.evaluations) {
+  for (const { receipt, configuration } of evaluations) {
     if (runs.has(receipt.runId)) continue;
     runs.set(receipt.runId, receipt);
     configurations.set(receipt.runId, configuration);
@@ -110,9 +146,7 @@ export function presetPrFindingRatesReport(
   }
 
   const mappedCases = new Set<string>();
-  for (const raw of input.mappings) {
-    evaluationDocumentDigest(raw);
-    const mapping = JSON.parse(JSON.stringify(raw)) as EvaluationCasePullRequestMapping;
+  for (const mapping of mappings) {
     const key = caseIdentity(mapping.evaluationRunId, mapping.caseId);
     const receipt = runs.get(mapping.evaluationRunId);
     const configuration = configurations.get(mapping.evaluationRunId);
@@ -171,7 +205,7 @@ export function presetPrFindingRatesReport(
     }
   }
 
-  return {
+  const report: PresetPrFindingRatesReport = {
     version: 1,
     groups: base.groups.map((group) => {
       const groupKey = groupIdentity(group.corpusDigest, group.configuration);
@@ -197,4 +231,5 @@ export function presetPrFindingRatesReport(
       return { ...group, pullRequests: rows, unmapped: unmapped.get(groupKey)! };
     }),
   };
+  return { evaluations, mappings, report };
 }
