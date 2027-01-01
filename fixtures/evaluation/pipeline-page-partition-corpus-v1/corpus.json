@@ -1,0 +1,378 @@
+{
+  "schemaVersion": 1,
+  "name": "pipeline-page-partition-corpus-v1",
+  "description": "Fictional offline PipelineGuard corpus checking whether moving page boundaries changes Actions run-history projection.",
+  "scope": {
+    "repositoryId": 9001,
+    "headSha": "1111111111111111111111111111111111111111"
+  },
+  "workflowIds": [".github/workflows/build.yml", ".github/workflows/deploy.yml"],
+  "cases": [
+    {
+      "id": "interleaved-out-of-order-old-head-duplicate",
+      "kind": "projection",
+      "description": "Interleaved workflows with out-of-order retries, an old-head run, a consecutive boundary duplicate, and an unrelated workflow.",
+      "records": [
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 501,
+          "attempt": 2,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/deploy.yml",
+          "runId": 601,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 501,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "2222222222222222222222222222222222222222",
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 502,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/deploy.yml",
+          "runId": 601,
+          "attempt": 2,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/deploy.yml",
+          "runId": 601,
+          "attempt": 2,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/docs.yml",
+          "runId": 701,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 501,
+          "attempt": 3,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "expected": {
+        "status": "completed",
+        "truncated": false,
+        "deduplicatedCount": 1,
+        "ignoredOtherHeadCount": 1,
+        "ignoredUnrelatedWorkflowCount": 1,
+        "workflows": [
+          {
+            "workflowId": ".github/workflows/build.yml",
+            "status": "completed",
+            "runs": [
+              {
+                "workflowId": ".github/workflows/build.yml",
+                "runId": 501,
+                "state": "completed",
+                "conclusion": "success",
+                "latestAttempt": {
+                  "attempt": 3,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "status": "completed",
+                    "conclusion": "success"
+                  },
+                  {
+                    "attempt": 2,
+                    "status": "completed",
+                    "conclusion": "failure"
+                  },
+                  {
+                    "attempt": 3,
+                    "status": "completed",
+                    "conclusion": "success"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "status": "completed",
+            "runs": [
+              {
+                "workflowId": ".github/workflows/deploy.yml",
+                "runId": 601,
+                "state": "completed",
+                "conclusion": "success",
+                "latestAttempt": {
+                  "attempt": 2,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "status": "completed",
+                    "conclusion": "failure"
+                  },
+                  {
+                    "attempt": 2,
+                    "status": "completed",
+                    "conclusion": "success"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "conflicting-attempt",
+      "kind": "error",
+      "description": "Genuinely conflicting duplicate attempt for the same run and attempt number.",
+      "records": [
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 510,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/deploy.yml",
+          "runId": 610,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 510,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/deploy.yml",
+          "runId": 610,
+          "attempt": 2,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "expectedError": {
+        "name": "PipelineRunHistoryError",
+        "reason": "conflicting_duplicate"
+      }
+    },
+    {
+      "id": "interrupted-continuation-looks-successful",
+      "kind": "interrupted",
+      "description": "Interrupted continuation after a prefix where both workflows look successful; remaining page holds a failed retry and an in-progress retry.",
+      "splitAfter": 2,
+      "records": [
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 520,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/deploy.yml",
+          "runId": 620,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 520,
+          "attempt": 2,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "repositoryId": 9001,
+          "headSha": "1111111111111111111111111111111111111111",
+          "workflowId": ".github/workflows/deploy.yml",
+          "runId": 620,
+          "attempt": 2,
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "expectedFull": {
+        "status": "pending",
+        "truncated": false,
+        "deduplicatedCount": 0,
+        "ignoredOtherHeadCount": 0,
+        "ignoredUnrelatedWorkflowCount": 0,
+        "workflows": [
+          {
+            "workflowId": ".github/workflows/build.yml",
+            "status": "completed",
+            "runs": [
+              {
+                "workflowId": ".github/workflows/build.yml",
+                "runId": 520,
+                "state": "completed",
+                "conclusion": "failure",
+                "latestAttempt": {
+                  "attempt": 2,
+                  "status": "completed",
+                  "conclusion": "failure"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "status": "completed",
+                    "conclusion": "success"
+                  },
+                  {
+                    "attempt": 2,
+                    "status": "completed",
+                    "conclusion": "failure"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "status": "pending",
+            "runs": [
+              {
+                "workflowId": ".github/workflows/deploy.yml",
+                "runId": 620,
+                "state": "pending",
+                "conclusion": null,
+                "latestAttempt": {
+                  "attempt": 2,
+                  "status": "in_progress",
+                  "conclusion": null
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "status": "completed",
+                    "conclusion": "success"
+                  },
+                  {
+                    "attempt": 2,
+                    "status": "in_progress",
+                    "conclusion": null
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedInterrupted": {
+        "status": "incomplete",
+        "truncated": true,
+        "deduplicatedCount": 0,
+        "ignoredOtherHeadCount": 0,
+        "ignoredUnrelatedWorkflowCount": 0,
+        "workflows": [
+          {
+            "workflowId": ".github/workflows/build.yml",
+            "status": "incomplete",
+            "runs": [
+              {
+                "workflowId": ".github/workflows/build.yml",
+                "runId": 520,
+                "state": "completed",
+                "conclusion": "success",
+                "latestAttempt": {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "status": "completed",
+                    "conclusion": "success"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "status": "incomplete",
+            "runs": [
+              {
+                "workflowId": ".github/workflows/deploy.yml",
+                "runId": 620,
+                "state": "completed",
+                "conclusion": "success",
+                "latestAttempt": {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                "attempts": [
+                  {
+                    "attempt": 1,
+                    "status": "completed",
+                    "conclusion": "success"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
