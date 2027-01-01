@@ -1,0 +1,83 @@
+{
+  "maxChangedLinesAuto": 10,
+  "cases": [
+    {
+      "name": "zero changes",
+      "quote": {
+        "formulaVersion": 1,
+        "additions": 0,
+        "deletions": 0,
+        "presetDepthFactor": 2,
+        "reviewUnits": 0
+      },
+      "title": "Review estimate",
+      "summary": "Estimated 0 review units for 0 changed lines (formula v1). This pull request is within the automatic review size limit.",
+      "text": ""
+    },
+    {
+      "name": "deletion only",
+      "quote": {
+        "formulaVersion": 1,
+        "additions": 0,
+        "deletions": 4,
+        "presetDepthFactor": 3,
+        "reviewUnits": 12
+      },
+      "title": "Review estimate",
+      "summary": "Estimated 12 review units for 4 changed lines (formula v1). This pull request is within the automatic review size limit.",
+      "text": ""
+    },
+    {
+      "name": "exact automatic limit",
+      "quote": {
+        "formulaVersion": 1,
+        "additions": 6,
+        "deletions": 4,
+        "presetDepthFactor": 2,
+        "reviewUnits": 20
+      },
+      "title": "Review estimate",
+      "summary": "Estimated 20 review units for 10 changed lines (formula v1). This pull request is within the automatic review size limit.",
+      "text": ""
+    },
+    {
+      "name": "one line beyond automatic limit",
+      "quote": {
+        "formulaVersion": 1,
+        "additions": 7,
+        "deletions": 4,
+        "presetDepthFactor": 2,
+        "reviewUnits": 22
+      },
+      "title": "Review estimate",
+      "summary": "Estimated 22 review units for 11 changed lines (formula v1). An explicit trigger is required for a full review of this large pull request.",
+      "text": ""
+    },
+    {
+      "name": "same units at shallow depth within limit",
+      "quote": {
+        "formulaVersion": 1,
+        "additions": 5,
+        "deletions": 5,
+        "presetDepthFactor": 2,
+        "reviewUnits": 20
+      },
+      "title": "Review estimate",
+      "summary": "Estimated 20 review units for 10 changed lines (formula v1). This pull request is within the automatic review size limit.",
+      "text": ""
+    },
+    {
+      "name": "same units at deeper diff beyond limit",
+      "quote": {
+        "formulaVersion": 1,
+        "additions": 10,
+        "deletions": 10,
+        "presetDepthFactor": 1,
+        "reviewUnits": 20
+      },
+      "title": "Review estimate",
+      "summary": "Estimated 20 review units for 20 changed lines (formula v1). An explicit trigger is required for a full review of this large pull request.",
+      "text": ""
+    }
+  ]
+}
