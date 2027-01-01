@@ -64,39 +64,37 @@ export function assessFaultHookPhaseOrder(input: PhaseOrderInput) {
   );
   const ordered = evidence.map(({ sequencePosition: _position, ...item }) => ({ ...item }));
   for (const recovery of evidence.filter(
-    (item) => item.kind === 'recovery' && item.status === 'failed',
+    (item) => item.kind === 'recovery' && (item.status === 'passed' || item.status === 'failed'),
   )) {
     const attemptEvents = evidence.filter((item) => sameAttempt(item, recovery));
-    const trigger = attemptEvents
-      .filter(
-        (item) =>
-          item.kind === 'hook' &&
-          item.status === 'triggered' &&
-          item.hookId === recovery.hookId &&
-          item.observedOperation === recovery.expectedOperation,
-      )
-      .filter((item) => item.sequencePosition < recovery.sequencePosition)
-      .sort((left, right) => right.sequencePosition - left.sequencePosition)[0];
-    for (const repeated of attemptEvents.filter(
+    const forHook = (item: PositionedFaultHookObservation) =>
+      item.hookId === null || item.hookId === recovery.hookId;
+    const setups = attemptEvents.filter((item) => item.kind === 'setup' && forHook(item));
+    const teardowns = attemptEvents.filter((item) => item.kind === 'teardown' && forHook(item));
+    const setup = setups.length === 1 && setups[0]?.status === 'passed' ? setups[0] : undefined;
+    const teardown =
+      teardowns.length === 1 && teardowns[0]?.status === 'verified' ? teardowns[0] : undefined;
+    const matchingTriggers = attemptEvents.filter(
       (item) =>
         item.kind === 'hook' &&
         item.status === 'triggered' &&
         item.hookId === recovery.hookId &&
-        item.observedOperation === recovery.expectedOperation &&
-        item !== trigger,
-    )) {
+        item.observedOperation === recovery.expectedOperation,
+    );
+    const trigger = matchingTriggers
+      .filter((item) => item.sequencePosition < recovery.sequencePosition)
+      .sort((left, right) => right.sequencePosition - left.sequencePosition)[0];
+    for (const repeated of matchingTriggers.filter((item) => item !== trigger)) {
       const index = evidence.indexOf(repeated);
       ordered[index] = { ...ordered[index]!, status: 'not-triggered' };
     }
-    const teardownIntervened = attemptEvents.some(
-      (item) =>
-        item.kind === 'teardown' &&
-        (item.hookId === null || item.hookId === recovery.hookId) &&
-        trigger !== undefined &&
-        item.sequencePosition >= trigger.sequencePosition &&
-        item.sequencePosition <= recovery.sequencePosition,
-    );
-    if (!trigger || teardownIntervened) {
+    const setupOrderInvalid =
+      setup !== undefined &&
+      trigger !== undefined &&
+      setup.sequencePosition >= trigger.sequencePosition;
+    const teardownOrderInvalid =
+      teardown !== undefined && recovery.sequencePosition >= teardown.sequencePosition;
+    if (!trigger || setupOrderInvalid || teardownOrderInvalid) {
       const index = evidence.indexOf(recovery);
       ordered[index] = { ...ordered[index]!, status: 'not-evaluated' };
     }
