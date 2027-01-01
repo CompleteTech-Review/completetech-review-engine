@@ -1,0 +1,505 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "icu-rich-text-branch-nesting-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic labels for newly introduced caller-disallowed ancestor/descendant rich-text tag pairs in normalized parsed observations. Unknown observations are excluded; no formatter is invoked.",
+  "cases": [
+    {
+      "id": "equal-count-changed-nesting",
+      "input": {
+        "source": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "en.json",
+              "line": 2
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "link"
+              },
+              {
+                "id": "button"
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "fr.json",
+              "line": 4
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "link",
+                "children": [
+                  {
+                    "id": "button"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requiredMessageIds": ["m"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "disallowedPairs": [
+          {
+            "ancestorTagId": "link",
+            "descendantTagId": "button"
+          }
+        ]
+      },
+      "labels": [
+        {
+          "witnesses": [
+            {
+              "code": "disallowed-nesting",
+              "messageId": "m",
+              "ancestorTagId": "link",
+              "descendantTagId": "button",
+              "branchPath": [],
+              "sourceLocation": {
+                "file": "en.json",
+                "line": 2
+              },
+              "targetLocation": {
+                "file": "fr.json",
+                "line": 4
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "neutral-and-multiple-occurrences",
+      "input": {
+        "source": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "en.json",
+              "line": 3
+            },
+            "status": "parsed",
+            "tags": []
+          }
+        ],
+        "target": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "fr.json",
+              "line": 5
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "link",
+                "children": [
+                  {
+                    "id": "span",
+                    "children": [
+                      {
+                        "id": "button"
+                      },
+                      {
+                        "id": "button"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requiredMessageIds": ["m"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "disallowedPairs": [
+          {
+            "ancestorTagId": "link",
+            "descendantTagId": "button"
+          }
+        ]
+      },
+      "labels": [
+        {
+          "witnesses": [
+            {
+              "code": "disallowed-nesting",
+              "messageId": "m",
+              "ancestorTagId": "link",
+              "descendantTagId": "button",
+              "branchPath": [],
+              "sourceLocation": {
+                "file": "en.json",
+                "line": 3
+              },
+              "targetLocation": {
+                "file": "fr.json",
+                "line": 5
+              }
+            },
+            {
+              "code": "disallowed-nesting",
+              "messageId": "m",
+              "ancestorTagId": "link",
+              "descendantTagId": "button",
+              "branchPath": [],
+              "sourceLocation": {
+                "file": "en.json",
+                "line": 3
+              },
+              "targetLocation": {
+                "file": "fr.json",
+                "line": 5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "selector-branch-witness",
+      "input": {
+        "requiredMessageIds": ["m"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "disallowedPairs": [
+          {
+            "ancestorTagId": "link",
+            "descendantTagId": "button"
+          }
+        ],
+        "source": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "en.json",
+              "line": 14
+            },
+            "status": "parsed",
+            "tags": []
+          }
+        ],
+        "target": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "fr.json",
+              "line": 16
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "plural",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "tags": [
+                      {
+                        "id": "link",
+                        "children": [
+                          {
+                            "id": "button"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "tags": [
+                      {
+                        "id": "link"
+                      },
+                      {
+                        "id": "button"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "labels": [
+        {
+          "witnesses": [
+            {
+              "code": "disallowed-nesting",
+              "messageId": "m",
+              "ancestorTagId": "link",
+              "descendantTagId": "button",
+              "branchPath": ["plural", "one"],
+              "sourceLocation": {
+                "file": "en.json",
+                "line": 14
+              },
+              "targetLocation": {
+                "file": "fr.json",
+                "line": 16
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sibling-tags-clean",
+      "input": {
+        "source": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "en.json",
+              "line": 6
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "link"
+              },
+              {
+                "id": "button"
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "fr.json",
+              "line": 8
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "link"
+              },
+              {
+                "id": "button"
+              }
+            ]
+          }
+        ],
+        "requiredMessageIds": ["m"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "disallowedPairs": [
+          {
+            "ancestorTagId": "link",
+            "descendantTagId": "button"
+          }
+        ]
+      },
+      "labels": [
+        {
+          "clean": true
+        }
+      ]
+    },
+    {
+      "id": "exclusive-branches-clean",
+      "input": {
+        "source": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "en.json",
+              "line": 9
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "select",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "tags": [
+                      {
+                        "id": "link"
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "tags": [
+                      {
+                        "id": "button"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "fr.json",
+              "line": 11
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "select",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "tags": [
+                      {
+                        "id": "link"
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "tags": [
+                      {
+                        "id": "button"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requiredMessageIds": ["m"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "disallowedPairs": [
+          {
+            "ancestorTagId": "link",
+            "descendantTagId": "button"
+          }
+        ]
+      },
+      "labels": [
+        {
+          "clean": true
+        }
+      ]
+    },
+    {
+      "id": "preexisting-and-unavailable-unknown",
+      "input": {
+        "source": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "en.json",
+              "line": 12
+            },
+            "status": "unavailable"
+          }
+        ],
+        "target": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "fr.json",
+              "line": 13
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "link",
+                "children": [
+                  {
+                    "id": "button"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requiredMessageIds": ["m"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "disallowedPairs": [
+          {
+            "ancestorTagId": "link",
+            "descendantTagId": "button"
+          }
+        ]
+      },
+      "labels": [
+        {
+          "unknown": true
+        }
+      ]
+    },
+    {
+      "id": "preexisting-violation-clean",
+      "input": {
+        "requiredMessageIds": ["m"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "disallowedPairs": [
+          {
+            "ancestorTagId": "link",
+            "descendantTagId": "button"
+          }
+        ],
+        "source": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "en.json",
+              "line": 18
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "link",
+                "children": [
+                  {
+                    "id": "button"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "m",
+            "location": {
+              "file": "fr.json",
+              "line": 19
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "link",
+                "children": [
+                  {
+                    "id": "button"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "labels": [
+        {
+          "clean": true
+        }
+      ]
+    }
+  ]
+}
