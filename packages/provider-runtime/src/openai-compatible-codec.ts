@@ -36,6 +36,11 @@ export interface OpenAICompatibleEncodedRequest<T> {
   readonly body: string;
   /** Binds decoding to the owned model, token budget and compiled request schema. */
   decode(rawJson: string): Promise<ProviderResponse<T>>;
+  /** Internal usage projection for adapters; never changes the public response. */
+  decodeWithCacheUsage(rawJson: string): Promise<{
+    readonly response: ProviderResponse<T>;
+    readonly cacheReadInputTokens?: number;
+  }>;
 }
 
 const profiles = new WeakSet<OpenAICompatibleProfile>();
@@ -230,23 +235,38 @@ export function encodeOpenAICompatibleRequest<T = never>(
       ...(responseFormat === undefined ? {} : { response_format: responseFormat }),
     });
     if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw 0;
+    const decodeWithCacheUsage = async (
+      rawJson: string,
+    ): Promise<{
+      readonly response: ProviderResponse<T>;
+      readonly cacheReadInputTokens?: number;
+    }> => {
+      // Only this decoder's own refusal classification is retained. Raw errors never escape.
+      const decoded = decodeResponse(rawJson, profile.responseModel, budget);
+      const result = decoded.result;
+      let output: T | undefined;
+      try {
+        output =
+          checked === undefined
+            ? undefined
+            : await parseStructuredOutput(PROVIDER, checked.schema, result.text);
+        checkStructuredUnicode(output);
+      } catch {
+        throw failure('output_invalid');
+      }
+      return {
+        response: { provider: PROVIDER, model, ...result, output },
+        ...(decoded.cacheReadInputTokens === undefined
+          ? {}
+          : { cacheReadInputTokens: decoded.cacheReadInputTokens }),
+      };
+    };
     return Object.freeze({
       body,
       async decode(rawJson: string): Promise<ProviderResponse<T>> {
-        // Only this decoder's own refusal classification is retained. Raw errors never escape.
-        const result = decodeResponse(rawJson, profile.responseModel, budget);
-        let output: T | undefined;
-        try {
-          output =
-            checked === undefined
-              ? undefined
-              : await parseStructuredOutput(PROVIDER, checked.schema, result.text);
-          checkStructuredUnicode(output);
-        } catch {
-          throw failure('output_invalid');
-        }
-        return { provider: PROVIDER, model, ...result, output };
+        return (await decodeWithCacheUsage(rawJson)).response;
       },
+      decodeWithCacheUsage,
     });
   } catch {
     throw failure('invalid_request');
@@ -257,7 +277,10 @@ function decodeResponse(
   rawJson: string,
   model: string,
   budget: number,
-): Pick<ProviderResponse, 'text' | 'finishReason' | 'usage'> {
+): {
+  readonly result: Pick<ProviderResponse, 'text' | 'finishReason' | 'usage'>;
+  readonly cacheReadInputTokens?: number;
+} {
   let filtered = false;
   try {
     const json = text(rawJson, MAX_RESPONSE_BYTES);
@@ -334,6 +357,7 @@ function decodeResponse(
       outputTokens > budget
     )
       throw 0;
+    let cacheReadInputTokens: number | undefined;
     for (const [key, allowed] of [
       ['prompt_tokens_details', ['cached_tokens', 'audio_tokens']],
       [
@@ -351,9 +375,13 @@ function decodeResponse(
       for (const name of Object.keys(details)) {
         const value = count(details[name]);
         if (name === 'cached_tokens' ? value > inputTokens : value !== 0) throw 0;
+        if (name === 'cached_tokens') cacheReadInputTokens = value;
       }
     }
-    return { text: content, finishReason, usage: { inputTokens, outputTokens } };
+    return {
+      result: { text: content, finishReason, usage: { inputTokens, outputTokens } },
+      ...(cacheReadInputTokens === undefined ? {} : { cacheReadInputTokens }),
+    };
   } catch {
     throw failure(filtered ? 'content_filtered' : 'output_invalid');
   }
