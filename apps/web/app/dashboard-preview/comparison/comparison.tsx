@@ -1,23 +1,19 @@
+import { alignFindings, alignmentLabel, missingFindingText, type Assessment } from './alignment';
 import styles from './comparison.module.css';
 
-export type Finding = {
-  id: string;
-  title: string;
-  vote: 'Agree' | 'Disagree' | 'Abstain';
-  reason: string;
-  evidence: { label: string; href: string } | null;
-};
-
-export type Assessment = {
-  name: string;
-  status: 'Completed' | 'Running';
-  policyDecision: string | null;
-  findings: Finding[];
-};
+export type { Assessment, Finding } from './alignment';
 
 export function Comparison({ assessments }: { assessments: [Assessment, Assessment] }) {
   const [first, second] = assessments;
-  const ids = [...new Set([...first.findings, ...second.findings].map((finding) => finding.id))];
+  const alignment = alignFindings(assessments);
+  if (!alignment.available) {
+    return (
+      <section aria-labelledby="comparison-findings">
+        <h2 id="comparison-findings">Findings comparison</h2>
+        <p>{alignment.message}</p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="comparison-findings">
       <h2>Assessments</h2>
@@ -35,21 +31,14 @@ export function Comparison({ assessments }: { assessments: [Assessment, Assessme
         Matches use the supplied finding identity. An incomplete assessment may report more
         findings.
       </p>
-      {ids.length === 0 && <p>No findings reported.</p>}
-      {ids.map((id) => {
-        const pair = assessments.map((assessment) =>
-          assessment.findings.find((item) => item.id === id),
-        );
+      {alignment.rows.size === 0 && <p>No findings reported.</p>}
+      {Array.from(alignment.rows, ([id, pair]) => {
         const [left, right] = pair;
-        const overlap = left && right;
         return (
           <article className={styles.finding} key={id}>
             <h3>{(left ?? right)?.title}</h3>
             <p>Finding identity: {id}</p>
-            <p className={styles.marker}>
-              {overlap ? 'Overlap' : `Only in ${left ? first.name : second.name}`}
-              {overlap && left.vote !== right.vote ? ' · Disagreement' : ''}
-            </p>
+            <p className={styles.marker}>{alignmentLabel(pair, first.name, second.name)}</p>
             <div className={styles.columns}>
               {assessments.map((assessment, index) => {
                 const finding = pair[index];
@@ -73,11 +62,7 @@ export function Comparison({ assessments }: { assessments: [Assessment, Assessme
                         </p>
                       </>
                     ) : (
-                      <p>
-                        {assessment.status === 'Completed'
-                          ? 'Not reported'
-                          : 'Not yet reported; assessment is incomplete'}
-                      </p>
+                      <p>{missingFindingText(assessment.status)}</p>
                     )}
                   </section>
                 );
