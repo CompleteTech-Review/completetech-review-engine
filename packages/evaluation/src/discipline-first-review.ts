@@ -32,6 +32,21 @@ export interface DisciplineFirstReviewReport {
 const reference = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(value);
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const caseIdentity = (runId: string, caseId: string): string => JSON.stringify([runId, caseId]);
+const bindingIdentity = (binding: {
+  readonly runId: string;
+  readonly caseId: string;
+  readonly corpusDigest: string;
+  readonly configurationDigest: string;
+  readonly headDigest: string;
+}): string =>
+  JSON.stringify([
+    binding.runId,
+    binding.caseId,
+    binding.corpusDigest,
+    binding.configurationDigest,
+    binding.headDigest,
+  ]);
 
 /** Offline first-review evidence grouped by independently assigned discipline. */
 export function disciplineFirstReview(
@@ -43,6 +58,7 @@ export function disciplineFirstReview(
   }
 
   const memberships = new Map<string, Set<string>>();
+  const caseIdsByDiscipline = new Map<string, Set<string>>();
   for (const assignment of input.assignments) {
     if (!assignment || !reference(assignment.caseId) || !reference(assignment.discipline)) {
       throw new Error('Invalid discipline first-review assignments');
@@ -53,6 +69,10 @@ export function disciplineFirstReview(
     }
     disciplines.add(assignment.discipline);
     memberships.set(assignment.caseId, disciplines);
+
+    const caseIds = caseIdsByDiscipline.get(assignment.discipline) ?? new Set<string>();
+    caseIds.add(assignment.caseId);
+    caseIdsByDiscipline.set(assignment.discipline, caseIds);
   }
 
   // Run the canonical helper once to validate all evidence and mappings, including
@@ -65,19 +85,20 @@ export function disciplineFirstReview(
     deadlineMs: input.deadlineMs,
     mappings: input.mappings,
   });
-  const completed = new Map<
-    string,
-    {
-      group: string;
-      corpusDigest: string;
-      configuration: ReviewLatencyByPullRequestReport['groups'][number]['configuration'];
-      caseIds: Set<string>;
-    }
-  >();
+
+  type CompletedRun = {
+    runId: string;
+    group: string;
+    corpusDigest: string;
+    configuration: ReviewLatencyByPullRequestReport['groups'][number]['configuration'];
+    caseIds: Set<string>;
+  };
+  const completed = new Map<string, CompletedRun>();
   for (const item of input.receipts) {
     const r = item.receipt;
     if (r.outcome.status !== 'completed') continue;
     const entry = completed.get(r.runId) ?? {
+      runId: r.runId,
       group: JSON.stringify([
         r.corpusDigest,
         item.configuration.agent,
@@ -94,71 +115,100 @@ export function disciplineFirstReview(
     for (const result of r.results) entry.caseIds.add(result.caseId);
     completed.set(r.runId, entry);
   }
+
+  const completedRunsByCase = new Map<string, CompletedRun[]>();
+  for (const run of completed.values()) {
+    for (const caseId of run.caseIds) {
+      const runs = completedRunsByCase.get(caseId) ?? [];
+      runs.push(run);
+      completedRunsByCase.set(caseId, runs);
+    }
+  }
   for (const caseId of memberships.keys()) {
-    if (![...completed.values()].some((run) => run.caseIds.has(caseId))) {
+    if (!completedRunsByCase.has(caseId)) {
       throw new Error('Discipline assignment does not match a completed recorded case');
     }
   }
 
-  const disciplines = [...new Set([...memberships.values()].flatMap((values) => [...values]))].sort(
-    compareStrings,
-  );
+  const mappingsByRunAndCase = new Map<string, EvaluationCasePullRequestMapping>();
+  const mappingsByCase = new Map<string, EvaluationCasePullRequestMapping[]>();
+  for (const mapping of input.mappings) {
+    const key = caseIdentity(mapping.evaluationRunId, mapping.caseId);
+    const run = completed.get(mapping.evaluationRunId);
+    if (!run || !run.caseIds.has(mapping.caseId) || mappingsByRunAndCase.has(key)) {
+      throw new Error('Invalid evaluation case pull-request mapping');
+    }
+    mappingsByRunAndCase.set(key, mapping);
+    const caseMappings = mappingsByCase.get(mapping.caseId) ?? [];
+    caseMappings.push(mapping);
+    mappingsByCase.set(mapping.caseId, caseMappings);
+  }
+
+  const admissionsByCase = new Map<
+    string,
+    ReviewLatencyByPullRequestInput['admissions'][number][]
+  >();
+  for (const admission of input.admissions) {
+    const caseAdmissions = admissionsByCase.get(admission.caseId) ?? [];
+    caseAdmissions.push(admission);
+    admissionsByCase.set(admission.caseId, caseAdmissions);
+  }
+
+  const publicationsByBinding = new Map<
+    string,
+    ReviewLatencyByPullRequestInput['publications'][number][]
+  >();
+  for (const publication of input.publications) {
+    const bKey = bindingIdentity(publication);
+    const bindingPublications = publicationsByBinding.get(bKey) ?? [];
+    bindingPublications.push(publication);
+    publicationsByBinding.set(bKey, bindingPublications);
+  }
+
+  const disciplines = [...caseIdsByDiscipline.keys()].sort(compareStrings);
   const groups: DisciplineFirstReviewReport['groups'] = [];
   for (const discipline of disciplines) {
-    const selectedCaseIds = new Set(
-      [...memberships.entries()]
-        .filter(([, values]) => values.has(discipline))
-        .map(([caseId]) => caseId),
-    );
-    const selectedMappings = input.mappings.filter((mapping) =>
-      selectedCaseIds.has(mapping.caseId),
-    );
-    const selectedAdmissions = input.admissions.filter((admission) =>
-      selectedCaseIds.has(admission.caseId),
-    );
-    const selectedBindings = new Set(
-      selectedAdmissions.map((admission) =>
-        JSON.stringify([
-          admission.runId,
-          admission.caseId,
-          admission.corpusDigest,
-          admission.configurationDigest,
-          admission.headDigest,
-        ]),
-      ),
-    );
+    const selectedCaseIds = caseIdsByDiscipline.get(discipline)!;
+    const selectedMappings: EvaluationCasePullRequestMapping[] = [];
+    const selectedAdmissions: ReviewLatencyByPullRequestInput['admissions'][number][] = [];
+    const selectedBindings = new Set<string>();
+    for (const caseId of selectedCaseIds) {
+      const caseMappings = mappingsByCase.get(caseId);
+      if (caseMappings) {
+        for (const mapping of caseMappings) selectedMappings.push(mapping);
+      }
+      const caseAdmissions = admissionsByCase.get(caseId);
+      if (caseAdmissions) {
+        for (const admission of caseAdmissions) {
+          selectedAdmissions.push(admission);
+          selectedBindings.add(bindingIdentity(admission));
+        }
+      }
+    }
+    const selectedPublications: ReviewLatencyByPullRequestInput['publications'][number][] = [];
+    for (const bKey of selectedBindings) {
+      const bindingPublications = publicationsByBinding.get(bKey);
+      if (bindingPublications) {
+        for (const publication of bindingPublications) selectedPublications.push(publication);
+      }
+    }
     const report = reviewLatencyByPullRequest({
       receipts: input.receipts,
       admissions: selectedAdmissions,
-      publications: input.publications.filter((publication) =>
-        selectedBindings.has(
-          JSON.stringify([
-            publication.runId,
-            publication.caseId,
-            publication.corpusDigest,
-            publication.configurationDigest,
-            publication.headDigest,
-          ]),
-        ),
-      ),
+      publications: selectedPublications,
       asOfMs: input.asOfMs,
       deadlineMs: input.deadlineMs,
       mappings: selectedMappings,
     });
     const casesByGroup = new Map<string, number>();
     const missingMappingsByGroup = new Map<string, number>();
-    for (const run of completed.values()) {
-      const groupDisciplineKey = JSON.stringify([run.group, discipline]);
-      for (const caseId of run.caseIds) {
-        if (!memberships.get(caseId)?.has(discipline)) continue;
+    for (const caseId of selectedCaseIds) {
+      const runs = completedRunsByCase.get(caseId);
+      if (!runs) continue;
+      for (const run of runs) {
+        const groupDisciplineKey = JSON.stringify([run.group, discipline]);
         casesByGroup.set(groupDisciplineKey, (casesByGroup.get(groupDisciplineKey) ?? 0) + 1);
-        const mapping = input.mappings.find(
-          (item) =>
-            item.evaluationRunId &&
-            item.caseId === caseId &&
-            completed.get(item.evaluationRunId) === run,
-        );
-        if (!mapping) {
+        if (!mappingsByRunAndCase.has(caseIdentity(run.runId, caseId))) {
           missingMappingsByGroup.set(
             groupDisciplineKey,
             (missingMappingsByGroup.get(groupDisciplineKey) ?? 0) + 1,
