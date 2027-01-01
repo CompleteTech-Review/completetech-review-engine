@@ -1,0 +1,597 @@
+{
+  "version": 1,
+  "provenance": {
+    "status": "executed",
+    "tool": "grid-lint",
+    "toolVersion": "1.0.0"
+  },
+  "mappings": {
+    "version": "2026.1",
+    "rules": [
+      {
+        "tool": "grid-lint",
+        "toolVersion": "1.0.0",
+        "rule": "grid-index-order",
+        "findingType": "aria",
+        "wcag": ["1.3.1"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "disjoint-row-and-column-spans",
+      "description": "Disjoint row spans and column spans each reverse in source order.",
+      "clean": false,
+      "changedFiles": [
+        {
+          "path": "src/grid.tsx",
+          "lines": [
+            {
+              "start": 1,
+              "end": 4
+            }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "gridId": "orders",
+          "rowId": "row-late",
+          "sourceOrder": 1,
+          "rowIndex": 8,
+          "columnIndex": 1,
+          "rowSpan": 2,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 1,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "orders",
+          "rowId": "row-early",
+          "sourceOrder": 2,
+          "rowIndex": 3,
+          "columnIndex": 1,
+          "rowSpan": 2,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 2,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "orders",
+          "rowId": "row-columns",
+          "sourceOrder": 3,
+          "rowIndex": 5,
+          "columnIndex": 7,
+          "rowSpan": 1,
+          "columnSpan": 2,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 3,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "orders",
+          "rowId": "row-columns",
+          "sourceOrder": 4,
+          "rowIndex": 5,
+          "columnIndex": 2,
+          "rowSpan": 1,
+          "columnSpan": 2,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 4,
+            "column": 2
+          }
+        }
+      ],
+      "expectedFindings": [
+        {
+          "gridId": "orders",
+          "rowId": "row-late",
+          "sourceOrder": 1,
+          "axis": "row",
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 1,
+            "column": 2
+          },
+          "mapping": "mapped",
+          "wcag": ["1.3.1"]
+        },
+        {
+          "gridId": "orders",
+          "rowId": "row-early",
+          "sourceOrder": 2,
+          "axis": "row",
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 2,
+            "column": 2
+          },
+          "mapping": "mapped",
+          "wcag": ["1.3.1"]
+        },
+        {
+          "gridId": "orders",
+          "rowId": "row-columns",
+          "sourceOrder": 3,
+          "axis": "column",
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 3,
+            "column": 2
+          },
+          "mapping": "mapped",
+          "wcag": ["1.3.1"]
+        },
+        {
+          "gridId": "orders",
+          "rowId": "row-columns",
+          "sourceOrder": 4,
+          "axis": "column",
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 4,
+            "column": 2
+          },
+          "mapping": "mapped",
+          "wcag": ["1.3.1"]
+        }
+      ],
+      "expectedUncertain": 0,
+      "expectedUnchanged": 0
+    },
+    {
+      "id": "nested-grids-repeat-indices",
+      "description": "Nested grid owners may repeat indices without cross-grid comparisons.",
+      "clean": true,
+      "changedFiles": [
+        {
+          "path": "src/grid.tsx",
+          "lines": [
+            {
+              "start": 10,
+              "end": 13
+            }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "gridId": "outer",
+          "rowId": "outer-a",
+          "sourceOrder": 1,
+          "rowIndex": 1,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 10,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "inner",
+          "rowId": "inner-a",
+          "sourceOrder": 2,
+          "rowIndex": 1,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 11,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "outer",
+          "rowId": "outer-b",
+          "sourceOrder": 3,
+          "rowIndex": 2,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 12,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "inner",
+          "rowId": "inner-b",
+          "sourceOrder": 4,
+          "rowIndex": 2,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 13,
+            "column": 2
+          }
+        }
+      ],
+      "expectedFindings": [],
+      "expectedUncertain": 0,
+      "expectedUnchanged": 0
+    },
+    {
+      "id": "gaps-and-harmless-overlap",
+      "description": "Increasing indices may contain gaps; intersecting row and column spans are harmless.",
+      "clean": true,
+      "changedFiles": [
+        {
+          "path": "src/grid.tsx",
+          "lines": [
+            {
+              "start": 20,
+              "end": 23
+            }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "gridId": "gaps",
+          "rowId": "r1",
+          "sourceOrder": 1,
+          "rowIndex": 1,
+          "columnIndex": 1,
+          "rowSpan": 3,
+          "columnSpan": 3,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 20,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "gaps",
+          "rowId": "r2",
+          "sourceOrder": 2,
+          "rowIndex": 3,
+          "columnIndex": 3,
+          "rowSpan": 2,
+          "columnSpan": 2,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 21,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "gaps",
+          "rowId": "r3",
+          "sourceOrder": 3,
+          "rowIndex": 9,
+          "columnIndex": 8,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 22,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "gaps",
+          "rowId": "r3",
+          "sourceOrder": 4,
+          "rowIndex": 9,
+          "columnIndex": 10,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 23,
+            "column": 2
+          }
+        }
+      ],
+      "expectedFindings": [],
+      "expectedUncertain": 0,
+      "expectedUnchanged": 0
+    },
+    {
+      "id": "column-only-assessable",
+      "description": "Missing row indices leave column order assessable within the known row.",
+      "clean": false,
+      "changedFiles": [
+        {
+          "path": "src/grid.tsx",
+          "lines": [
+            {
+              "start": 30,
+              "end": 31
+            }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "gridId": "columns",
+          "rowId": "r",
+          "sourceOrder": 1,
+          "columnIndex": 7,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 30,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "columns",
+          "rowId": "r",
+          "sourceOrder": 2,
+          "columnIndex": 2,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 31,
+            "column": 2
+          }
+        }
+      ],
+      "expectedFindings": [
+        {
+          "gridId": "columns",
+          "rowId": "r",
+          "sourceOrder": 1,
+          "axis": "column",
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 30,
+            "column": 2
+          },
+          "mapping": "mapped",
+          "wcag": ["1.3.1"]
+        },
+        {
+          "gridId": "columns",
+          "rowId": "r",
+          "sourceOrder": 2,
+          "axis": "column",
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 31,
+            "column": 2
+          },
+          "mapping": "mapped",
+          "wcag": ["1.3.1"]
+        }
+      ],
+      "expectedUncertain": 2,
+      "expectedUnchanged": 0
+    },
+    {
+      "id": "dynamic-attribution-uncertain",
+      "description": "Dynamic indices and unresolved dynamic ownership do not establish an order violation.",
+      "clean": false,
+      "changedFiles": [
+        {
+          "path": "src/grid.tsx",
+          "lines": [
+            {
+              "start": 40,
+              "end": 42
+            }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "gridId": "dynamic",
+          "rowId": "r",
+          "sourceOrder": 1,
+          "rowIndex": 8,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": true,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 40,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "dynamic",
+          "rowId": "r",
+          "sourceOrder": 2,
+          "rowIndex": 2,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": true,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 41,
+            "column": 2
+          }
+        },
+        {
+          "gridId": null,
+          "rowId": "unknown",
+          "sourceOrder": 3,
+          "rowIndex": 5,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 42,
+            "column": 2
+          }
+        }
+      ],
+      "expectedFindings": [],
+      "expectedUncertain": 3,
+      "expectedUnchanged": 0
+    },
+    {
+      "id": "changed-lines-and-mapping-stay-with-owner",
+      "description": "Only changed implicated positions are scored; sibling grid violations retain their own unmapped rule.",
+      "clean": false,
+      "changedFiles": [
+        {
+          "path": "src/grid.tsx",
+          "lines": [
+            {
+              "start": 50,
+              "end": 51
+            }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "gridId": "changed-grid",
+          "rowId": "r1",
+          "sourceOrder": 1,
+          "rowIndex": 8,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 50,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "changed-grid",
+          "rowId": "r2",
+          "sourceOrder": 2,
+          "rowIndex": 2,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 51,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "sibling-grid",
+          "rowId": "s1",
+          "sourceOrder": 3,
+          "rowIndex": 9,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order-unmapped",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 52,
+            "column": 2
+          }
+        },
+        {
+          "gridId": "sibling-grid",
+          "rowId": "s2",
+          "sourceOrder": 4,
+          "rowIndex": 1,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1,
+          "dynamic": false,
+          "rule": "grid-index-order-unmapped",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 53,
+            "column": 2
+          }
+        }
+      ],
+      "expectedFindings": [
+        {
+          "gridId": "changed-grid",
+          "rowId": "r1",
+          "sourceOrder": 1,
+          "axis": "row",
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 50,
+            "column": 2
+          },
+          "mapping": "mapped",
+          "wcag": ["1.3.1"]
+        },
+        {
+          "gridId": "changed-grid",
+          "rowId": "r2",
+          "sourceOrder": 2,
+          "axis": "row",
+          "rule": "grid-index-order",
+          "location": {
+            "path": "src/grid.tsx",
+            "line": 51,
+            "column": 2
+          },
+          "mapping": "mapped",
+          "wcag": ["1.3.1"]
+        }
+      ],
+      "expectedUncertain": 0,
+      "expectedUnchanged": 2
+    }
+  ]
+}
