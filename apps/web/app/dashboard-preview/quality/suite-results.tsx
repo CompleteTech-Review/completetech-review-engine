@@ -15,6 +15,7 @@ export interface SuiteMetricDisplay {
 
 export interface SuiteGroupDisplay {
   readonly corpusDigest: string;
+  readonly configurationDigests: readonly string[];
   readonly completedRuns: number;
   readonly completedCases: number;
   readonly metrics: SuiteMetricDisplay | null;
@@ -58,6 +59,44 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function isSafeToken(value: unknown): value is string {
   return typeof value === 'string' && SAFE_TOKEN.test(value);
+}
+
+function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function parseConfigurationDigests(
+  raw: unknown,
+): { ok: true; value: string[] } | { ok: false; reason: string } {
+  if (raw === undefined) {
+    return { ok: true, value: [] };
+  }
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_EXPECTED_RUNS) {
+    return {
+      ok: false,
+      reason: 'Configuration digests must be a non-empty bounded array when provided.',
+    };
+  }
+  const seen = new Set<string>();
+  const digests: string[] = [];
+  for (const item of raw) {
+    if (!isSafeToken(item)) {
+      return { ok: false, reason: 'Malformed configuration digest entry.' };
+    }
+    if (seen.has(item)) {
+      return { ok: false, reason: 'Duplicate configuration digest in metric group.' };
+    }
+    seen.add(item);
+    digests.push(item);
+  }
+  digests.sort(compareStrings);
+  return { ok: true, value: digests };
+}
+
+function suiteGroupIdentity(
+  group: Pick<SuiteGroupDisplay, 'corpusDigest' | 'configurationDigests'>,
+): string {
+  return JSON.stringify([group.corpusDigest, group.configurationDigests]);
 }
 
 function isSafeCount(value: unknown, max: number): value is number {
@@ -242,6 +281,7 @@ export function parseSuiteSummary(input: unknown): ParseSuiteSummaryResult {
     return { ok: false, reason: 'Suite outcome status does not match its summary.' };
   }
 
+  const seenGroupIdentities = new Set<string>();
   const groups: SuiteGroupDisplay[] = [];
   for (const group of report.groups) {
     if (
@@ -252,12 +292,25 @@ export function parseSuiteSummary(input: unknown): ParseSuiteSummaryResult {
     ) {
       return { ok: false, reason: 'Malformed metric group entry.' };
     }
+    const parsedDigests = parseConfigurationDigests(group.configurationDigests);
+    if (!parsedDigests.ok) {
+      return { ok: false, reason: parsedDigests.reason };
+    }
+    const groupIdentity = suiteGroupIdentity({
+      corpusDigest: group.corpusDigest,
+      configurationDigests: parsedDigests.value,
+    });
+    if (seenGroupIdentities.has(groupIdentity)) {
+      return { ok: false, reason: 'Duplicate metric group identity in suite summary.' };
+    }
+    seenGroupIdentities.add(groupIdentity);
     const parsedMetrics = parseMetrics(group.metrics);
     if (!parsedMetrics.ok) {
       return { ok: false, reason: 'Malformed metric values in suite summary.' };
     }
     groups.push({
       corpusDigest: group.corpusDigest,
+      configurationDigests: parsedDigests.value,
       completedRuns: group.completedRuns,
       completedCases: group.completedCases,
       metrics: parsedMetrics.value,
@@ -416,6 +469,22 @@ function shortDigest(digest: string): string {
   return digest.length > 12 ? `${digest.slice(0, 12)}…` : digest;
 }
 
+function formatConfigurationDigests(digests: readonly string[]): string {
+  if (digests.length === 0) return 'Configuration digests: Not provided';
+  if (digests.length === 1) return `Configuration digest: ${digests[0]}`;
+  return `Configuration digests (${digests.length}): ${digests.join(', ')}`;
+}
+
+function groupAccessibleLabel(group: SuiteGroupDisplay): string {
+  const configurationPart =
+    group.configurationDigests.length === 0
+      ? 'configuration digests not provided'
+      : group.configurationDigests.length === 1
+        ? `configuration digest ${group.configurationDigests[0]}`
+        : `${group.configurationDigests.length} configuration digests ${group.configurationDigests.join(', ')}`;
+  return `Corpus ${group.corpusDigest}, ${configurationPart}`;
+}
+
 export function SuiteResults({
   entries = syntheticSuiteFixtures,
 }: {
@@ -497,12 +566,18 @@ export function SuiteResults({
               <p>No metrics available.</p>
             ) : (
               summary.groups.map((group) => (
-                <div className={styles.suiteGroup} key={group.corpusDigest}>
+                <div
+                  className={styles.suiteGroup}
+                  key={suiteGroupIdentity(group)}
+                  role="group"
+                  aria-label={groupAccessibleLabel(group)}
+                >
                   <p>
                     Corpus {shortDigest(group.corpusDigest)} · {group.completedRuns} completed{' '}
                     {group.completedRuns === 1 ? 'run' : 'runs'} · {group.completedCases} completed{' '}
                     {group.completedCases === 1 ? 'case' : 'cases'}
                   </p>
+                  <p>{formatConfigurationDigests(group.configurationDigests)}</p>
                   {group.metrics === null ? (
                     <p>No metrics available for this corpus group.</p>
                   ) : (
