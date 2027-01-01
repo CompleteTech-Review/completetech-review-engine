@@ -6,10 +6,59 @@ const identifier = z
   .min(1)
   .max(200)
   .refine((value) => value.trim().length > 0);
-const comparisonWindowSchema = z.strictObject({
-  from: z.iso.datetime({ offset: true }),
-  to: z.iso.datetime({ offset: true }),
-});
+const ISO_INSTANT_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|([+-])(\d{2}):(\d{2}))$/;
+
+function parseInstant(value: string): { epochSeconds: bigint; fraction: string } {
+  const match = ISO_INSTANT_PATTERN.exec(value);
+  if (!match) {
+    throw new Error('Invalid SignalWatch comparison window timestamp');
+  }
+  const [
+    ,
+    yearText,
+    monthText,
+    dayText,
+    hourText,
+    minuteText,
+    secondText,
+    fractionText = '',
+    offsetText,
+    offsetSignText,
+    offsetHourText,
+    offsetMinuteText,
+  ] = match;
+  const date = new Date(0);
+  date.setUTCFullYear(Number(yearText), Number(monthText) - 1, Number(dayText));
+  date.setUTCHours(Number(hourText), Number(minuteText), Number(secondText), 0);
+  const offsetSeconds =
+    offsetText === 'Z'
+      ? 0n
+      : BigInt(offsetSignText === '-' ? -1 : 1) *
+        BigInt(Number(offsetHourText) * 3600 + Number(offsetMinuteText) * 60);
+  return {
+    epochSeconds: BigInt(date.getTime()) / 1000n - offsetSeconds,
+    fraction: fractionText.replace(/0+$/, ''),
+  };
+}
+
+function isStrictlyIncreasingWindow(window: { from: string; to: string }): boolean {
+  const from = parseInstant(window.from);
+  const to = parseInstant(window.to);
+  if (from.epochSeconds !== to.epochSeconds) {
+    return from.epochSeconds < to.epochSeconds;
+  }
+  return from.fraction < to.fraction;
+}
+
+const comparisonWindowSchema = z
+  .strictObject({
+    from: z.iso.datetime({ offset: true }),
+    to: z.iso.datetime({ offset: true }),
+  })
+  .refine(isStrictlyIncreasingWindow, {
+    message: 'SignalWatch comparison window must have from strictly before to',
+  });
 const dashboardBindingSchema = z.strictObject({
   dashboardId: identifier,
   dashboardRevision: identifier,
