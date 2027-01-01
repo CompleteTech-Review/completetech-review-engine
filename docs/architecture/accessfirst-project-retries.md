@@ -1,0 +1,9 @@
+# AccessFirst Playwright project retries
+
+`assessAccessFirstPlaywrightProjectRetries` accepts a normalized JUnit inventory, a bounded trusted attempt inventory, the expected project, and the separately verified report ownership map. Every attempt identifies a logical test, project, numbered attempt, expected final attempt ID, and its exact report and case index. Attempt groups must enumerate every attempt number exactly once and agree on the terminal ID. Report IDs must be uniquely present, have exactly one owner, and the owner project must agree with the attempt project. Input scope is checked against installation, repository, and head before selection.
+
+Only cases named by the terminal attempt are retained. Their original report and case references are used to retain associations, so equal case indexes in different reports cannot cross-bind. Failure text and display labels do not participate in identity. The selected normalized data is passed to `assessAccessFirstPlaywrightProject`, which delegates matching, outcome, and evidence-level decisions to the existing AccessFirst adapter. A failed final case can support `test_reproduced`; a passing final case cannot inherit an earlier failure.
+
+A final attempt whose referenced report or case is missing returns inconclusive evidence and marks both card and summary incomplete. Complete empty report discovery remains distinct from incomplete discovery. Malformed attempt inventories, duplicate ownership, ambiguous report IDs, and foreign scope are rejected before evidence selection.
+
+This is an offline adapter over caller-normalized inputs. The caller must establish trustworthy test identity, complete attempt discovery, report authenticity, exact case references, ownership, and current-head provenance. It does not parse JUnit, run browsers, select live CI producers, or access GitHub; tests use synthetic inventories and do not prove production ownership.
