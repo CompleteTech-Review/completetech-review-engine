@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { assignEvidenceLevel } from '@ctr/core';
 import { assessScaleArchitectEvidence } from './scale-architect-evidence.js';
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
@@ -7,6 +8,25 @@ const scopeSchema = z.strictObject({
   repositoryId: z.number().int().positive().safe(),
   headSha: sha,
 });
+const findingSchema = z.strictObject({
+  id: z.string().min(1).regex(/\S/),
+  headSha: sha,
+  evidenceLevel: z.literal('model_inferred'),
+});
+const existingEvidenceSchema = scopeSchema
+  .extend({
+    findingId: z.string().min(1).regex(/\S/),
+    tool: z.enum(['k6-stress', 'toxiproxy', 'broker-diagnostics']),
+    tier: z.union([z.literal(1), z.literal(2)]),
+    outcome: z.enum(['reproduced', 'passed', 'inconclusive']),
+    source: z.enum(['test', 'runtime']),
+    evidenceLevel: z.enum(['test_reproduced', 'runtime_verified']),
+    evidenceRef: z
+      .string()
+      .max(200)
+      .refine((ref) => ref.trim().length > 0),
+  })
+  .refine((item) => item.evidenceLevel === assignEvidenceLevel(item.source));
 const brokerScopeSchema = z.strictObject({
   broker: z.string().min(1).regex(/\S/),
   queue: z.strictObject({
@@ -54,15 +74,21 @@ export function assessScaleArchitectBrokerObservations(input: {
   findingLinks: unknown[];
 }) {
   const scope = scopeSchema.parse(input.scope);
+  const finding = findingSchema.parse(input.finding);
+  const complete = z.boolean().parse(input.complete);
+  const evidence = z
+    .array(existingEvidenceSchema)
+    .max(1000)
+    .parse(input.evidence ?? []);
   const observations = z.array(observationSchema).max(1000).parse(input.observations);
   const links = z.array(findingLinkSchema).max(1000).parse(input.findingLinks);
-  // Validate the caller's existing evidence inventory before resolving broker
+  // Validate the captured evidence inventory before resolving broker
   // duplicates. This also checks its scope, finding and completeness contract.
   assessScaleArchitectEvidence({
     scope,
-    finding: input.finding,
-    complete: input.complete,
-    evidence: input.evidence ?? [],
+    finding,
+    complete,
+    evidence,
   });
   if (observations.some((observation) => !sameScope(observation, scope)))
     throw new Error('ScaleArchitect evidence scope mismatch');
@@ -113,7 +139,7 @@ export function assessScaleArchitectBrokerObservations(input: {
       installationId: observation.installationId,
       repositoryId: observation.repositoryId,
       headSha: observation.headSha,
-      findingId: findingIds?.size === 1 ? [...findingIds][0] : `${input.finding.id}\u0000unmatched`,
+      findingId: findingIds?.size === 1 ? [...findingIds][0] : `${finding.id}\u0000unmatched`,
       tool: observation.tool,
       tier: observation.tier,
       outcome: conflictingClaims ? 'inconclusive' : observation.outcome,
@@ -123,9 +149,9 @@ export function assessScaleArchitectBrokerObservations(input: {
     };
   });
   return assessScaleArchitectEvidence({
-    scope: input.scope,
-    finding: input.finding,
-    complete: input.complete,
-    evidence: [...(input.evidence ?? []), ...adapted],
+    scope,
+    finding,
+    complete,
+    evidence: [...evidence, ...adapted],
   });
 }
