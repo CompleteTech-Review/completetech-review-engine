@@ -101,29 +101,36 @@ export function scoreFeedbackPrecisionPublicationCohorts(
   const sortedBoundaries = boundaries
     .map((value) => ({ value, at: instant(value) }))
     .sort((a, b) => compare(a.at, b.at));
+  const signalsByFinding = new Map<string, unknown[]>();
+  for (const input of signalInputs) {
+    if (
+      typeof input === 'object' &&
+      input !== null &&
+      'findingId' in input &&
+      typeof input.findingId === 'string'
+    ) {
+      const signals = signalsByFinding.get(input.findingId) ?? [];
+      signals.push(input);
+      signalsByFinding.set(input.findingId, signals);
+    }
+  }
+  const runMetadata = new Map(runInputs.map((run) => [run.reviewRunId, run]));
   const output: { readonly row: FeedbackPrecisionSeriesPoint; readonly at: Instant }[] = [];
   for (const boundary of sortedBoundaries) {
-    const publishedRuns = new Set(
-      [...runPublications]
-        .filter(([, at]) => compare(at, boundary.at) <= 0)
-        .map(([reviewRunId]) => reviewRunId),
-    );
-    const cohort = findings.filter(
-      ({ findingId, reviewRunId }) =>
-        publishedRuns.has(reviewRunId) &&
-        compare(findingPublications.get(findingId)!, boundary.at) <= 0,
-    );
-    const ids = new Set(cohort.map(({ findingId }) => findingId));
-    const signals = signalInputs.filter(
-      (input) =>
-        typeof input === 'object' &&
-        input !== null &&
-        'findingId' in input &&
-        typeof input.findingId === 'string' &&
-        ids.has(input.findingId),
-    );
-    const cohortRuns = new Set(cohort.map(({ reviewRunId }) => reviewRunId));
-    const runs = runInputs.filter(({ reviewRunId }) => cohortRuns.has(reviewRunId));
+    const cohort: FeedbackSeriesFinding[] = [];
+    const signals: unknown[] = [];
+    const cohortRuns = new Set<string>();
+    for (const finding of findings) {
+      const runAt = runPublications.get(finding.reviewRunId)!;
+      const findingAt = findingPublications.get(finding.findingId)!;
+      if (compare(runAt, boundary.at) > 0 || compare(findingAt, boundary.at) > 0) continue;
+      cohort.push(finding);
+      cohortRuns.add(finding.reviewRunId);
+      signals.push(...(signalsByFinding.get(finding.findingId) ?? []));
+    }
+    const runs = [...cohortRuns]
+      .map((reviewRunId) => runMetadata.get(reviewRunId))
+      .filter((run): run is FeedbackRunMetadata => run !== undefined);
     output.push(
       ...scoreFeedbackPrecisionSeries(cohort, signals, runs, [boundary.value]).map((row) => ({
         row,
