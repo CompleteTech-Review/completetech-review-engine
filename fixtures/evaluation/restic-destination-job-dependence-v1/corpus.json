@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "description": "Synthetic restic job dependence cases with independent host, source, job, destination, and uncertainty labels.",
+  "cases": [
+    {
+      "id": "seeded-sole-witness-with-unresolved-pattern",
+      "inventoryComplete": true,
+      "requiredSources": [{ "hostId": "host-db", "path": "/srv/db" }],
+      "requiredRepositoryIds": ["repo-copper"],
+      "jobs": [
+        {
+          "hostId": "host-db",
+          "jobId": "daily",
+          "repositoryId": "repo-copper",
+          "status": "enabled",
+          "includes": ["/srv", "/srv"],
+          "excludes": []
+        },
+        {
+          "hostId": "host-db",
+          "jobId": "uncertain",
+          "repositoryId": "repo-copper",
+          "status": "enabled",
+          "includes": ["/srv"],
+          "excludes": [{ "kind": "unresolved" }]
+        }
+      ],
+      "expected": [
+        {
+          "hostId": "host-db",
+          "path": "/srv/db",
+          "jobId": "daily",
+          "repositoryId": "repo-copper",
+          "classification": "single-confirmed-with-unresolved-alternatives",
+          "uncertaintyReasons": ["unresolved-alternative-pattern"]
+        }
+      ]
+    },
+    {
+      "id": "seeded-host-and-job-identity-separated",
+      "inventoryComplete": true,
+      "requiredSources": [
+        { "hostId": "host-a", "path": "/data/app" },
+        { "hostId": "host-b", "path": "/data/app" }
+      ],
+      "requiredRepositoryIds": ["repo-copper"],
+      "jobs": [
+        {
+          "hostId": "host-a",
+          "jobId": "nightly",
+          "repositoryId": "repo-copper",
+          "status": "enabled",
+          "includes": ["/data/app"],
+          "excludes": []
+        },
+        {
+          "hostId": "host-b",
+          "jobId": "nightly",
+          "repositoryId": "repo-copper",
+          "status": "enabled",
+          "includes": ["/data/app"],
+          "excludes": []
+        }
+      ],
+      "expected": [
+        {
+          "hostId": "host-a",
+          "path": "/data/app",
+          "jobId": "nightly",
+          "repositoryId": "repo-copper",
+          "classification": "proven-unique-witness",
+          "uncertaintyReasons": []
+        },
+        {
+          "hostId": "host-b",
+          "path": "/data/app",
+          "jobId": "nightly",
+          "repositoryId": "repo-copper",
+          "classification": "proven-unique-witness",
+          "uncertaintyReasons": []
+        }
+      ]
+    },
+    {
+      "id": "clean-disabled-and-excluded-alternatives",
+      "inventoryComplete": true,
+      "requiredSources": [{ "hostId": "host-db", "path": "/srv/db" }],
+      "requiredRepositoryIds": ["repo-jade"],
+      "jobs": [
+        {
+          "hostId": "host-db",
+          "jobId": "active",
+          "repositoryId": "repo-jade",
+          "status": "enabled",
+          "includes": ["/srv"],
+          "excludes": []
+        },
+        {
+          "hostId": "host-db",
+          "jobId": "paused",
+          "repositoryId": "repo-jade",
+          "status": "disabled",
+          "includes": ["/srv"],
+          "excludes": []
+        },
+        {
+          "hostId": "host-db",
+          "jobId": "excluded",
+          "repositoryId": "repo-jade",
+          "status": "enabled",
+          "includes": ["/srv"],
+          "excludes": [{ "kind": "literal", "path": "/srv/db" }]
+        }
+      ],
+      "expected": [
+        {
+          "hostId": "host-db",
+          "path": "/srv/db",
+          "jobId": "active",
+          "repositoryId": "repo-jade",
+          "classification": "proven-unique-witness",
+          "uncertaintyReasons": []
+        }
+      ]
+    },
+    {
+      "id": "clean-two-independent-covering-jobs",
+      "inventoryComplete": true,
+      "requiredSources": [{ "hostId": "host-db", "path": "/srv/db" }],
+      "requiredRepositoryIds": ["repo-slate"],
+      "jobs": [
+        {
+          "hostId": "host-db",
+          "jobId": "morning",
+          "repositoryId": "repo-slate",
+          "status": "enabled",
+          "includes": ["/srv/db"],
+          "excludes": []
+        },
+        {
+          "hostId": "host-db",
+          "jobId": "evening",
+          "repositoryId": "repo-slate",
+          "status": "enabled",
+          "includes": ["/srv"],
+          "excludes": []
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
