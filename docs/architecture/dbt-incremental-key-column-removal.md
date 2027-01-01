@@ -1,0 +1,7 @@
+# dbt incremental key column removal
+
+`compareDbtIncrementalKeyColumnRemoval` is an offline comparison of caller-decoded dbt metadata. Each side supplies the `manifest.models` records with effective `config.materialized` and `config.unique_key` values, plus a projection inventory keyed by the same dbt `unique_id`. A projection's `columns` is an explicit list of output column identifiers; `null` means the SQL projection is unknown, and a missing model entry means projection metadata is unavailable.
+
+The comparison includes retained models materialized as `incremental` whose scalar or ordered composite `unique_key` is stable across both sides. A finding identifies the normalized dbt model identity, the zero-based key position, and the key column when that component appeared in the base projection and is absent from the head projection. Changed key declarations are skipped, so a simultaneous alias and key update is not reported as removal of a stable key. Model identities are matched by their complete dbt `unique_id`, including package and model name.
+
+Missing config, missing projection inventories, SQL expression keys, unknown SQL projections, and unsupported materializations remain inconclusive through diagnostics. Known table, view, ephemeral, and materialized-view models are ignored. The module does not parse SQL, resolve inherited dbt config, inspect tests, connect to a warehouse, or execute dbt. Results are capped at `model_inferred`; an explicit column inventory is only as reliable as the caller that extracted it.
