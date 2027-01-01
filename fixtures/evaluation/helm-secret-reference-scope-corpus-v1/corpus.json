@@ -1,0 +1,375 @@
+{
+  "version": 1,
+  "chart": { "name": "lantern-loom", "version": "1.0.0" },
+  "cases": [
+    {
+      "id": "clean-both-namespaces",
+      "namespaces": [
+        { "namespace": "lilac", "status": "authoritative" },
+        { "namespace": "saffron", "status": "authoritative" }
+      ],
+      "documents": [
+        {
+          "apiVersion": "networking.k8s.io/v1",
+          "kind": "Ingress",
+          "metadata": { "name": "kite", "namespace": "lilac" },
+          "spec": { "tls": [{ "secretName": "glow" }] }
+        },
+        {
+          "apiVersion": "networking.k8s.io/v1",
+          "kind": "Ingress",
+          "metadata": { "name": "kite", "namespace": "saffron" },
+          "spec": { "tls": [{ "secretName": "glow" }] }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "metadata": { "name": "kite", "namespace": "lilac" },
+          "spec": { "imagePullSecrets": [{ "name": "glow" }] }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "metadata": { "name": "kite", "namespace": "saffron" },
+          "spec": { "imagePullSecrets": [{ "name": "glow" }] }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "metadata": { "name": "finch", "namespace": "lilac" },
+          "spec": { "imagePullSecrets": [{ "name": "glow" }] }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "ConfigMap",
+          "metadata": { "name": "glow", "namespace": "lilac" }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Secret",
+          "metadata": { "name": "glow", "namespace": "saffron" }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Secret",
+          "metadata": { "name": "glow", "namespace": "lilac" }
+        }
+      ],
+      "labels": [
+        {
+          "consumer": "Ingress/kite",
+          "documentIndex": 0,
+          "referenceKind": "ingress-tls",
+          "namespace": "lilac",
+          "secretName": "glow",
+          "status": "resolved"
+        },
+        {
+          "consumer": "Ingress/kite",
+          "documentIndex": 1,
+          "referenceKind": "ingress-tls",
+          "namespace": "saffron",
+          "secretName": "glow",
+          "status": "resolved"
+        }
+      ]
+    },
+    {
+      "id": "seeded-one-secret-removed",
+      "namespaces": [
+        { "namespace": "lilac", "status": "authoritative" },
+        { "namespace": "saffron", "status": "authoritative" }
+      ],
+      "documents": [
+        {
+          "apiVersion": "networking.k8s.io/v1",
+          "kind": "Ingress",
+          "metadata": { "name": "kite", "namespace": "lilac" },
+          "spec": { "tls": [{ "secretName": "glow" }] }
+        },
+        {
+          "apiVersion": "networking.k8s.io/v1",
+          "kind": "Ingress",
+          "metadata": { "name": "kite", "namespace": "saffron" },
+          "spec": { "tls": [{ "secretName": "glow" }] }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "metadata": { "name": "kite", "namespace": "lilac" },
+          "spec": { "imagePullSecrets": [{ "name": "glow" }] }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "metadata": { "name": "kite", "namespace": "saffron" },
+          "spec": { "imagePullSecrets": [{ "name": "glow" }] }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "metadata": { "name": "finch", "namespace": "lilac" },
+          "spec": { "imagePullSecrets": [{ "name": "glow" }] }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "ConfigMap",
+          "metadata": { "name": "glow", "namespace": "lilac" }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Secret",
+          "metadata": { "name": "glow", "namespace": "saffron" }
+        }
+      ],
+      "labels": [
+        {
+          "consumer": "Ingress/kite",
+          "documentIndex": 0,
+          "referenceKind": "ingress-tls",
+          "namespace": "lilac",
+          "secretName": "glow",
+          "status": "missing-secret"
+        },
+        {
+          "consumer": "Ingress/kite",
+          "documentIndex": 1,
+          "referenceKind": "ingress-tls",
+          "namespace": "saffron",
+          "secretName": "glow",
+          "status": "resolved"
+        },
+        {
+          "consumer": "Pod/kite",
+          "documentIndex": 2,
+          "referenceKind": "image-pull",
+          "namespace": "lilac",
+          "secretName": "glow",
+          "status": "missing-secret"
+        },
+        {
+          "consumer": "Pod/finch",
+          "documentIndex": 4,
+          "referenceKind": "image-pull",
+          "namespace": "lilac",
+          "secretName": "glow",
+          "status": "missing-secret"
+        }
+      ]
+    },
+    {
+      "id": "clean-multiple-pulls",
+      "namespaces": [{ "namespace": "indigo", "status": "authoritative" }],
+      "documents": [
+        {
+          "apiVersion": "networking.k8s.io/v1",
+          "kind": "Ingress",
+          "metadata": { "name": "loom", "namespace": "indigo" },
+          "spec": { "tls": [{ "secretName": "spool" }] }
+        },
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": { "name": "loom", "namespace": "indigo" },
+          "spec": {
+            "template": {
+              "spec": {
+                "imagePullSecrets": [{ "name": "dusk" }, { "name": "spool" }, { "name": "dawn" }]
+              }
+            }
+          }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Secret",
+          "metadata": { "name": "spool", "namespace": "indigo" }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Secret",
+          "metadata": { "name": "dusk", "namespace": "indigo" }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Secret",
+          "metadata": { "name": "dawn", "namespace": "indigo" }
+        }
+      ],
+      "labels": [
+        {
+          "consumer": "Ingress/loom",
+          "documentIndex": 0,
+          "referenceKind": "ingress-tls",
+          "namespace": "indigo",
+          "secretName": "spool",
+          "status": "resolved"
+        }
+      ]
+    },
+    {
+      "id": "seeded-multiple-pulls",
+      "namespaces": [{ "namespace": "indigo", "status": "authoritative" }],
+      "documents": [
+        {
+          "apiVersion": "networking.k8s.io/v1",
+          "kind": "Ingress",
+          "metadata": { "name": "loom", "namespace": "indigo" },
+          "spec": { "tls": [{ "secretName": "spool" }] }
+        },
+        {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "metadata": { "name": "loom", "namespace": "indigo" },
+          "spec": {
+            "template": {
+              "spec": {
+                "imagePullSecrets": [{ "name": "dusk" }, { "name": "spool" }, { "name": "dawn" }]
+              }
+            }
+          }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Secret",
+          "metadata": { "name": "spool", "namespace": "indigo" }
+        }
+      ],
+      "labels": [
+        {
+          "consumer": "Ingress/loom",
+          "documentIndex": 0,
+          "referenceKind": "ingress-tls",
+          "namespace": "indigo",
+          "secretName": "spool",
+          "status": "resolved"
+        },
+        {
+          "consumer": "Deployment/loom",
+          "documentIndex": 1,
+          "referenceKind": "image-pull",
+          "namespace": "indigo",
+          "secretName": "dawn",
+          "status": "missing-secret"
+        },
+        {
+          "consumer": "Deployment/loom",
+          "documentIndex": 1,
+          "referenceKind": "image-pull",
+          "namespace": "indigo",
+          "secretName": "dusk",
+          "status": "missing-secret"
+        }
+      ]
+    },
+    {
+      "id": "omitted-namespaces",
+      "namespaces": [
+        { "namespace": "default", "status": "authoritative" },
+        { "namespace": "saffron", "status": "authoritative" }
+      ],
+      "documents": [
+        {
+          "apiVersion": "networking.k8s.io/v1",
+          "kind": "Ingress",
+          "metadata": { "name": "ripple" },
+          "spec": { "tls": [{ "secretName": "pebble" }, { "secretName": "brook" }] }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "metadata": { "name": "ripple" },
+          "spec": { "imagePullSecrets": [{ "name": "pebble" }, { "name": "brook" }] }
+        },
+        { "apiVersion": "v1", "kind": "Secret", "metadata": { "name": "pebble" } },
+        {
+          "apiVersion": "v1",
+          "kind": "Secret",
+          "metadata": { "name": "brook", "namespace": "saffron" }
+        }
+      ],
+      "labels": [
+        {
+          "consumer": "Ingress/ripple",
+          "documentIndex": 0,
+          "referenceKind": "ingress-tls",
+          "namespace": "default",
+          "secretName": "pebble",
+          "status": "resolved"
+        },
+        {
+          "consumer": "Ingress/ripple",
+          "documentIndex": 0,
+          "referenceKind": "ingress-tls",
+          "namespace": "default",
+          "secretName": "brook",
+          "status": "missing-secret"
+        },
+        {
+          "consumer": "Pod/ripple",
+          "documentIndex": 1,
+          "referenceKind": "image-pull",
+          "namespace": null,
+          "secretName": "brook",
+          "status": "uncertain"
+        },
+        {
+          "consumer": "Pod/ripple",
+          "documentIndex": 1,
+          "referenceKind": "image-pull",
+          "namespace": null,
+          "secretName": "pebble",
+          "status": "uncertain"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-inventory",
+      "namespaces": [
+        { "namespace": "lilac", "status": "uncertain" },
+        { "namespace": "saffron", "status": "authoritative" }
+      ],
+      "documents": [
+        {
+          "apiVersion": "networking.k8s.io/v1",
+          "kind": "Ingress",
+          "metadata": { "name": "kite", "namespace": "lilac" },
+          "spec": { "tls": [{ "secretName": "glow" }] }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "metadata": { "name": "kite", "namespace": "lilac" },
+          "spec": { "imagePullSecrets": [{ "name": "glow" }] }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "ConfigMap",
+          "metadata": { "name": "glow", "namespace": "lilac" }
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "Secret",
+          "metadata": { "name": "glow", "namespace": "saffron" }
+        }
+      ],
+      "labels": [
+        {
+          "consumer": "Ingress/kite",
+          "documentIndex": 0,
+          "referenceKind": "ingress-tls",
+          "namespace": "lilac",
+          "secretName": "glow",
+          "status": "unknown-external-dependency"
+        },
+        {
+          "consumer": "Pod/kite",
+          "documentIndex": 1,
+          "referenceKind": "image-pull",
+          "namespace": "lilac",
+          "secretName": "glow",
+          "status": "uncertain"
+        }
+      ]
+    }
+  ]
+}
