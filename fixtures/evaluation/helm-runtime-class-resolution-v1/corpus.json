@@ -1,0 +1,325 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "rendered-class-and-clean-controls",
+      "completeness": "complete",
+      "externalInventoryCompleteness": "complete",
+      "externalRuntimeClasses": [],
+      "templates": [
+        {
+          "path": "templates/runtime.yaml",
+          "documents": [
+            {
+              "apiVersion": "node.k8s.io/v1",
+              "kind": "RuntimeClass",
+              "metadata": { "name": "sandbox" },
+              "handler": "runsc"
+            },
+            {
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "metadata": { "name": "ghost" },
+              "data": { "purpose": "similarly named resource is not a RuntimeClass" }
+            }
+          ]
+        },
+        {
+          "path": "templates/workloads.yaml",
+          "documents": [
+            {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "metadata": { "name": "api-pod", "namespace": "blue" },
+              "spec": {
+                "runtimeClassName": "sandbox",
+                "containers": [{ "name": "app", "image": "example/app" }]
+              }
+            },
+            {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "metadata": { "name": "worker", "namespace": "green" },
+              "spec": {
+                "template": {
+                  "spec": {
+                    "runtimeClassName": "sandbox",
+                    "containers": [{ "name": "app", "image": "example/app" }]
+                  }
+                }
+              }
+            },
+            {
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "metadata": { "name": "nightly", "namespace": "ops" },
+              "spec": {
+                "jobTemplate": {
+                  "spec": {
+                    "template": {
+                      "spec": {
+                        "runtimeClassName": "sandbox",
+                        "containers": [{ "name": "job", "image": "example/job" }]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "metadata": { "name": "default-pod", "namespace": "blue" },
+              "spec": { "containers": [{ "name": "app", "image": "example/app" }] }
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "removed-rendered-class-is-missing-for-each-workload",
+      "completeness": "complete",
+      "externalInventoryCompleteness": "complete",
+      "externalRuntimeClasses": [],
+      "templates": [
+        {
+          "path": "templates/runtime.yaml",
+          "documents": [
+            {
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "metadata": { "name": "sandbox" },
+              "data": { "purpose": "same name does not define a RuntimeClass" }
+            }
+          ]
+        },
+        {
+          "path": "templates/workloads.yaml",
+          "documents": [
+            {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "metadata": { "name": "api-pod", "namespace": "blue" },
+              "spec": {
+                "runtimeClassName": "sandbox",
+                "containers": [{ "name": "app", "image": "example/app" }]
+              }
+            },
+            {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "metadata": { "name": "worker", "namespace": "green" },
+              "spec": {
+                "template": {
+                  "spec": {
+                    "runtimeClassName": "sandbox",
+                    "containers": [{ "name": "app", "image": "example/app" }]
+                  }
+                }
+              }
+            },
+            {
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "metadata": { "name": "nightly", "namespace": "ops" },
+              "spec": {
+                "jobTemplate": {
+                  "spec": {
+                    "template": {
+                      "spec": {
+                        "runtimeClassName": "sandbox",
+                        "containers": [{ "name": "job", "image": "example/job" }]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "metadata": { "name": "default-pod", "namespace": "blue" },
+              "spec": { "containers": [{ "name": "app", "image": "example/app" }] }
+            },
+            {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "metadata": { "name": "ghost-user", "namespace": "green" },
+              "spec": {
+                "template": {
+                  "spec": {
+                    "runtimeClassName": "ghost",
+                    "containers": [{ "name": "app", "image": "example/app" }]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 0,
+          "kind": "Pod",
+          "name": "api-pod",
+          "namespace": "blue",
+          "podSpecPath": "spec",
+          "runtimeClassName": "sandbox"
+        },
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 1,
+          "kind": "Deployment",
+          "name": "worker",
+          "namespace": "green",
+          "podSpecPath": "spec.template.spec",
+          "runtimeClassName": "sandbox"
+        },
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 2,
+          "kind": "CronJob",
+          "name": "nightly",
+          "namespace": "ops",
+          "podSpecPath": "spec.jobTemplate.spec.template.spec",
+          "runtimeClassName": "sandbox"
+        },
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 4,
+          "kind": "Deployment",
+          "name": "ghost-user",
+          "namespace": "green",
+          "podSpecPath": "spec.template.spec",
+          "runtimeClassName": "ghost"
+        }
+      ]
+    },
+    {
+      "id": "external-restoration-leaves-one-distinct-link-missing",
+      "completeness": "complete",
+      "externalInventoryCompleteness": "complete",
+      "externalRuntimeClasses": [{ "name": "sandbox" }],
+      "templates": [
+        {
+          "path": "templates/runtime.yaml",
+          "documents": [
+            { "apiVersion": "v1", "kind": "ConfigMap", "metadata": { "name": "sandbox" } }
+          ]
+        },
+        {
+          "path": "templates/workloads.yaml",
+          "documents": [
+            {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "metadata": { "name": "api-pod", "namespace": "blue" },
+              "spec": {
+                "runtimeClassName": "sandbox",
+                "containers": [{ "name": "app", "image": "example/app" }]
+              }
+            },
+            {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "metadata": { "name": "worker", "namespace": "green" },
+              "spec": {
+                "template": {
+                  "spec": {
+                    "runtimeClassName": "sandbox",
+                    "containers": [{ "name": "app", "image": "example/app" }]
+                  }
+                }
+              }
+            },
+            {
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "metadata": { "name": "nightly", "namespace": "ops" },
+              "spec": {
+                "jobTemplate": {
+                  "spec": {
+                    "template": {
+                      "spec": {
+                        "runtimeClassName": "sandbox",
+                        "containers": [{ "name": "job", "image": "example/job" }]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "metadata": { "name": "ghost-user", "namespace": "green" },
+              "spec": {
+                "template": {
+                  "spec": {
+                    "runtimeClassName": "ghost",
+                    "containers": [{ "name": "app", "image": "example/app" }]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 3,
+          "kind": "Deployment",
+          "name": "ghost-user",
+          "namespace": "green",
+          "podSpecPath": "spec.template.spec",
+          "runtimeClassName": "ghost"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-inventory-keeps-reference-unresolved",
+      "completeness": "complete",
+      "externalInventoryCompleteness": "incomplete",
+      "externalRuntimeClasses": [],
+      "templates": [
+        {
+          "path": "templates/workloads.yaml",
+          "documents": [
+            {
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "metadata": { "name": "nightly", "namespace": "ops" },
+              "spec": {
+                "jobTemplate": {
+                  "spec": {
+                    "template": {
+                      "spec": {
+                        "runtimeClassName": "ghost",
+                        "containers": [{ "name": "job", "image": "example/job" }]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [],
+      "expectedUnresolved": [
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 0,
+          "kind": "CronJob",
+          "name": "nightly",
+          "namespace": "ops",
+          "podSpecPath": "spec.jobTemplate.spec.template.spec",
+          "runtimeClassName": "ghost"
+        }
+      ]
+    }
+  ]
+}
