@@ -1,0 +1,186 @@
+[
+  {
+    "id": "dropped-required-route",
+    "headSha": "1111111111111111111111111111111111111111",
+    "settings": [
+      {
+        "queue": { "scope": "billing", "name": "shared" },
+        "revision": "routes@drop-1",
+        "location": { "file": "queues/billing.yaml", "line": 12 },
+        "deadLetter": {
+          "kind": "configured",
+          "destination": { "scope": "billing", "name": "archive" }
+        }
+      }
+    ],
+    "requirements": [
+      {
+        "queue": { "scope": "payments", "name": "shared" },
+        "revision": "routes@drop-1",
+        "location": { "file": "requirements.json", "line": 7 },
+        "routeRequired": true
+      }
+    ],
+    "inventory": {
+      "complete": true,
+      "queues": [
+        { "scope": "payments", "name": "shared" },
+        { "scope": "billing", "name": "shared" },
+        { "scope": "billing", "name": "archive" }
+      ]
+    },
+    "expected": [
+      { "code": "missing-required-route", "queue": { "scope": "payments", "name": "shared" } }
+    ]
+  },
+  {
+    "id": "self-route",
+    "headSha": "2222222222222222222222222222222222222222",
+    "settings": [
+      {
+        "queue": { "scope": "payments", "name": "shared" },
+        "revision": "routes@self-1",
+        "location": { "file": "queues/payments.yaml", "line": 18 },
+        "deadLetter": {
+          "kind": "configured",
+          "destination": { "scope": "payments", "name": "shared" }
+        }
+      },
+      {
+        "queue": { "scope": "billing", "name": "shared" },
+        "revision": "routes@self-1",
+        "location": { "file": "queues/billing.yaml", "line": 22 },
+        "deadLetter": {
+          "kind": "configured",
+          "destination": { "scope": "billing", "name": "archive" }
+        }
+      }
+    ],
+    "requirements": [],
+    "inventory": {
+      "complete": true,
+      "queues": [
+        { "scope": "payments", "name": "shared" },
+        { "scope": "billing", "name": "shared" },
+        { "scope": "billing", "name": "archive" }
+      ]
+    },
+    "expected": [{ "code": "route-to-self", "queue": { "scope": "payments", "name": "shared" } }]
+  },
+  {
+    "id": "scoped-multi-queue-cycle",
+    "headSha": "3333333333333333333333333333333333333333",
+    "settings": [
+      {
+        "queue": { "scope": "payments", "name": "shared" },
+        "revision": "routes@cycle-1",
+        "location": { "file": "queues/payments.yaml", "line": 5 },
+        "deadLetter": {
+          "kind": "configured",
+          "destination": { "scope": "payments", "name": "worker" }
+        }
+      },
+      {
+        "queue": { "scope": "payments", "name": "worker" },
+        "revision": "routes@cycle-1",
+        "location": { "file": "queues/payments.yaml", "line": 13 },
+        "deadLetter": {
+          "kind": "configured",
+          "destination": { "scope": "billing", "name": "shared" }
+        }
+      },
+      {
+        "queue": { "scope": "billing", "name": "shared" },
+        "revision": "routes@cycle-1",
+        "location": { "file": "queues/billing.yaml", "line": 9 },
+        "deadLetter": {
+          "kind": "configured",
+          "destination": { "scope": "payments", "name": "shared" }
+        }
+      }
+    ],
+    "requirements": [],
+    "inventory": {
+      "complete": true,
+      "queues": [
+        { "scope": "payments", "name": "shared" },
+        { "scope": "payments", "name": "worker" },
+        { "scope": "billing", "name": "shared" }
+      ]
+    },
+    "expected": [
+      { "code": "dead-letter-cycle", "queue": { "scope": "payments", "name": "shared" } }
+    ]
+  },
+  {
+    "id": "repaired-exact-delivery-limit",
+    "headSha": "4444444444444444444444444444444444444444",
+    "settings": [
+      {
+        "queue": { "scope": "payments", "name": "shared" },
+        "revision": "routes@repaired-2",
+        "location": { "file": "queues/payments.yaml", "line": 8 },
+        "deadLetter": {
+          "kind": "configured",
+          "destination": { "scope": "payments", "name": "archive" }
+        },
+        "deliveryLimit": 5
+      }
+    ],
+    "requirements": [
+      {
+        "queue": { "scope": "payments", "name": "shared" },
+        "revision": "routes@repaired-2",
+        "location": { "file": "requirements.json", "line": 12 },
+        "routeRequired": true,
+        "maximumDeliveryLimit": 5
+      }
+    ],
+    "inventory": {
+      "complete": true,
+      "queues": [
+        { "scope": "payments", "name": "shared" },
+        { "scope": "payments", "name": "archive" }
+      ]
+    },
+    "expected": []
+  },
+  {
+    "id": "unresolved-destination-complete-inventory",
+    "headSha": "5555555555555555555555555555555555555555",
+    "settings": [
+      {
+        "queue": { "scope": "payments", "name": "shared" },
+        "revision": "routes@inventory-1",
+        "location": { "file": "queues/payments.yaml", "line": 30 },
+        "deadLetter": {
+          "kind": "configured",
+          "destination": { "scope": "payments", "name": "missing-archive" }
+        }
+      }
+    ],
+    "requirements": [],
+    "inventory": { "complete": true, "queues": [{ "scope": "payments", "name": "shared" }] },
+    "expected": [
+      { "code": "unresolved-destination", "queue": { "scope": "payments", "name": "shared" } }
+    ]
+  },
+  {
+    "id": "unresolved-destination-partial-inventory",
+    "headSha": "6666666666666666666666666666666666666666",
+    "settings": [
+      {
+        "queue": { "scope": "payments", "name": "shared" },
+        "revision": "routes@inventory-1",
+        "location": { "file": "queues/payments.yaml", "line": 30 },
+        "deadLetter": {
+          "kind": "configured",
+          "destination": { "scope": "payments", "name": "missing-archive" }
+        }
+      }
+    ],
+    "requirements": [],
+    "inventory": { "complete": false, "queues": [{ "scope": "payments", "name": "shared" }] },
+    "expected": []
+  }
+]
