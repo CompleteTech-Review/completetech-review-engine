@@ -1,0 +1,7 @@
+# Annotation batch cancellation replay
+
+`packages/evaluation/test/annotation-batch-cancellation.test.ts` composes the real aggregate check lifecycle with the real GitHub App check client and a recording in-process transport. Its 101-item cases abort after the transport accepts batch one or two. The replay verifies the accepted ordered prefix, that no later batch or terminal update is sent, that the lifecycle becomes `update_uncertain`, and that another completion attempt sends no request. A separate case aborts during the lifecycle preflight read and verifies that no annotation append occurs and the lifecycle remains `in_progress`.
+
+The successful control sends multibyte summary and text through the same client, verifies each output is exactly 65,535 Unicode code points after bounding, retains annotation order and repeated entries, and checks the dashboard URL returned by the client and sent on completion. Together with the existing annotation delivery contract, this demonstrates local request construction, batching, accepted-prefix accounting and lifecycle refusal under deterministic transport cancellation.
+
+This replay does not establish GitHub's live acceptance or cancellation timing, rate-limit behavior, durable send intent, cross-process coordination, or a reconciliation policy. Live installation access and any recovery decision remain unverified and outside this test's scope.

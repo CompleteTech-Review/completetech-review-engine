@@ -97,6 +97,7 @@ export function createMergeGroupCheckReporter(writer: CheckRunWriter, dashboardO
     ) {
       throw new Error('merge group and PR result do not match');
     }
+    signal?.throwIfAborted();
     const lifecycle = createAggregateCheckLifecycle(writer, {
       runId: result.runId,
       headSha: event.headSha,
