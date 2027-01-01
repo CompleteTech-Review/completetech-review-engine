@@ -93,23 +93,30 @@ export async function driveProjectPartialWriteReceipt(
   const persistEvidence = ports.persistEvidence.bind(ports);
   const write = ports.write.bind(ports);
   const readBack = ports.readBack.bind(ports);
+  const waitForDeadline = async (deadline: number): Promise<number> => {
+    const current = now();
+    if (!Number.isSafeInteger(current)) throw new Error('clock returned invalid time');
+    if (current < deadline) await waitUntil(deadline);
+    const reached = now();
+    if (!Number.isSafeInteger(reached) || reached < deadline)
+      throw new Error('clock did not reach write deadline');
+    return reached;
+  };
   let stoppedBecause: PacedWriteResult['stoppedBecause'] = null;
+  let lastDispatchAtMs: number | null = null;
 
   while (receipt.verified.length < plan.length) {
     const entry = plan[receipt.verified.length]!;
     const isPending = receipt.pending.length > 0;
     if (!isPending && entry.action !== 'no_op') {
-      const previousStart = [...receipt.verified]
-        .reverse()
-        .find(({ startedAtMs }) => startedAtMs !== null)?.startedAtMs;
-      const deadline = Math.max(
-        notBefore,
-        previousStart === null || previousStart === undefined ? 0 : previousStart + interval,
-      );
-      await waitUntil(deadline);
-      const atMs = now();
-      if (!Number.isSafeInteger(atMs) || atMs < deadline)
-        throw new Error('clock did not reach write deadline');
+      const deadlineAfter = (dispatchAtMs: number | null): number => {
+        if (dispatchAtMs === null) return notBefore;
+        const intervalDeadline = dispatchAtMs + interval;
+        if (!Number.isSafeInteger(intervalDeadline)) throw new Error('invalid pacing deadline');
+        return Math.max(notBefore, intervalDeadline);
+      };
+      const deadline = deadlineAfter(lastDispatchAtMs);
+      const atMs = await waitForDeadline(deadline);
       const beginWrite: ReceiptEvidence = {
         binding: cloneBinding(binding),
         type: 'begin_write',
@@ -119,6 +126,9 @@ export async function driveProjectPartialWriteReceipt(
       await persistEvidence(cloneEvidence(beginWrite));
       evidence.push(beginWrite);
       receipt = projectPartialWriteReceipt(binding, plan, evidence);
+      const dispatchDeadline = deadlineAfter(lastDispatchAtMs);
+      const dispatchAtMs = await waitForDeadline(dispatchDeadline);
+      lastDispatchAtMs = dispatchAtMs;
       try {
         await write(cloneDiffEntry(entry));
       } catch {
