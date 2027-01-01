@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-downstream-cycle-and-flow-scoped-actions",
+      "description": "Two flows share an action ID; a cycle and converging branches lead to newly missing inputs.",
+      "previous": {
+        "flows": [
+          {
+            "id": "booking",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              { "id": "left" },
+              { "id": "right" },
+              { "id": "shared", "actions": [{ "id": "submit", "requiredFields": [] }] },
+              { "id": "cycle" }
+            ],
+            "edges": [
+              { "from": "entry", "to": "left" },
+              { "from": "entry", "to": "right" },
+              { "from": "left", "to": "shared" },
+              { "from": "right", "to": "shared" },
+              { "from": "shared", "to": "cycle" },
+              { "from": "cycle", "to": "shared" }
+            ]
+          },
+          {
+            "id": "returns",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              { "id": "review", "actions": [{ "id": "submit", "requiredFields": [] }] }
+            ],
+            "edges": [{ "from": "entry", "to": "review" }]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "booking",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              { "id": "left" },
+              { "id": "right" },
+              { "id": "shared", "actions": [{ "id": "submit", "requiredFields": ["email"] }] },
+              { "id": "cycle" }
+            ],
+            "edges": [
+              { "from": "entry", "to": "left" },
+              { "from": "entry", "to": "right" },
+              { "from": "left", "to": "shared" },
+              { "from": "right", "to": "shared" },
+              { "from": "shared", "to": "cycle" },
+              { "from": "cycle", "to": "shared" }
+            ]
+          },
+          {
+            "id": "returns",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              { "id": "review", "actions": [{ "id": "submit", "requiredFields": ["postalCode"] }] }
+            ],
+            "edges": [{ "from": "entry", "to": "review" }]
+          }
+        ]
+      },
+      "labels": {
+        "scorable": true,
+        "expectedFindings": [
+          { "flowId": "booking", "stateId": "shared", "actionId": "submit", "field": "email" },
+          { "flowId": "returns", "stateId": "review", "actionId": "submit", "field": "postalCode" }
+        ]
+      }
+    },
+    {
+      "id": "restored-field-preexisting-and-unreachable-clean",
+      "description": "A destination restores a cleared field, an old dead end remains old, and a newly broken unreachable branch is ignored.",
+      "previous": {
+        "flows": [
+          {
+            "id": "restore",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "initialFields": ["session"],
+            "states": [
+              { "id": "entry" },
+              { "id": "reset" },
+              {
+                "id": "finish",
+                "providedFields": ["session"],
+                "actions": [{ "id": "complete", "requiredFields": ["session"] }]
+              }
+            ],
+            "edges": [
+              { "from": "entry", "to": "reset" },
+              { "from": "reset", "to": "finish", "clearedFields": ["session"] }
+            ]
+          },
+          {
+            "id": "legacy",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              {
+                "id": "old-step",
+                "actions": [{ "id": "old-action", "requiredFields": ["legacyCode"] }]
+              }
+            ],
+            "edges": [{ "from": "entry", "to": "old-step" }]
+          },
+          {
+            "id": "branch",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              { "id": "visible" },
+              { "id": "orphan", "actions": [{ "id": "hidden-action", "requiredFields": [] }] }
+            ],
+            "edges": [{ "from": "entry", "to": "visible" }]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "restore",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "initialFields": ["session"],
+            "states": [
+              { "id": "entry" },
+              { "id": "reset" },
+              {
+                "id": "finish",
+                "providedFields": ["session"],
+                "actions": [{ "id": "complete", "requiredFields": ["session"] }]
+              }
+            ],
+            "edges": [
+              { "from": "entry", "to": "reset" },
+              { "from": "reset", "to": "finish", "clearedFields": ["session"] }
+            ]
+          },
+          {
+            "id": "legacy",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              {
+                "id": "old-step",
+                "actions": [{ "id": "old-action", "requiredFields": ["legacyCode"] }]
+              }
+            ],
+            "edges": [{ "from": "entry", "to": "old-step" }]
+          },
+          {
+            "id": "branch",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              { "id": "visible" },
+              {
+                "id": "orphan",
+                "actions": [{ "id": "hidden-action", "requiredFields": ["newField"] }]
+              }
+            ],
+            "edges": [{ "from": "entry", "to": "visible" }]
+          }
+        ]
+      },
+      "labels": { "scorable": true, "expectedFindings": [] }
+    },
+    {
+      "id": "incomplete-flow-does-not-hide-independent-result",
+      "description": "Incomplete evidence suppresses its own finding while a complete unrelated flow still contributes.",
+      "previous": {
+        "flows": [
+          {
+            "id": "partial",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              { "id": "step", "actions": [{ "id": "act", "requiredFields": [] }] }
+            ],
+            "edges": [{ "from": "entry", "to": "step" }]
+          },
+          {
+            "id": "independent",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              { "id": "step", "actions": [{ "id": "act", "requiredFields": [] }] }
+            ],
+            "edges": [{ "from": "entry", "to": "step" }]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "partial",
+            "status": "incomplete",
+            "fieldInventoryStatus": "unknown",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              { "id": "step", "actions": [{ "id": "act", "requiredFields": ["phone"] }] }
+            ],
+            "edges": [{ "from": "entry", "to": "step" }]
+          },
+          {
+            "id": "independent",
+            "status": "complete",
+            "fieldInventoryStatus": "complete",
+            "startStateId": "entry",
+            "states": [
+              { "id": "entry" },
+              { "id": "step", "actions": [{ "id": "act", "requiredFields": ["phone"] }] }
+            ],
+            "edges": [{ "from": "entry", "to": "step" }]
+          }
+        ]
+      },
+      "labels": {
+        "scorable": true,
+        "expectedFindings": [
+          { "flowId": "independent", "stateId": "step", "actionId": "act", "field": "phone" }
+        ]
+      }
+    }
+  ]
+}
