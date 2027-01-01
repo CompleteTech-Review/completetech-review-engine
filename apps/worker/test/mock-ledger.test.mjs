@@ -4,6 +4,9 @@ import { openReviewExecutionStore } from '../../../packages/db/src/review-execut
 import { observedManifest } from './support/observed-manifest.mjs';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
+import { spawn } from 'node:child_process';
+import { clearTimeout, setTimeout } from 'node:timers';
+import { fileURLToPath, URL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   DEVELOPER_FIXTURE_TENANT_ID,
@@ -12,7 +15,8 @@ import {
 import { startReviewExecutionFixture } from '../../../packages/db/test/support/review-execution-fixture.ts';
 import { prepareReview } from '../src/activities.js';
 import { createMockReviewExecutor } from '../src/mock-execution.js';
-import { inspectMockLedger } from '../../../packages/db/src/inspect-mock-ledger.ts';
+
+const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
 
 const enabled =
   process.env['DB_TESTS_REQUIRED'] === '1' || process.env['CTR_FIXTURE_TESTS'] === '1';
@@ -178,11 +182,71 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
     };
 
     const firstReceipt = await store.run(requestFor(first), async () => outcome);
-    const inspector = await fixture.postgres.admin.connect();
-    await inspector.query(`SET search_path TO "${fixture.schema}"`);
+    const inspectorRole = 'mock_ledger_inspector';
+    const inspectorPassword = randomUUID();
+    await fixture.postgres.admin.query(
+      `CREATE ROLE ${inspectorRole} LOGIN PASSWORD '${inspectorPassword}'`,
+    );
+    await fixture.postgres.admin.query(
+      `GRANT USAGE ON SCHEMA "${fixture.schema}" TO ${inspectorRole}`,
+    );
+    await fixture.postgres.admin.query(
+      `GRANT SELECT ON ${fixture.table('usage_events')} TO ${inspectorRole}`,
+    );
+    const databaseUrl = new URL(fixture.serviceConnectionString);
+    databaseUrl.username = inspectorRole;
+    databaseUrl.password = inspectorPassword;
+    databaseUrl.searchParams.set('options', `-c search_path=${fixture.schema}`);
+    const invoke = (runId) =>
+      new Promise((resolve, reject) => {
+        const env = Object.fromEntries(
+          Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('PG')),
+        );
+        const child = spawn(
+          'pnpm',
+          ['--silent', '--filter', '@ctr/db', 'inspect:mock-ledger', runId],
+          {
+            cwd: repositoryRoot,
+            env: { ...env, DATABASE_URL: databaseUrl.toString(), NODE_ENV: 'test' },
+            stdio: ['ignore', 'pipe', 'pipe'],
+          },
+        );
+        let stdout = '';
+        let stderr = '';
+        let timedOut = false;
+        const timeout = setTimeout(() => {
+          timedOut = true;
+          child.kill('SIGKILL');
+        }, 10000);
+        child.stdout.setEncoding('utf8').on('data', (chunk) => (stdout += chunk));
+        child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk));
+        child.once('error', (error) => {
+          clearTimeout(timeout);
+          reject(error);
+        });
+        child.once('close', (code, signal) => {
+          clearTimeout(timeout);
+          if (timedOut) return reject(new Error('ledger CLI child timed out'));
+          if (code !== 0)
+            return reject(new Error(`ledger CLI child failed (${signal ?? code}): ${stderr}`));
+          try {
+            resolve(JSON.parse(stdout));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      });
+    const committedRows = async (runId) => {
+      const result = await fixture.postgres.admin.query(
+        `SELECT id,tenant_id,reservation_id,review_run_id,kind,units::text,cost_micros::text,idempotency_key,details
+           FROM ${fixture.table('usage_events')} WHERE tenant_id=$1 AND review_run_id=$2 ORDER BY occurred_at,id`,
+        [tenantId, runId],
+      );
+      return result.rows;
+    };
     let rollbacks = 0;
     try {
-      const beforeReplay = await inspectMockLedger(inspector, first.runId);
+      const beforeReplay = await invoke(first.runId);
       const replay = await store.run(requestFor(first), async () => {
         throw new Error('replay must not execute');
       });
@@ -195,10 +259,14 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
       ).rejects.toMatchObject({ reason: 'unavailable' });
       expect(rollbacks).toBe(1);
 
-      const firstRows = await inspectMockLedger(inspector, first.runId);
-      const secondRows = await inspectMockLedger(inspector, second.runId);
+      const firstRows = await invoke(first.runId);
+      const secondRows = await invoke(second.runId);
+      const firstCommitted = await committedRows(first.runId);
+      const secondCommitted = await committedRows(second.runId);
       expect(replay).toMatchObject({ replayed: true, evidenceDigest: firstReceipt.evidenceDigest });
       expect(firstRows).toEqual(beforeReplay);
+      expect(firstRows).toEqual(firstCommitted);
+      expect(secondRows).toEqual(secondCommitted);
       expect(firstRows).toHaveLength(1);
       expect(secondRows).toHaveLength(1);
       for (const [rows, run, receipt] of [
@@ -213,7 +281,11 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
           units: '1.0000',
           cost_micros: '0',
           idempotency_key: `developer-mock-usage:${run.runId}`,
-          details: { execution_status: 'failed' },
+          details: {
+            contract: 'developer-mock-v1',
+            execution_status: 'failed',
+            evidence_digest: receipt.evidenceDigest,
+          },
         });
         expect(rows[0].id).toBeTruthy();
         expect(receipt.replayed).toBe(false);
@@ -230,13 +302,14 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
       );
       expect(firstRows[0].id).not.toBe(secondRows[0].id);
       expect(firstRows[0].reservation_id).not.toBe(secondRows[0].reservation_id);
-      expect(await inspectMockLedger(inspector, randomUUID())).toEqual([]);
-      expect(await inspectMockLedger(inspector, rolledBack.runId)).toEqual([]);
+      expect(await invoke(randomUUID())).toEqual([]);
+      expect(await invoke(rolledBack.runId)).toEqual([]);
 
       const retryReceipt = await store.run(requestFor(rolledBack), async () => outcome);
       expect(retryReceipt.replayed).toBe(false);
-      const retriedRows = await inspectMockLedger(inspector, rolledBack.runId);
+      const retriedRows = await invoke(rolledBack.runId);
       expect(retriedRows).toHaveLength(1);
+      expect(retriedRows).toEqual(await committedRows(rolledBack.runId));
       expect(retriedRows[0]).toMatchObject({
         review_run_id: rolledBack.runId,
         idempotency_key: `developer-mock-usage:${rolledBack.runId}`,
@@ -244,7 +317,13 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
         cost_micros: '0',
       });
     } finally {
-      inspector.release();
+      await fixture.postgres.admin.query(
+        `REVOKE SELECT ON ${fixture.table('usage_events')} FROM ${inspectorRole}`,
+      );
+      await fixture.postgres.admin.query(
+        `REVOKE USAGE ON SCHEMA "${fixture.schema}" FROM ${inspectorRole}`,
+      );
+      await fixture.postgres.admin.query(`DROP ROLE ${inspectorRole}`);
     }
   }, 30000);
   it('posts exactly one zero-cost event for an observed mock receipt and replay', async () => {

@@ -21,6 +21,26 @@ export interface AppObservationResult {
   unsuccessful: DeliveryObservation[];
 }
 
+function validatedDelivery(value: unknown): Delivery {
+  if (!value || typeof value !== 'object') throw new Error('invalid delivery');
+  const row = value as Record<string, unknown>;
+  const { id, deliveredAt, statusCode, redelivery } = row;
+  if (
+    !Number.isSafeInteger(id) ||
+    (id as number) < 1 ||
+    typeof deliveredAt !== 'string' ||
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(deliveredAt) ||
+    !Number.isFinite(Date.parse(deliveredAt)) ||
+    !Number.isInteger(statusCode) ||
+    (statusCode as number) < 0 ||
+    (statusCode as number) > 599 ||
+    typeof redelivery !== 'boolean'
+  ) {
+    throw new Error('invalid delivery');
+  }
+  return { id: id as number, deliveredAt, statusCode: statusCode as number, redelivery };
+}
+
 /** Reads each app independently. Results describe only the bounded observations returned. */
 export async function observeDeliveries(
   list: DeliveryLister,
@@ -52,16 +72,30 @@ async function observeDeliveryListings(
       sinkFailed: 0,
       unsuccessful: [],
     };
-    let listing: { deliveries: Delivery[]; complete: boolean };
+    let deliveries: Delivery[];
+    let complete: boolean;
     try {
-      listing = await readListing(app);
+      const listing: unknown = await readListing(app);
+      if (!listing || typeof listing !== 'object') throw new Error('invalid listing');
+      const envelope = listing as Record<string, unknown>;
+      const page = envelope.deliveries;
+      const isComplete = envelope.complete;
+      if (typeof isComplete !== 'boolean' || !Array.isArray(page)) {
+        throw new Error('invalid listing');
+      }
+      complete = isComplete;
+      deliveries = [];
+      for (let index = 0; index < page.length; index++) {
+        if (!Object.hasOwn(page, index)) throw new Error('sparse listing');
+        deliveries.push(validatedDelivery(page[index]));
+      }
     } catch {
       result.read = 'failed';
       return result;
     }
-    if (!listing.complete) result.read = 'truncated';
+    if (!complete) result.read = 'truncated';
 
-    const observations = listing.deliveries.map(({ id, deliveredAt, statusCode, redelivery }) => ({
+    const observations = deliveries.map(({ id, deliveredAt, statusCode, redelivery }) => ({
       app,
       id,
       deliveredAt,
