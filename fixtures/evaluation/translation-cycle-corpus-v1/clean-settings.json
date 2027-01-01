@@ -1,0 +1,33 @@
+{
+  "id": "translation-cycle-clean-settings",
+  "input": {
+    "keys": [
+      {
+        "locale": "ja",
+        "namespace": "settings",
+        "keyPath": ["privacy", "summary"]
+      },
+      {
+        "locale": "ja",
+        "namespace": "settings",
+        "keyPath": ["privacy", "details"]
+      }
+    ],
+    "edges": [
+      {
+        "from": {
+          "locale": "ja",
+          "namespace": "settings",
+          "keyPath": ["privacy", "summary"]
+        },
+        "to": {
+          "locale": "ja",
+          "namespace": "settings",
+          "keyPath": ["privacy", "details"]
+        }
+      }
+    ],
+    "complete": true
+  },
+  "expected": []
+}

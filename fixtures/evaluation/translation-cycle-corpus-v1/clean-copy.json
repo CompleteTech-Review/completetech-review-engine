@@ -1,0 +1,33 @@
+{
+  "id": "translation-cycle-clean-copy",
+  "input": {
+    "keys": [
+      {
+        "locale": "de",
+        "namespace": "account",
+        "keyPath": ["profile", "title"]
+      },
+      {
+        "locale": "de",
+        "namespace": "account",
+        "keyPath": ["profile", "caption"]
+      }
+    ],
+    "edges": [
+      {
+        "from": {
+          "locale": "de",
+          "namespace": "account",
+          "keyPath": ["profile", "title"]
+        },
+        "to": {
+          "locale": "de",
+          "namespace": "account",
+          "keyPath": ["profile", "caption"]
+        }
+      }
+    ],
+    "complete": true
+  },
+  "expected": []
+}
