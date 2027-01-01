@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "description": "Independently authored expected labels for cache-budget-corpus-v1, stored separately from fixture inputs and computed results.",
+  "cases": [
+    {
+      "id": "prod-excess-staging-within-budget",
+      "kind": "excess",
+      "expectedExcess": [
+        {
+          "environment": "prod",
+          "resource": "session-cache"
+        }
+      ],
+      "expectedObservations": [
+        {
+          "code": "over-budget",
+          "environment": "prod",
+          "resource": "session-cache",
+          "declaredBytes": 536870912,
+          "requiredBytes": 268435456,
+          "sources": [
+            {
+              "role": "requirement",
+              "file": "budgets/prod/cache-budget.yaml",
+              "line": 6
+            },
+            {
+              "role": "declaration",
+              "file": "deploy/prod/cache.yaml",
+              "line": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corrected-prod-revision",
+      "kind": "corrected",
+      "expectedExcess": [],
+      "expectedObservations": []
+    },
+    {
+      "id": "exact-boundary-bytes",
+      "kind": "exact-boundary",
+      "expectedExcess": [],
+      "expectedObservations": [
+        {
+          "code": "exact-budget",
+          "environment": "prod",
+          "resource": "edge-cache",
+          "declaredBytes": 268435456,
+          "requiredBytes": 268435456,
+          "sources": [
+            {
+              "role": "requirement",
+              "file": "budgets/prod/edge-budget.yaml",
+              "line": 3
+            },
+            {
+              "role": "declaration",
+              "file": "deploy/prod/edge-cache.yaml",
+              "line": 8
+            }
+          ]
+        },
+        {
+          "code": "exact-budget",
+          "environment": "staging",
+          "resource": "zero-cache",
+          "declaredBytes": 0,
+          "requiredBytes": 0,
+          "sources": [
+            {
+              "role": "requirement",
+              "file": "budgets/staging/zero-budget.yaml",
+              "line": 3
+            },
+            {
+              "role": "declaration",
+              "file": "deploy/staging/zero-cache.yaml",
+              "line": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "missing-declaration",
+      "kind": "unavailable",
+      "expectedExcess": [],
+      "expectedObservations": [
+        {
+          "code": "missing-declaration",
+          "environment": "prod",
+          "resource": "token-cache",
+          "sources": [
+            {
+              "role": "requirement",
+              "file": "budgets/prod/token-budget.yaml",
+              "line": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conflicting-budgets",
+      "kind": "unavailable",
+      "expectedExcess": [],
+      "expectedObservations": [
+        {
+          "code": "conflicting-requirements",
+          "environment": "prod",
+          "resource": "query-cache",
+          "sources": [
+            {
+              "role": "requirement",
+              "file": "budgets/prod/query-budget-a.yaml",
+              "line": 14
+            },
+            {
+              "role": "requirement",
+              "file": "budgets/prod/query-budget-b.yaml",
+              "line": 9
+            },
+            {
+              "role": "declaration",
+              "file": "deploy/prod/query-cache.yaml",
+              "line": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unknown-limit",
+      "kind": "unavailable",
+      "expectedExcess": [],
+      "expectedObservations": [
+        {
+          "code": "limit-not-comparable",
+          "environment": "prod",
+          "resource": "media-cache",
+          "sources": [
+            {
+              "role": "requirement",
+              "file": "budgets/prod/media-budget.yaml",
+              "line": 4
+            },
+            {
+              "role": "declaration",
+              "file": "deploy/prod/media-cache.yaml",
+              "line": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-resource-excess",
+      "kind": "excess",
+      "expectedExcess": [
+        {
+          "environment": "prod",
+          "resource": "catalog-cache"
+        }
+      ],
+      "expectedObservations": [
+        {
+          "code": "exact-budget",
+          "environment": "eu-prod",
+          "resource": "catalog-cache",
+          "declaredBytes": 1073741824,
+          "requiredBytes": 1073741824,
+          "sources": [
+            {
+              "role": "requirement",
+              "file": "budgets/eu-prod/catalog-budget.yaml",
+              "line": 8
+            },
+            {
+              "role": "declaration",
+              "file": "deploy/eu-prod/catalog-cache.yaml",
+              "line": 15
+            }
+          ]
+        },
+        {
+          "code": "over-budget",
+          "environment": "prod",
+          "resource": "catalog-cache",
+          "declaredBytes": 1073741825,
+          "requiredBytes": 1073741824,
+          "sources": [
+            {
+              "role": "requirement",
+              "file": "budgets/prod/catalog-budget.yaml",
+              "line": 8
+            },
+            {
+              "role": "declaration",
+              "file": "deploy/prod/catalog-cache.yaml",
+              "line": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "independent-clean-change",
+      "kind": "clean",
+      "expectedExcess": [],
+      "expectedObservations": []
+    }
+  ]
+}

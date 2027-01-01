@@ -1,0 +1,253 @@
+{
+  "version": 1,
+  "description": "Versioned offline cache capacity fixtures for ScaleArchitect byte-budget evaluation.",
+  "cases": [
+    {
+      "id": "prod-excess-staging-within-budget",
+      "description": "Same resource exceeds its byte budget in prod while remaining within budget in staging.",
+      "input": {
+        "declarations": [
+          {
+            "environment": "prod",
+            "resource": "session-cache",
+            "maximum": { "state": "known", "bytes": 536870912 },
+            "source": { "file": "deploy/prod/cache.yaml", "line": 12 }
+          },
+          {
+            "environment": "staging",
+            "resource": "session-cache",
+            "maximum": { "state": "known", "bytes": 134217728 },
+            "source": { "file": "deploy/staging/cache.yaml", "line": 12 }
+          }
+        ],
+        "requirements": [
+          {
+            "environment": "prod",
+            "resource": "session-cache",
+            "budget": { "state": "known", "bytes": 268435456 },
+            "source": { "file": "budgets/prod/cache-budget.yaml", "line": 6 }
+          },
+          {
+            "environment": "staging",
+            "resource": "session-cache",
+            "budget": { "state": "known", "bytes": 268435456 },
+            "source": { "file": "budgets/staging/cache-budget.yaml", "line": 6 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-prod-revision",
+      "description": "Corrected revision bringing prod session-cache back within its explicit byte budget.",
+      "input": {
+        "declarations": [
+          {
+            "environment": "prod",
+            "resource": "session-cache",
+            "maximum": { "state": "known", "bytes": 201326592 },
+            "source": { "file": "deploy/prod/cache.yaml", "line": 12 }
+          },
+          {
+            "environment": "staging",
+            "resource": "session-cache",
+            "maximum": { "state": "known", "bytes": 134217728 },
+            "source": { "file": "deploy/staging/cache.yaml", "line": 12 }
+          }
+        ],
+        "requirements": [
+          {
+            "environment": "prod",
+            "resource": "session-cache",
+            "budget": { "state": "known", "bytes": 268435456 },
+            "source": { "file": "budgets/prod/cache-budget.yaml", "line": 6 }
+          },
+          {
+            "environment": "staging",
+            "resource": "session-cache",
+            "budget": { "state": "known", "bytes": 268435456 },
+            "source": { "file": "budgets/staging/cache-budget.yaml", "line": 6 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "exact-boundary-bytes",
+      "description": "Declared cache limits equal their supplied byte budgets, including a zero-byte boundary.",
+      "input": {
+        "declarations": [
+          {
+            "environment": "prod",
+            "resource": "edge-cache",
+            "maximum": { "state": "known", "bytes": 268435456 },
+            "source": { "file": "deploy/prod/edge-cache.yaml", "line": 8 }
+          },
+          {
+            "environment": "staging",
+            "resource": "zero-cache",
+            "maximum": { "state": "known", "bytes": 0 },
+            "source": { "file": "deploy/staging/zero-cache.yaml", "line": 4 }
+          }
+        ],
+        "requirements": [
+          {
+            "environment": "prod",
+            "resource": "edge-cache",
+            "budget": { "state": "known", "bytes": 268435456 },
+            "source": { "file": "budgets/prod/edge-budget.yaml", "line": 3 }
+          },
+          {
+            "environment": "staging",
+            "resource": "zero-cache",
+            "budget": { "state": "known", "bytes": 0 },
+            "source": { "file": "budgets/staging/zero-budget.yaml", "line": 3 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-declaration",
+      "description": "An explicit byte budget exists without a matching cache capacity declaration.",
+      "input": {
+        "declarations": [],
+        "requirements": [
+          {
+            "environment": "prod",
+            "resource": "token-cache",
+            "budget": { "state": "known", "bytes": 67108864 },
+            "source": { "file": "budgets/prod/token-budget.yaml", "line": 5 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "conflicting-budgets",
+      "description": "Conflicting byte budgets are supplied for the same environment and resource.",
+      "input": {
+        "declarations": [
+          {
+            "environment": "prod",
+            "resource": "query-cache",
+            "maximum": { "state": "known", "bytes": 134217728 },
+            "source": { "file": "deploy/prod/query-cache.yaml", "line": 10 }
+          }
+        ],
+        "requirements": [
+          {
+            "environment": "prod",
+            "resource": "query-cache",
+            "budget": { "state": "known", "bytes": 67108864 },
+            "source": { "file": "budgets/prod/query-budget-a.yaml", "line": 14 }
+          },
+          {
+            "environment": "prod",
+            "resource": "query-cache",
+            "budget": { "state": "known", "bytes": 134217728 },
+            "source": { "file": "budgets/prod/query-budget-b.yaml", "line": 9 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-limit",
+      "description": "A declared cache limit is unknown and must not be compared as zero.",
+      "input": {
+        "declarations": [
+          {
+            "environment": "prod",
+            "resource": "media-cache",
+            "maximum": { "state": "unknown" },
+            "source": { "file": "deploy/prod/media-cache.yaml", "line": 7 }
+          }
+        ],
+        "requirements": [
+          {
+            "environment": "prod",
+            "resource": "media-cache",
+            "budget": { "state": "known", "bytes": 536870912 },
+            "source": { "file": "budgets/prod/media-budget.yaml", "line": 4 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "multi-resource-excess",
+      "description": "One-byte excess in prod while eu-prod is exact boundary and staging is strictly within budget.",
+      "input": {
+        "declarations": [
+          {
+            "environment": "prod",
+            "resource": "catalog-cache",
+            "maximum": { "state": "known", "bytes": 1073741825 },
+            "source": { "file": "deploy/prod/catalog-cache.yaml", "line": 15 }
+          },
+          {
+            "environment": "eu-prod",
+            "resource": "catalog-cache",
+            "maximum": { "state": "known", "bytes": 1073741824 },
+            "source": { "file": "deploy/eu-prod/catalog-cache.yaml", "line": 15 }
+          },
+          {
+            "environment": "staging",
+            "resource": "catalog-cache",
+            "maximum": { "state": "known", "bytes": 536870912 },
+            "source": { "file": "deploy/staging/catalog-cache.yaml", "line": 15 }
+          }
+        ],
+        "requirements": [
+          {
+            "environment": "prod",
+            "resource": "catalog-cache",
+            "budget": { "state": "known", "bytes": 1073741824 },
+            "source": { "file": "budgets/prod/catalog-budget.yaml", "line": 8 }
+          },
+          {
+            "environment": "eu-prod",
+            "resource": "catalog-cache",
+            "budget": { "state": "known", "bytes": 1073741824 },
+            "source": { "file": "budgets/eu-prod/catalog-budget.yaml", "line": 8 }
+          },
+          {
+            "environment": "staging",
+            "resource": "catalog-cache",
+            "budget": { "state": "known", "bytes": 1073741824 },
+            "source": { "file": "budgets/staging/catalog-budget.yaml", "line": 8 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "independent-clean-change",
+      "description": "Independent clean change where distinct resources remain strictly within explicit byte budgets.",
+      "input": {
+        "declarations": [
+          {
+            "environment": "prod",
+            "resource": "feature-flag-cache",
+            "maximum": { "state": "known", "bytes": 16777216 },
+            "source": { "file": "deploy/prod/feature-flag-cache.yaml", "line": 9 }
+          },
+          {
+            "environment": "staging",
+            "resource": "avatar-cache",
+            "maximum": { "state": "known", "bytes": 67108864 },
+            "source": { "file": "deploy/staging/avatar-cache.yaml", "line": 11 }
+          }
+        ],
+        "requirements": [
+          {
+            "environment": "prod",
+            "resource": "feature-flag-cache",
+            "budget": { "state": "known", "bytes": 33554432 },
+            "source": { "file": "budgets/prod/feature-flag-budget.yaml", "line": 5 }
+          },
+          {
+            "environment": "staging",
+            "resource": "avatar-cache",
+            "budget": { "state": "known", "bytes": 134217728 },
+            "source": { "file": "budgets/staging/avatar-budget.yaml", "line": 5 }
+          }
+        ]
+      }
+    }
+  ]
+}

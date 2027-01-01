@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "one-sided-seed",
+      "description": "A new pair is introduced when only the first endpoint intersects changed lines.",
+      "base": { "complete": true, "pairs": [] },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "seed-a", "path": "src/a.ts", "start": 10, "end": 14 },
+            "second": { "id": "seed-b", "path": "src/b.ts", "start": 30, "end": 34 }
+          }
+        ]
+      },
+      "changedFiles": [{ "path": "src/a.ts", "lines": [{ "start": 12, "end": 12 }] }],
+      "expected": [
+        {
+          "first": {
+            "id": "seed-a",
+            "path": "src/a.ts",
+            "start": 10,
+            "end": 14,
+            "overlapsChangedLines": true
+          },
+          "second": {
+            "id": "seed-b",
+            "path": "src/b.ts",
+            "start": 30,
+            "end": 34,
+            "overlapsChangedLines": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "shared-block-pairs",
+      "description": "Two new pairs share one block; changed-line attribution is evaluated independently on each endpoint.",
+      "base": { "complete": true, "pairs": [] },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "shared-a", "path": "src/shared.ts", "start": 20, "end": 24 },
+            "second": { "id": "shared-b", "path": "src/b.ts", "start": 40, "end": 44 }
+          },
+          {
+            "first": { "id": "shared-a", "path": "src/shared.ts", "start": 20, "end": 24 },
+            "second": { "id": "shared-c", "path": "src/c.ts", "start": 60, "end": 64 }
+          }
+        ]
+      },
+      "changedFiles": [
+        { "path": "src/shared.ts", "lines": [{ "start": 21, "end": 21 }] },
+        { "path": "src/c.ts", "lines": [{ "start": 63, "end": 63 }] }
+      ],
+      "expected": [
+        {
+          "first": {
+            "id": "shared-a",
+            "path": "src/shared.ts",
+            "start": 20,
+            "end": 24,
+            "overlapsChangedLines": true
+          },
+          "second": {
+            "id": "shared-b",
+            "path": "src/b.ts",
+            "start": 40,
+            "end": 44,
+            "overlapsChangedLines": false
+          }
+        },
+        {
+          "first": {
+            "id": "shared-a",
+            "path": "src/shared.ts",
+            "start": 20,
+            "end": 24,
+            "overlapsChangedLines": true
+          },
+          "second": {
+            "id": "shared-c",
+            "path": "src/c.ts",
+            "start": 60,
+            "end": 64,
+            "overlapsChangedLines": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "existing-pair-moves",
+      "description": "A known pair remains clean when both block ranges move in the head inventory.",
+      "base": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "move-a", "path": "src/a.ts", "start": 1, "end": 4 },
+            "second": { "id": "move-b", "path": "src/b.ts", "start": 8, "end": 11 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "move-a", "path": "src/a.ts", "start": 101, "end": 104 },
+            "second": { "id": "move-b", "path": "src/b.ts", "start": 208, "end": 211 }
+          }
+        ]
+      },
+      "changedFiles": [{ "path": "src/a.ts", "lines": [{ "start": 102, "end": 103 }] }],
+      "expected": []
+    },
+    {
+      "id": "swapped-endpoint-order",
+      "description": "Reversed endpoints retain the same exact pair identity and do not create a regression.",
+      "base": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "swap-a", "path": "src/a.ts", "start": 2, "end": 5 },
+            "second": { "id": "swap-b", "path": "src/b.ts", "start": 7, "end": 10 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "swap-b", "path": "src/b.ts", "start": 7, "end": 10 },
+            "second": { "id": "swap-a", "path": "src/a.ts", "start": 2, "end": 5 }
+          }
+        ]
+      },
+      "changedFiles": [{ "path": "src/a.ts", "lines": [{ "start": 3, "end": 4 }] }],
+      "expected": []
+    },
+    {
+      "id": "corrected-follow-up",
+      "description": "A corrected follow-up with only the preexisting pair produces no new duplicate observation.",
+      "base": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "fix-a", "path": "src/a.ts", "start": 1, "end": 3 },
+            "second": { "id": "fix-b", "path": "src/b.ts", "start": 5, "end": 7 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "fix-a", "path": "src/a.ts", "start": 20, "end": 22 },
+            "second": { "id": "fix-b", "path": "src/b.ts", "start": 30, "end": 32 }
+          }
+        ]
+      },
+      "changedFiles": [{ "path": "src/a.ts", "lines": [{ "start": 20, "end": 22 }] }],
+      "expected": []
+    },
+    {
+      "id": "changed-lines-alone",
+      "description": "Changed lines without any observed pair do not imply a duplicate regression.",
+      "base": { "complete": true, "pairs": [] },
+      "head": { "complete": true, "pairs": [] },
+      "changedFiles": [{ "path": "src/a.ts", "lines": [{ "start": 1, "end": 80 }] }],
+      "expected": []
+    },
+    {
+      "id": "ambiguous-identities",
+      "description": "Conflicting coordinates for a stable block identity make this inventory unassessable.",
+      "base": { "complete": true, "pairs": [] },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "ambiguous-a", "path": "src/a.ts", "start": 10, "end": 12 },
+            "second": { "id": "ambiguous-b", "path": "src/b.ts", "start": 20, "end": 22 }
+          },
+          {
+            "first": { "id": "ambiguous-a", "path": "src/a.ts", "start": 90, "end": 92 },
+            "second": { "id": "ambiguous-c", "path": "src/c.ts", "start": 30, "end": 32 }
+          }
+        ]
+      },
+      "changedFiles": [{ "path": "src/a.ts", "lines": [{ "start": 10, "end": 12 }] }],
+      "expected": [],
+      "unassessable": "ambiguous_block_identity"
+    },
+    {
+      "id": "partial-inventory",
+      "description": "A partial head inventory is unassessable even when its observed lines look changed.",
+      "base": { "complete": true, "pairs": [] },
+      "head": {
+        "complete": false,
+        "pairs": [
+          {
+            "first": { "id": "partial-a", "path": "src/a.ts", "start": 10, "end": 12 },
+            "second": { "id": "partial-b", "path": "src/b.ts", "start": 20, "end": 22 }
+          }
+        ]
+      },
+      "changedFiles": [{ "path": "src/a.ts", "lines": [{ "start": 10, "end": 12 }] }],
+      "expected": [],
+      "unassessable": "incomplete_snapshot"
+    }
+  ]
+}
