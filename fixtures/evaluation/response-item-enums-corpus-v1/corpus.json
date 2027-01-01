@@ -1,0 +1,600 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "swap-number-and-string-across-statuses",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": [0, "1"] } }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": [0, 1] } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "Application/JSON": {
+                      "schema": { "type": "array", "items": { "enum": [1, 0] } }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["1", 0] } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "expanded-response-array-item-enum",
+            "path": "/job-codes",
+            "method": "get",
+            "status": "200",
+            "mediaType": "application/json",
+            "location": "items",
+            "addedValues": [1],
+            "addedCount": 1,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "expanded-response-array-item-enum",
+            "path": "/job-codes",
+            "method": "get",
+            "status": "202",
+            "mediaType": "application/json",
+            "location": "items",
+            "addedValues": ["1"],
+            "addedCount": 1,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "add-null-and-false-beside-strings",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["false", "null"] } }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["false", "null"] } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["false", "null"] } }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "array",
+                        "items": { "enum": ["false", false, "null", null] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "expanded-response-array-item-enum",
+            "path": "/job-codes",
+            "method": "get",
+            "status": "202",
+            "mediaType": "application/json",
+            "location": "items",
+            "addedValues": [null, false],
+            "addedCount": 2,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "exchange-members-at-constant-size",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["ready", "held"] } }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["ready", "held"] } }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["ready", "new"] } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/job-codes/preview": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Preview job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": [0, 3, "3"] } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["ready", "held"] } }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["ready", "new"] } }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["ready", "held"] } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/job-codes/preview": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Preview job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["1", 0, 1] } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "expanded-response-array-item-enum",
+            "path": "/job-codes",
+            "method": "post",
+            "status": "200",
+            "mediaType": "application/json",
+            "location": "items",
+            "addedValues": ["new"],
+            "addedCount": 1,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "expanded-response-array-item-enum",
+            "path": "/job-codes",
+            "method": "post",
+            "status": "202",
+            "mediaType": "application/json",
+            "location": "items",
+            "addedValues": ["held"],
+            "addedCount": 1,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "expanded-response-array-item-enum",
+            "path": "/job-codes/preview",
+            "method": "post",
+            "status": "200",
+            "mediaType": "application/json",
+            "location": "items",
+            "addedValues": [1, "1"],
+            "addedCount": 2,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "narrow-item-enums",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": [1, "1", false, null] } }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "array",
+                        "items": { "enum": ["false", false, "null", null] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["1", false] } }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["false", "null"] } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": { "status": "complete", "diagnostics": [] }
+    },
+    {
+      "id": "reorder-declarations-and-members",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": [1, "1", false, null] } }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["1", "false", true] } }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "array",
+                        "items": { "type": "string", "enum": ["held", "new"] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "array",
+                        "items": { "enum": ["new", "held"], "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "get": {
+              "responses": {
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": [true, "1", "false"] } }
+                    }
+                  }
+                },
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": [null, false, "1", 1] } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": { "status": "complete", "diagnostics": [] }
+    },
+    {
+      "id": "composed-items-in-head",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["ready"] } }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["held"] } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": ["ready", "new"] } }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "array",
+                        "items": {
+                          "oneOf": [
+                            { "type": "string", "enum": ["held"] },
+                            { "type": "integer", "enum": [1] }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": { "status": "inconclusive", "diagnostics": [{ "code": "inconclusive" }] }
+    },
+    {
+      "id": "referenced-items-in-base",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/paths/~1job-codes/get/responses/202/content/application~1json/schema/items"
+                        }
+                      }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": { "schema": { "type": "array", "items": { "enum": [0] } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Job codes", "version": "1" },
+        "paths": {
+          "/job-codes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": { "schema": { "type": "array", "items": { "enum": [0] } } }
+                  }
+                },
+                "202": {
+                  "description": "Job codes",
+                  "content": {
+                    "application/json": {
+                      "schema": { "type": "array", "items": { "enum": [0, 1] } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": { "status": "inconclusive", "diagnostics": [{ "code": "inconclusive" }] }
+    }
+  ]
+}
