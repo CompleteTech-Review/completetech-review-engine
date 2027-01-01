@@ -121,3 +121,25 @@ export function uniqueSeriesObservation(
   );
   return matches.length === 1 ? matches[0] : undefined;
 }
+
+export function hasMatchingSeriesEvidence(
+  left: SeriesObservation,
+  right: SeriesObservation,
+): boolean {
+  return (
+    left.findings === right.findings &&
+    left.accepted === right.accepted &&
+    left.rejected === right.rejected &&
+    left.undetermined === right.undetermined &&
+    left.precision === right.precision
+  );
+}
+
+export function uniqueMatchingSeriesObservation(
+  observations: readonly SeriesObservation[],
+  candidate: SeriesObservation,
+): SeriesObservation | undefined {
+  const match = uniqueSeriesObservation(observations, candidate);
+  if (!match || !hasMatchingSeriesEvidence(match, candidate)) return undefined;
+  return match;
+}
