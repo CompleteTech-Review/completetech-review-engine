@@ -1,0 +1,7 @@
+# Migration decimal default fit
+
+`analyzeMigrationDecimalDefaultFit` examines retained columns using the normalized identities and explicit precision and scale from the decimal capacity inventories. Callers classify each default as a bounded signed decimal literal, expression, or unknown. Only byte-for-byte unchanged literal strings on retained columns are evaluated; expression and unknown defaults are ignored.
+
+The helper strips leading integral zeros and trailing fractional zeros, then compares digit counts directly. It reports excess integral digits and nonzero fractional digits beyond scale as separate reasons. Newly incompatible defaults are separated from defaults that already failed the old capacity. Diagnostics include qualified column identities and migration source references, never literal contents.
+
+Both capacity inventories must be complete. Inputs are bounded, duplicate identities and malformed literals are rejected, and output provenance is `static_tool`. This performs no SQL parsing or execution and makes no database-specific rounding assumptions. The fixture test scores independent seeded and clean labels by qualified column and reason; its local precision and recall are 1.0, with one incomplete case tracked as uncertain. External evaluation floors remain open for the evaluation harness and owner to set. This standalone helper does not establish live DataGuard integration or migration safety.

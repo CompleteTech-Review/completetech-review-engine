@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-integral-overflow",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "billing",
+              "table": "entries",
+              "column": "amount",
+              "type": "fixed-decimal",
+              "precision": 9,
+              "scale": 3
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "billing",
+              "table": "entries",
+              "column": "amount",
+              "type": "fixed-decimal",
+              "precision": 6,
+              "scale": 1
+            }
+          ]
+        },
+        "beforeDefaults": [
+          {
+            "column": { "schema": "billing", "table": "entries", "column": "amount" },
+            "kind": "signed-decimal-literal",
+            "value": "123456.78"
+          }
+        ],
+        "afterDefaults": [
+          {
+            "column": { "schema": "billing", "table": "entries", "column": "amount" },
+            "kind": "signed-decimal-literal",
+            "value": "123456.78"
+          }
+        ],
+        "sources": [{ "path": "migrations/008.sql", "line": 17 }]
+      },
+      "expected": [
+        {
+          "column": { "schema": "billing", "table": "entries", "column": "amount" },
+          "reason": "excess-integral-digits"
+        },
+        {
+          "column": { "schema": "billing", "table": "entries", "column": "amount" },
+          "reason": "nonzero-fractional-digits-beyond-scale"
+        }
+      ]
+    },
+    {
+      "id": "seeded-fractional-overflow",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "billing",
+              "table": "entries",
+              "column": "tax",
+              "type": "fixed-decimal",
+              "precision": 7,
+              "scale": 4
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "billing",
+              "table": "entries",
+              "column": "tax",
+              "type": "fixed-decimal",
+              "precision": 7,
+              "scale": 2
+            }
+          ]
+        },
+        "beforeDefaults": [
+          {
+            "column": { "schema": "billing", "table": "entries", "column": "tax" },
+            "kind": "signed-decimal-literal",
+            "value": "-12.3456"
+          }
+        ],
+        "afterDefaults": [
+          {
+            "column": { "schema": "billing", "table": "entries", "column": "tax" },
+            "kind": "signed-decimal-literal",
+            "value": "-12.3456"
+          }
+        ],
+        "sources": [{ "path": "migrations/008.sql", "line": 17 }]
+      },
+      "expected": [
+        {
+          "column": { "schema": "billing", "table": "entries", "column": "tax" },
+          "reason": "nonzero-fractional-digits-beyond-scale"
+        }
+      ]
+    },
+    {
+      "id": "clean-zeroes-and-expression",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "billing",
+              "table": "entries",
+              "column": "zeroes",
+              "type": "fixed-decimal",
+              "precision": 6,
+              "scale": 3
+            },
+            {
+              "schema": "billing",
+              "table": "entries",
+              "column": "generated",
+              "type": "fixed-decimal",
+              "precision": 6,
+              "scale": 2
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "billing",
+              "table": "entries",
+              "column": "zeroes",
+              "type": "fixed-decimal",
+              "precision": 4,
+              "scale": 2
+            },
+            {
+              "schema": "billing",
+              "table": "entries",
+              "column": "generated",
+              "type": "fixed-decimal",
+              "precision": 3,
+              "scale": 1
+            }
+          ]
+        },
+        "beforeDefaults": [
+          {
+            "column": { "schema": "billing", "table": "entries", "column": "zeroes" },
+            "kind": "signed-decimal-literal",
+            "value": "+00012.34000"
+          },
+          {
+            "column": { "schema": "billing", "table": "entries", "column": "generated" },
+            "kind": "expression"
+          }
+        ],
+        "afterDefaults": [
+          {
+            "column": { "schema": "billing", "table": "entries", "column": "zeroes" },
+            "kind": "signed-decimal-literal",
+            "value": "+00012.34000"
+          },
+          {
+            "column": { "schema": "billing", "table": "entries", "column": "generated" },
+            "kind": "expression"
+          }
+        ],
+        "sources": [{ "path": "migrations/008.sql", "line": 17 }]
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-default-inventory",
+      "uncertain": true,
+      "input": {
+        "before": { "complete": false, "columns": [] },
+        "after": { "complete": true, "columns": [] },
+        "beforeDefaults": [],
+        "afterDefaults": [],
+        "sources": [{ "path": "migrations/009.sql", "line": 1 }]
+      },
+      "expected": []
+    }
+  ]
+}
