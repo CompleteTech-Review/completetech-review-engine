@@ -1,0 +1,537 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "self-loop-defect",
+      "label": "defect",
+      "input": {
+        "policies": [{ "policyId": "payments", "sharedBound": "not-established" }],
+        "routes": [
+          {
+            "policyId": "payments",
+            "handlerId": "charge",
+            "errorClass": "timeout",
+            "classification": "retryable",
+            "nextHandlerId": "charge",
+            "reclassifiesTo": "timeout",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-payments",
+              "revision": "rev-001",
+              "path": "src/handlers/charge.ts",
+              "line": 12
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checkerVersion": "1.0.0",
+        "evidenceLevel": "static_tool",
+        "cycles": [
+          {
+            "policyId": "payments",
+            "witness": ["charge:timeout", "charge:timeout"],
+            "sources": [
+              {
+                "repository": "synth-payments",
+                "revision": "rev-001",
+                "path": "src/handlers/charge.ts",
+                "line": 12
+              }
+            ]
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "multi-handler-cycle-with-acyclic-component",
+      "label": "defect",
+      "input": {
+        "policies": [{ "policyId": "orders", "sharedBound": "not-established" }],
+        "routes": [
+          {
+            "policyId": "orders",
+            "handlerId": "auth",
+            "errorClass": "expired",
+            "classification": "retryable",
+            "nextHandlerId": "refresh",
+            "reclassifiesTo": "token_error",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-orders",
+              "revision": "rev-002",
+              "path": "src/orders/auth.ts",
+              "line": 18
+            }
+          },
+          {
+            "policyId": "orders",
+            "handlerId": "refresh",
+            "errorClass": "token_error",
+            "classification": "retryable",
+            "nextHandlerId": "gateway",
+            "reclassifiesTo": "rate_limit",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-orders",
+              "revision": "rev-002",
+              "path": "src/orders/refresh.ts",
+              "line": 31
+            }
+          },
+          {
+            "policyId": "orders",
+            "handlerId": "gateway",
+            "errorClass": "rate_limit",
+            "classification": "retryable",
+            "nextHandlerId": "auth",
+            "reclassifiesTo": "expired",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-orders",
+              "revision": "rev-002",
+              "path": "src/orders/gateway.ts",
+              "line": 45
+            }
+          },
+          {
+            "policyId": "orders",
+            "handlerId": "audit",
+            "errorClass": "transient",
+            "classification": "retryable",
+            "nextHandlerId": "deadletter",
+            "reclassifiesTo": "permanent",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-orders",
+              "revision": "rev-002",
+              "path": "src/orders/audit.ts",
+              "line": 9
+            }
+          },
+          {
+            "policyId": "orders",
+            "handlerId": "deadletter",
+            "errorClass": "permanent",
+            "classification": "terminal",
+            "nextHandlerId": null,
+            "reclassifiesTo": null,
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-orders",
+              "revision": "rev-002",
+              "path": "src/orders/deadletter.ts",
+              "line": 22
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checkerVersion": "1.0.0",
+        "evidenceLevel": "static_tool",
+        "cycles": [
+          {
+            "policyId": "orders",
+            "witness": [
+              "auth:expired",
+              "refresh:token_error",
+              "gateway:rate_limit",
+              "auth:expired"
+            ],
+            "sources": [
+              {
+                "repository": "synth-orders",
+                "revision": "rev-002",
+                "path": "src/orders/auth.ts",
+                "line": 18
+              },
+              {
+                "repository": "synth-orders",
+                "revision": "rev-002",
+                "path": "src/orders/refresh.ts",
+                "line": 31
+              },
+              {
+                "repository": "synth-orders",
+                "revision": "rev-002",
+                "path": "src/orders/gateway.ts",
+                "line": 45
+              }
+            ]
+          }
+        ],
+        "diagnostics": [
+          {
+            "code": "terminal",
+            "policyId": "orders",
+            "handlerId": "audit",
+            "errorClass": "transient",
+            "source": {
+              "repository": "synth-orders",
+              "revision": "rev-002",
+              "path": "src/orders/audit.ts",
+              "line": 9
+            },
+            "message": "The route reaches a terminal error classification.",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "terminal",
+            "policyId": "orders",
+            "handlerId": "deadletter",
+            "errorClass": "permanent",
+            "source": {
+              "repository": "synth-orders",
+              "revision": "rev-002",
+              "path": "src/orders/deadletter.ts",
+              "line": 22
+            },
+            "message": "Terminal classification ends this route.",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "repeated-error-labels-distinct-edges",
+      "label": "defect",
+      "input": {
+        "policies": [{ "policyId": "webhooks", "sharedBound": "not-established" }],
+        "routes": [
+          {
+            "policyId": "webhooks",
+            "handlerId": "dispatch:edge",
+            "errorClass": "retry",
+            "classification": "retryable",
+            "nextHandlerId": "dispatch",
+            "reclassifiesTo": "edge:retry",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-webhooks",
+              "revision": "rev-003",
+              "path": "src/webhooks/edge.ts",
+              "line": 14
+            }
+          },
+          {
+            "policyId": "webhooks",
+            "handlerId": "dispatch",
+            "errorClass": "edge:retry",
+            "classification": "retryable",
+            "nextHandlerId": "dispatch:edge",
+            "reclassifiesTo": "retry",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-webhooks",
+              "revision": "rev-003",
+              "path": "src/webhooks/dispatch.ts",
+              "line": 28
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checkerVersion": "1.0.0",
+        "evidenceLevel": "static_tool",
+        "cycles": [
+          {
+            "policyId": "webhooks",
+            "witness": ["dispatch:edge:retry", "dispatch:edge:retry", "dispatch:edge:retry"],
+            "sources": [
+              {
+                "repository": "synth-webhooks",
+                "revision": "rev-003",
+                "path": "src/webhooks/dispatch.ts",
+                "line": 28
+              },
+              {
+                "repository": "synth-webhooks",
+                "revision": "rev-003",
+                "path": "src/webhooks/edge.ts",
+                "line": 14
+              }
+            ]
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "reversed-input-order-cycle",
+      "label": "defect",
+      "input": {
+        "policies": [{ "policyId": "billing", "sharedBound": "not-established" }],
+        "routes": [
+          {
+            "policyId": "billing",
+            "handlerId": "step-c",
+            "errorClass": "timeout",
+            "classification": "retryable",
+            "nextHandlerId": "step-a",
+            "reclassifiesTo": "conflict",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-billing",
+              "revision": "rev-004",
+              "path": "src/billing/step-c.ts",
+              "line": 30
+            }
+          },
+          {
+            "policyId": "billing",
+            "handlerId": "step-b",
+            "errorClass": "throttle",
+            "classification": "retryable",
+            "nextHandlerId": "step-c",
+            "reclassifiesTo": "timeout",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-billing",
+              "revision": "rev-004",
+              "path": "src/billing/step-b.ts",
+              "line": 20
+            }
+          },
+          {
+            "policyId": "billing",
+            "handlerId": "step-a",
+            "errorClass": "conflict",
+            "classification": "retryable",
+            "nextHandlerId": "step-b",
+            "reclassifiesTo": "throttle",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-billing",
+              "revision": "rev-004",
+              "path": "src/billing/step-a.ts",
+              "line": 10
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checkerVersion": "1.0.0",
+        "evidenceLevel": "static_tool",
+        "cycles": [
+          {
+            "policyId": "billing",
+            "witness": ["step-a:conflict", "step-b:throttle", "step-c:timeout", "step-a:conflict"],
+            "sources": [
+              {
+                "repository": "synth-billing",
+                "revision": "rev-004",
+                "path": "src/billing/step-a.ts",
+                "line": 10
+              },
+              {
+                "repository": "synth-billing",
+                "revision": "rev-004",
+                "path": "src/billing/step-b.ts",
+                "line": 20
+              },
+              {
+                "repository": "synth-billing",
+                "revision": "rev-004",
+                "path": "src/billing/step-c.ts",
+                "line": 30
+              }
+            ]
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "converging-branches-clean",
+      "label": "clean",
+      "input": {
+        "policies": [{ "policyId": "notifications", "sharedBound": "not-established" }],
+        "routes": [
+          {
+            "policyId": "notifications",
+            "handlerId": "email",
+            "errorClass": "timeout",
+            "classification": "retryable",
+            "nextHandlerId": "fallback",
+            "reclassifiesTo": "exhausted",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-notify",
+              "revision": "rev-005",
+              "path": "src/notify/email.ts",
+              "line": 15
+            }
+          },
+          {
+            "policyId": "notifications",
+            "handlerId": "sms",
+            "errorClass": "timeout",
+            "classification": "retryable",
+            "nextHandlerId": "fallback",
+            "reclassifiesTo": "exhausted",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-notify",
+              "revision": "rev-005",
+              "path": "src/notify/sms.ts",
+              "line": 19
+            }
+          },
+          {
+            "policyId": "notifications",
+            "handlerId": "fallback",
+            "errorClass": "exhausted",
+            "classification": "terminal",
+            "nextHandlerId": null,
+            "reclassifiesTo": null,
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-notify",
+              "revision": "rev-005",
+              "path": "src/notify/fallback.ts",
+              "line": 7
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checkerVersion": "1.0.0",
+        "evidenceLevel": "static_tool",
+        "cycles": [],
+        "diagnostics": [
+          {
+            "code": "terminal",
+            "policyId": "notifications",
+            "handlerId": "email",
+            "errorClass": "timeout",
+            "source": {
+              "repository": "synth-notify",
+              "revision": "rev-005",
+              "path": "src/notify/email.ts",
+              "line": 15
+            },
+            "message": "The route reaches a terminal error classification.",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "terminal",
+            "policyId": "notifications",
+            "handlerId": "fallback",
+            "errorClass": "exhausted",
+            "source": {
+              "repository": "synth-notify",
+              "revision": "rev-005",
+              "path": "src/notify/fallback.ts",
+              "line": 7
+            },
+            "message": "Terminal classification ends this route.",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "terminal",
+            "policyId": "notifications",
+            "handlerId": "sms",
+            "errorClass": "timeout",
+            "source": {
+              "repository": "synth-notify",
+              "revision": "rev-005",
+              "path": "src/notify/sms.ts",
+              "line": 19
+            },
+            "message": "The route reaches a terminal error classification.",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sibling-handler-cycle-wrong-witness-guard",
+      "label": "defect",
+      "input": {
+        "policies": [{ "policyId": "sync", "sharedBound": "not-established" }],
+        "routes": [
+          {
+            "policyId": "sync",
+            "handlerId": "primary",
+            "errorClass": "timeout",
+            "classification": "retryable",
+            "nextHandlerId": null,
+            "reclassifiesTo": null,
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-sync",
+              "revision": "rev-006",
+              "path": "src/sync/primary.ts",
+              "line": 11
+            }
+          },
+          {
+            "policyId": "sync",
+            "handlerId": "sibling",
+            "errorClass": "timeout",
+            "classification": "retryable",
+            "nextHandlerId": "sibling",
+            "reclassifiesTo": "timeout",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-sync",
+              "revision": "rev-006",
+              "path": "src/sync/sibling.ts",
+              "line": 44
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checkerVersion": "1.0.0",
+        "evidenceLevel": "static_tool",
+        "cycles": [
+          {
+            "policyId": "sync",
+            "witness": ["sibling:timeout", "sibling:timeout"],
+            "sources": [
+              {
+                "repository": "synth-sync",
+                "revision": "rev-006",
+                "path": "src/sync/sibling.ts",
+                "line": 44
+              }
+            ]
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "bounded-policy-clean",
+      "label": "clean",
+      "input": {
+        "policies": [{ "policyId": "ledger", "sharedBound": "established" }],
+        "routes": [
+          {
+            "policyId": "ledger",
+            "handlerId": "post",
+            "errorClass": "busy",
+            "classification": "retryable",
+            "nextHandlerId": "post",
+            "reclassifiesTo": "busy",
+            "counterBehavior": "reset",
+            "source": {
+              "repository": "synth-ledger",
+              "revision": "rev-007",
+              "path": "src/ledger/post.ts",
+              "line": 25
+            }
+          }
+        ]
+      },
+      "expected": {
+        "checkerVersion": "1.0.0",
+        "evidenceLevel": "static_tool",
+        "cycles": [],
+        "diagnostics": []
+      }
+    }
+  ]
+}
