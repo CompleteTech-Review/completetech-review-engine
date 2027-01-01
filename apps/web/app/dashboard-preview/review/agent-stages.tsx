@@ -62,25 +62,31 @@ type TimelineEntry = {
 
 /** Keep one live region mounted, even when the list is empty. */
 export function TimelineStatus({ entries }: { entries: readonly TimelineEntry[] }) {
-  const previous = useRef<Map<string, readonly string[]> | null>(null);
+  const previous = useRef<Map<string, { label: string; results: readonly string[] }> | null>(null);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
     const before = previous.current;
-    const current = new Map(entries.map(({ id, results }) => [id, results]));
+    const current = new Map(entries.map(({ id, label, results }) => [id, { label, results }]));
     previous.current = current;
     if (!before) return;
 
     const changes: string[] = [];
     for (const { id, label, results } of entries) {
-      const prior = before.get(id) ?? [];
+      const priorEntry = before.get(id);
+      const prior = priorEntry?.label === label ? priorEntry.results : [];
       const added = results.filter((result) => !prior.includes(result));
       if (added.length) changes.push(`${label} — ${added.join(', ')}.`);
     }
     if (changes.length) {
       setMessage(changes.join(' '));
     } else if (
-      [...before].some(([id, results]) => results.length > (current.get(id)?.length ?? 0))
+      [...before].some(([id, { label, results }]) => {
+        const next = current.get(id);
+        return (
+          results.length > 0 && (next?.label !== label || next.results.length < results.length)
+        );
+      })
     ) {
       // Clear withdrawn results so reporting the same value again changes the text.
       setMessage('');
@@ -103,6 +109,7 @@ const dollars = new Intl.NumberFormat('en-US', {
 
 function stepResults(step: ModelStep) {
   const results: string[] = [];
+  if (step.contextMode) results.push(`Context mode ${step.contextMode}`);
   if (step.findingCount !== null && step.findingCount !== undefined) {
     results.push(`Findings ${step.findingCount}`);
   }

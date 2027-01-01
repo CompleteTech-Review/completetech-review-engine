@@ -170,7 +170,7 @@ it('keeps the region mounted from an empty timeline and distinguishes zero from 
   const [, timeline] = statuses();
   const step = { id: 'one', model: 'Atlas', contextMode: 'Full', vote: null };
   await render(view([step]));
-  expect(timeline?.textContent).toBe('');
+  expect(timeline?.textContent).toBe('Quality, Atlas (one) — Context mode Full.');
   await render(view([{ ...step, findingCount: 0, elapsedMs: 0, costUsd: 0 }]));
   expect(statuses()[1]).toBe(timeline);
   expect(timeline?.textContent).toBe(
@@ -182,7 +182,7 @@ it('keeps the region mounted from an empty timeline and distinguishes zero from 
       { ...step, findingCount: 0, elapsedMs: 0, costUsd: 0 },
     ]),
   );
-  expect(timeline?.textContent).toBe('Quality, Atlas (two) — Vote Agree.');
+  expect(timeline?.textContent).toBe('Quality, Atlas (two) — Context mode Full, Vote Agree.');
   await audit();
 });
 
