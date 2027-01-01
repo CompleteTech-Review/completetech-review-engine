@@ -1,0 +1,408 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "direct-volume-conflict",
+      "input": {
+        "chart": { "name": "payments-api", "version": "1.2.0" },
+        "renderRevision": "rev-1",
+        "completeness": "complete",
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "payments",
+            "source": { "templatePath": "templates/deployment.yaml", "documentIndex": 0 },
+            "volumes": [
+              {
+                "volumeName": "app-config",
+                "volumeKind": "configMap",
+                "sources": [
+                  {
+                    "sourceKind": "configMap",
+                    "sourceIndex": 0,
+                    "configMapName": "api-config",
+                    "items": [
+                      { "key": "primary.conf", "path": "app.conf" },
+                      { "key": "secondary.conf", "path": "app.conf" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "chart": { "name": "payments-api", "version": "1.2.0" },
+        "renderRevision": "rev-1",
+        "completeness": "complete",
+        "status": "complete",
+        "truncated": false,
+        "conflicts": [
+          {
+            "code": "configmap-key-path-conflict",
+            "scope": "direct-volume",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "api",
+              "namespace": "payments",
+              "source": { "templatePath": "templates/deployment.yaml", "documentIndex": 0 }
+            },
+            "volumeName": "app-config",
+            "volumeKind": "configMap",
+            "path": "app.conf",
+            "entries": [
+              {
+                "sourceKind": "configMap",
+                "sourceIndex": 0,
+                "configMapName": "api-config",
+                "key": "primary.conf",
+                "optional": false
+              },
+              {
+                "sourceKind": "configMap",
+                "sourceIndex": 0,
+                "configMapName": "api-config",
+                "key": "secondary.conf",
+                "optional": false
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "projectedSourceOverlaps": [],
+        "unfilteredSources": [],
+        "diagnostics": [],
+        "evidenceCeiling": "static_tool"
+      }
+    },
+    {
+      "id": "sibling-workload-isolation",
+      "input": {
+        "chart": { "name": "payments-suite", "version": "1.4.0" },
+        "renderRevision": "rev-2",
+        "completeness": "complete",
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "payments",
+            "source": { "templatePath": "templates/api-deployment.yaml", "documentIndex": 0 },
+            "volumes": [
+              {
+                "volumeName": "app-config",
+                "volumeKind": "configMap",
+                "sources": [
+                  {
+                    "sourceKind": "configMap",
+                    "sourceIndex": 0,
+                    "configMapName": "api-config",
+                    "items": [
+                      { "key": "a.conf", "path": "app.conf" },
+                      { "key": "b.conf", "path": "app.conf" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "worker",
+            "namespace": "payments",
+            "source": { "templatePath": "templates/worker-deployment.yaml", "documentIndex": 0 },
+            "volumes": [
+              {
+                "volumeName": "app-config",
+                "volumeKind": "configMap",
+                "sources": [
+                  {
+                    "sourceKind": "configMap",
+                    "sourceIndex": 0,
+                    "configMapName": "worker-config",
+                    "items": [{ "key": "worker.conf", "path": "app.conf" }]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "chart": { "name": "payments-suite", "version": "1.4.0" },
+        "renderRevision": "rev-2",
+        "completeness": "complete",
+        "status": "complete",
+        "truncated": false,
+        "conflicts": [
+          {
+            "code": "configmap-key-path-conflict",
+            "scope": "direct-volume",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "api",
+              "namespace": "payments",
+              "source": { "templatePath": "templates/api-deployment.yaml", "documentIndex": 0 }
+            },
+            "volumeName": "app-config",
+            "volumeKind": "configMap",
+            "path": "app.conf",
+            "entries": [
+              {
+                "sourceKind": "configMap",
+                "sourceIndex": 0,
+                "configMapName": "api-config",
+                "key": "a.conf",
+                "optional": false
+              },
+              {
+                "sourceKind": "configMap",
+                "sourceIndex": 0,
+                "configMapName": "api-config",
+                "key": "b.conf",
+                "optional": false
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "projectedSourceOverlaps": [],
+        "unfilteredSources": [],
+        "diagnostics": [],
+        "evidenceCeiling": "static_tool"
+      }
+    },
+    {
+      "id": "projected-source-conflict",
+      "input": {
+        "chart": { "name": "data-migrate", "version": "0.9.0" },
+        "renderRevision": "rev-3",
+        "completeness": "complete",
+        "workloads": [
+          {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "name": "migrate",
+            "namespace": "jobs",
+            "source": { "templatePath": "templates/migrate.yaml", "documentIndex": 0 },
+            "volumes": [
+              {
+                "volumeName": "job-config",
+                "volumeKind": "projected",
+                "sources": [
+                  {
+                    "sourceKind": "projectedConfigMap",
+                    "sourceIndex": 0,
+                    "configMapName": "migrate-settings",
+                    "optional": true,
+                    "items": [
+                      { "key": "legacy.json", "path": "runtime.json" },
+                      { "key": "next.json", "path": "runtime.json" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "chart": { "name": "data-migrate", "version": "0.9.0" },
+        "renderRevision": "rev-3",
+        "completeness": "complete",
+        "status": "complete",
+        "truncated": false,
+        "conflicts": [
+          {
+            "code": "configmap-key-path-conflict",
+            "scope": "projected-source",
+            "workload": {
+              "apiVersion": "batch/v1",
+              "kind": "Job",
+              "name": "migrate",
+              "namespace": "jobs",
+              "source": { "templatePath": "templates/migrate.yaml", "documentIndex": 0 }
+            },
+            "volumeName": "job-config",
+            "volumeKind": "projected",
+            "path": "runtime.json",
+            "entries": [
+              {
+                "sourceKind": "projectedConfigMap",
+                "sourceIndex": 0,
+                "configMapName": "migrate-settings",
+                "key": "legacy.json",
+                "optional": true
+              },
+              {
+                "sourceKind": "projectedConfigMap",
+                "sourceIndex": 0,
+                "configMapName": "migrate-settings",
+                "key": "next.json",
+                "optional": true
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "projectedSourceOverlaps": [],
+        "unfilteredSources": [],
+        "diagnostics": [],
+        "evidenceCeiling": "static_tool"
+      }
+    },
+    {
+      "id": "separate-directories-clean",
+      "input": {
+        "chart": { "name": "web-frontend", "version": "2.0.0" },
+        "renderRevision": "rev-4",
+        "completeness": "complete",
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "web",
+            "namespace": "frontend",
+            "source": { "templatePath": "templates/web.yaml", "documentIndex": 0 },
+            "volumes": [
+              {
+                "volumeName": "web-config",
+                "volumeKind": "configMap",
+                "sources": [
+                  {
+                    "sourceKind": "configMap",
+                    "sourceIndex": 0,
+                    "configMapName": "web-settings",
+                    "items": [
+                      { "key": "primary.conf", "path": "dir-a/app.conf" },
+                      { "key": "secondary.conf", "path": "dir-b/app.conf" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "chart": { "name": "web-frontend", "version": "2.0.0" },
+        "renderRevision": "rev-4",
+        "completeness": "complete",
+        "status": "complete",
+        "truncated": false,
+        "conflicts": [],
+        "projectedSourceOverlaps": [],
+        "unfilteredSources": [],
+        "diagnostics": [],
+        "evidenceCeiling": "static_tool"
+      }
+    },
+    {
+      "id": "repeated-identical-mapping-clean",
+      "input": {
+        "chart": { "name": "platform-cache", "version": "1.0.3" },
+        "renderRevision": "rev-5",
+        "completeness": "complete",
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "name": "cache",
+            "namespace": "platform",
+            "source": { "templatePath": "templates/cache.yaml", "documentIndex": 0 },
+            "volumes": [
+              {
+                "volumeName": "cache-config",
+                "volumeKind": "configMap",
+                "sources": [
+                  {
+                    "sourceKind": "configMap",
+                    "sourceIndex": 0,
+                    "configMapName": "cache-settings",
+                    "items": [
+                      { "key": "app.conf", "path": "config/app.conf" },
+                      { "key": "app.conf", "path": "config/app.conf" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "chart": { "name": "platform-cache", "version": "1.0.3" },
+        "renderRevision": "rev-5",
+        "completeness": "complete",
+        "status": "complete",
+        "truncated": false,
+        "conflicts": [],
+        "projectedSourceOverlaps": [],
+        "unfilteredSources": [],
+        "diagnostics": [],
+        "evidenceCeiling": "static_tool"
+      }
+    },
+    {
+      "id": "separate-volumes-same-workload-clean",
+      "input": {
+        "chart": { "name": "edge-gateway", "version": "3.1.0" },
+        "renderRevision": "rev-6",
+        "completeness": "complete",
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "gateway",
+            "namespace": "edge",
+            "source": { "templatePath": "templates/gateway.yaml", "documentIndex": 0 },
+            "volumes": [
+              {
+                "volumeName": "primary-config",
+                "volumeKind": "configMap",
+                "sources": [
+                  {
+                    "sourceKind": "configMap",
+                    "sourceIndex": 0,
+                    "configMapName": "gateway-primary",
+                    "items": [{ "key": "primary.conf", "path": "app.conf" }]
+                  }
+                ]
+              },
+              {
+                "volumeName": "secondary-config",
+                "volumeKind": "configMap",
+                "sources": [
+                  {
+                    "sourceKind": "configMap",
+                    "sourceIndex": 0,
+                    "configMapName": "gateway-secondary",
+                    "items": [{ "key": "secondary.conf", "path": "app.conf" }]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "chart": { "name": "edge-gateway", "version": "3.1.0" },
+        "renderRevision": "rev-6",
+        "completeness": "complete",
+        "status": "complete",
+        "truncated": false,
+        "conflicts": [],
+        "projectedSourceOverlaps": [],
+        "unfilteredSources": [],
+        "diagnostics": [],
+        "evidenceCeiling": "static_tool"
+      }
+    }
+  ]
+}
