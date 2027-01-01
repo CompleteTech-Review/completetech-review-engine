@@ -1,0 +1,397 @@
+{
+  "version": 1,
+  "provenance": {
+    "status": "executed",
+    "tool": "accessfirst-normalizer",
+    "toolVersion": "1.0.0"
+  },
+  "mappings": {
+    "version": "accessfirst-map-1",
+    "rules": [
+      {
+        "tool": "accessfirst-normalizer",
+        "toolVersion": "1.0.0",
+        "rule": "aria-hidden-focus",
+        "findingType": "aria",
+        "wcag": ["4.1.2"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "explicit-false",
+      "path": "src/Profile.tsx",
+      "from": "toolbar",
+      "to": "drawer",
+      "wrapper": "false",
+      "focusability": "focusable",
+      "base": [
+        {
+          "status": "clean",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Profile.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          }
+        }
+      ],
+      "head": [
+        {
+          "status": "violation",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Profile.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          },
+          "hidingAncestorId": "drawer",
+          "hidingAncestorIds": ["drawer"],
+          "rule": "aria-hidden-focus",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": {
+            "source": "static_tool",
+            "tier": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "nested-scopes",
+      "path": "src/Editor.tsx",
+      "from": "toolbar",
+      "to": "panel",
+      "wrapper": "false",
+      "focusability": "focusable",
+      "secondButton": true,
+      "visibleTwin": true,
+      "base": [
+        {
+          "status": "clean",
+          "treeScope": "page",
+          "nodeId": "reset",
+          "location": {
+            "path": "src/Editor.tsx",
+            "line": 20,
+            "column": 21,
+            "endLine": 20,
+            "endColumn": 35
+          }
+        },
+        {
+          "status": "clean",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Editor.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          }
+        },
+        {
+          "status": "clean",
+          "treeScope": "preview",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Editor.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          }
+        }
+      ],
+      "head": [
+        {
+          "status": "violation",
+          "treeScope": "page",
+          "nodeId": "reset",
+          "location": {
+            "path": "src/Editor.tsx",
+            "line": 20,
+            "column": 21,
+            "endLine": 20,
+            "endColumn": 35
+          },
+          "hidingAncestorId": "panel",
+          "hidingAncestorIds": ["panel", "drawer"],
+          "rule": "aria-hidden-focus",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": {
+            "source": "static_tool",
+            "tier": 0
+          }
+        },
+        {
+          "status": "violation",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Editor.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          },
+          "hidingAncestorId": "panel",
+          "hidingAncestorIds": ["panel", "drawer"],
+          "rule": "aria-hidden-focus",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": {
+            "source": "static_tool",
+            "tier": 0
+          }
+        },
+        {
+          "status": "clean",
+          "treeScope": "preview",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Editor.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          }
+        }
+      ]
+    },
+    {
+      "id": "restore-visible",
+      "path": "src/Settings.tsx",
+      "from": "panel",
+      "to": "toolbar",
+      "wrapper": "unset",
+      "focusability": "focusable",
+      "base": [
+        {
+          "status": "violation",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Settings.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          },
+          "hidingAncestorId": "panel",
+          "hidingAncestorIds": ["panel", "drawer"],
+          "rule": "aria-hidden-focus",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": {
+            "source": "static_tool",
+            "tier": 0
+          }
+        }
+      ],
+      "head": [
+        {
+          "status": "clean",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Settings.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          }
+        }
+      ]
+    },
+    {
+      "id": "visible-sibling",
+      "path": "src/Footer.tsx",
+      "from": "toolbar",
+      "to": "root",
+      "wrapper": "unset",
+      "focusability": "focusable",
+      "base": [
+        {
+          "status": "clean",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Footer.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          }
+        }
+      ],
+      "head": [
+        {
+          "status": "clean",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Footer.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          }
+        }
+      ]
+    },
+    {
+      "id": "unmapped-version",
+      "path": "src/Account.tsx",
+      "from": "root",
+      "to": "drawer",
+      "wrapper": "unset",
+      "focusability": "focusable",
+      "toolVersion": "1.0.1",
+      "base": [
+        {
+          "status": "clean",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Account.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          }
+        }
+      ],
+      "head": [
+        {
+          "status": "violation",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Account.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          },
+          "hidingAncestorId": "drawer",
+          "hidingAncestorIds": ["drawer"],
+          "rule": "aria-hidden-focus",
+          "mapping": "unmapped",
+          "wcag": [],
+          "evidenceLevel": "static_tool",
+          "evidence": {
+            "source": "static_tool",
+            "tier": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "uncertain-focus",
+      "path": "src/Custom.tsx",
+      "from": "toolbar",
+      "to": "drawer",
+      "wrapper": "unset",
+      "focusability": "uncertain",
+      "base": [
+        {
+          "status": "inconclusive",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Custom.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          },
+          "reason": "uncertain_focusability",
+          "evidenceLevel": "static_tool",
+          "evidence": {
+            "source": "static_tool",
+            "tier": 0
+          }
+        }
+      ],
+      "head": [
+        {
+          "status": "inconclusive",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Custom.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          },
+          "reason": "uncertain_focusability",
+          "evidenceLevel": "static_tool",
+          "evidence": {
+            "source": "static_tool",
+            "tier": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "dynamic-ancestor",
+      "path": "src/Conditional.tsx",
+      "from": "root",
+      "to": "conditional",
+      "wrapper": "unset",
+      "focusability": "focusable",
+      "base": [
+        {
+          "status": "clean",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Conditional.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          }
+        }
+      ],
+      "head": [
+        {
+          "status": "inconclusive",
+          "treeScope": "page",
+          "nodeId": "save",
+          "location": {
+            "path": "src/Conditional.tsx",
+            "line": 20,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 18
+          },
+          "reason": "dynamic_ancestry",
+          "evidenceLevel": "static_tool",
+          "evidence": {
+            "source": "static_tool",
+            "tier": 0
+          }
+        }
+      ]
+    }
+  ]
+}
