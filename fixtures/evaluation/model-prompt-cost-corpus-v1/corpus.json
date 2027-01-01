@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "model-prompt-cost-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Fictional offline prompt revision cost arithmetic using supplied token counts and fictional pinned rates. No prompt tokenization, provider calls, or real price estimates.",
+  "rates": [
+    {
+      "model": "fictional-model-a",
+      "revision": "fictional-rate-a-v1",
+      "currency": "USD",
+      "tokensPerRate": "1000",
+      "inputMinor": "2",
+      "outputMinor": "8"
+    },
+    {
+      "model": "fictional-model-b",
+      "revision": "fictional-rate-b-v1",
+      "currency": "EUR",
+      "tokensPerRate": "1000",
+      "inputMinor": "5",
+      "outputMinor": "20"
+    }
+  ],
+  "cases": [
+    {
+      "id": "input-growth-outweighs-output-reduction",
+      "prompts": [
+        {
+          "promptId": "summary-main",
+          "beforeRevision": "summary-v1",
+          "afterRevision": "summary-v2",
+          "model": "fictional-model-a",
+          "pricingRevision": "fictional-rate-a-v1",
+          "before": { "input": "100", "output": "100" },
+          "after": { "input": "200", "output": "90" }
+        }
+      ],
+      "labels": [
+        {
+          "promptId": "summary-main",
+          "beforeRevision": "summary-v1",
+          "afterRevision": "summary-v2",
+          "model": "fictional-model-a",
+          "pricingRevision": "fictional-rate-a-v1",
+          "currency": "USD",
+          "denominator": "1000",
+          "added": { "inputTokens": "100", "outputTokens": "0", "minorNumerator": "200" },
+          "reduced": { "inputTokens": "0", "outputTokens": "10", "minorNumerator": "80" },
+          "netIncreaseNumerator": "120"
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "opposite-changes-exactly-offset",
+      "prompts": [
+        {
+          "promptId": "offset-case",
+          "beforeRevision": "offset-v4",
+          "afterRevision": "offset-v5",
+          "model": "fictional-model-a",
+          "pricingRevision": "fictional-rate-a-v1",
+          "before": { "input": "300", "output": "100" },
+          "after": { "input": "340", "output": "90" }
+        }
+      ],
+      "labels": [],
+      "unavailable": []
+    },
+    {
+      "id": "different-model-pin-prices",
+      "prompts": [
+        {
+          "promptId": "translation-a",
+          "beforeRevision": "translation-v1",
+          "afterRevision": "translation-v2",
+          "model": "fictional-model-a",
+          "pricingRevision": "fictional-rate-a-v1",
+          "before": { "input": "100", "output": "100" },
+          "after": { "input": "110", "output": "102" }
+        },
+        {
+          "promptId": "translation-b",
+          "beforeRevision": "translation-v1",
+          "afterRevision": "translation-v2",
+          "model": "fictional-model-b",
+          "pricingRevision": "fictional-rate-b-v1",
+          "before": { "input": "100", "output": "100" },
+          "after": { "input": "110", "output": "102" }
+        }
+      ],
+      "labels": [
+        {
+          "promptId": "translation-a",
+          "beforeRevision": "translation-v1",
+          "afterRevision": "translation-v2",
+          "model": "fictional-model-a",
+          "pricingRevision": "fictional-rate-a-v1",
+          "currency": "USD",
+          "denominator": "1000",
+          "added": { "inputTokens": "10", "outputTokens": "2", "minorNumerator": "36" },
+          "reduced": { "inputTokens": "0", "outputTokens": "0", "minorNumerator": "0" },
+          "netIncreaseNumerator": "36"
+        },
+        {
+          "promptId": "translation-b",
+          "beforeRevision": "translation-v1",
+          "afterRevision": "translation-v2",
+          "model": "fictional-model-b",
+          "pricingRevision": "fictional-rate-b-v1",
+          "currency": "EUR",
+          "denominator": "1000",
+          "added": { "inputTokens": "10", "outputTokens": "2", "minorNumerator": "90" },
+          "reduced": { "inputTokens": "0", "outputTokens": "0", "minorNumerator": "0" },
+          "netIncreaseNumerator": "90"
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "same-logical-prompt-across-consecutive-revisions",
+      "prompts": [
+        {
+          "promptId": "draft-v1-to-v2",
+          "beforeRevision": "draft-v1",
+          "afterRevision": "draft-v2",
+          "model": "fictional-model-a",
+          "pricingRevision": "fictional-rate-a-v1",
+          "before": { "input": "50", "output": "20" },
+          "after": { "input": "60", "output": "20" }
+        },
+        {
+          "promptId": "draft-v2-to-v3",
+          "beforeRevision": "draft-v2",
+          "afterRevision": "draft-v3",
+          "model": "fictional-model-a",
+          "pricingRevision": "fictional-rate-a-v1",
+          "before": { "input": "60", "output": "20" },
+          "after": { "input": "70", "output": "20" }
+        }
+      ],
+      "labels": [
+        {
+          "promptId": "draft-v1-to-v2",
+          "beforeRevision": "draft-v1",
+          "afterRevision": "draft-v2",
+          "model": "fictional-model-a",
+          "pricingRevision": "fictional-rate-a-v1",
+          "currency": "USD",
+          "denominator": "1000",
+          "added": { "inputTokens": "10", "outputTokens": "0", "minorNumerator": "20" },
+          "reduced": { "inputTokens": "0", "outputTokens": "0", "minorNumerator": "0" },
+          "netIncreaseNumerator": "20"
+        },
+        {
+          "promptId": "draft-v2-to-v3",
+          "beforeRevision": "draft-v2",
+          "afterRevision": "draft-v3",
+          "model": "fictional-model-a",
+          "pricingRevision": "fictional-rate-a-v1",
+          "currency": "USD",
+          "denominator": "1000",
+          "added": { "inputTokens": "10", "outputTokens": "0", "minorNumerator": "20" },
+          "reduced": { "inputTokens": "0", "outputTokens": "0", "minorNumerator": "0" },
+          "netIncreaseNumerator": "20"
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "unavailable-rate",
+      "prompts": [
+        {
+          "promptId": "unpriced-prompt",
+          "beforeRevision": "unpriced-v1",
+          "afterRevision": "unpriced-v2",
+          "model": "fictional-model-unpriced",
+          "pricingRevision": "fictional-rate-missing",
+          "before": { "input": "10", "output": "5" },
+          "after": { "input": "20", "output": "5" }
+        }
+      ],
+      "labels": [],
+      "unavailable": [
+        {
+          "promptId": "unpriced-prompt",
+          "beforeRevision": "unpriced-v1",
+          "afterRevision": "unpriced-v2",
+          "model": "fictional-model-unpriced",
+          "pricingRevision": "fictional-rate-missing"
+        }
+      ]
+    }
+  ],
+  "unsupportedRepeatedIdentity": {
+    "promptId": "same-id",
+    "pairs": [
+      {
+        "beforeRevision": "repeat-v1",
+        "afterRevision": "repeat-v2",
+        "model": "fictional-model-a",
+        "pricingRevision": "fictional-rate-a-v1",
+        "before": { "input": "1", "output": "1" },
+        "after": { "input": "2", "output": "1" }
+      },
+      {
+        "beforeRevision": "repeat-v2",
+        "afterRevision": "repeat-v3",
+        "model": "fictional-model-a",
+        "pricingRevision": "fictional-rate-a-v1",
+        "before": { "input": "2", "output": "1" },
+        "after": { "input": "3", "output": "1" }
+      }
+    ]
+  }
+}
