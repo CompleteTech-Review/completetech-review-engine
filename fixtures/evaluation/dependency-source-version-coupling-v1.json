@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "dependency-source-version-coupling-v1",
+  "cases": [
+    {
+      "id": "two-source-swap",
+      "base": [
+        { "manifest": "a/lock", "source": "alpha", "version": "1" },
+        { "manifest": "b/lock", "source": "beta", "version": "2" }
+      ],
+      "changes": [
+        { "manifest": "a/lock", "action": "removed", "source": "alpha", "version": "1" },
+        { "manifest": "a/lock", "action": "added", "source": "alpha", "version": "2" },
+        { "manifest": "b/lock", "action": "removed", "source": "beta", "version": "2" },
+        { "manifest": "b/lock", "action": "added", "source": "beta", "version": "1" }
+      ],
+      "expectedGroups": [
+        {
+          "ecosystem": "npm",
+          "packageName": "lib",
+          "removed": [
+            { "manifest": "a/lock", "source": "alpha", "version": "1" },
+            { "manifest": "b/lock", "source": "beta", "version": "2" }
+          ],
+          "added": [
+            { "manifest": "a/lock", "source": "alpha", "version": "2" },
+            { "manifest": "b/lock", "source": "beta", "version": "1" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "three-way-rotation",
+      "base": [
+        { "manifest": "a/lock", "source": "alpha", "version": "1" },
+        { "manifest": "b/lock", "source": "beta", "version": "2" },
+        { "manifest": "c/lock", "source": "gamma", "version": "3" }
+      ],
+      "changes": [
+        { "manifest": "a/lock", "action": "removed", "source": "alpha", "version": "1" },
+        { "manifest": "a/lock", "action": "added", "source": "alpha", "version": "2" },
+        { "manifest": "b/lock", "action": "removed", "source": "beta", "version": "2" },
+        { "manifest": "b/lock", "action": "added", "source": "beta", "version": "3" },
+        { "manifest": "c/lock", "action": "removed", "source": "gamma", "version": "3" },
+        { "manifest": "c/lock", "action": "added", "source": "gamma", "version": "1" }
+      ],
+      "expectedGroups": [
+        {
+          "ecosystem": "npm",
+          "packageName": "lib",
+          "removed": [
+            { "manifest": "a/lock", "source": "alpha", "version": "1" },
+            { "manifest": "b/lock", "source": "beta", "version": "2" },
+            { "manifest": "c/lock", "source": "gamma", "version": "3" }
+          ],
+          "added": [
+            { "manifest": "a/lock", "source": "alpha", "version": "2" },
+            { "manifest": "b/lock", "source": "beta", "version": "3" },
+            { "manifest": "c/lock", "source": "gamma", "version": "1" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unchanged-permutation",
+      "base": [
+        { "manifest": "a/lock", "source": "alpha", "version": "1" },
+        { "manifest": "b/lock", "source": "beta", "version": "2" }
+      ],
+      "changes": [],
+      "expectedGroups": []
+    },
+    {
+      "id": "ordinary-upgrade",
+      "base": [{ "manifest": "a/lock", "source": "alpha", "version": "1" }],
+      "changes": [
+        { "manifest": "a/lock", "action": "removed", "source": "alpha", "version": "1" },
+        { "manifest": "a/lock", "action": "added", "source": "alpha", "version": "2" }
+      ],
+      "expectedGroups": []
+    },
+    {
+      "id": "source-addition",
+      "base": [{ "manifest": "a/lock", "source": "alpha", "version": "1" }],
+      "changes": [{ "manifest": "b/lock", "action": "added", "source": "beta", "version": "1" }],
+      "expectedGroups": []
+    },
+    {
+      "id": "unrelated-manifest",
+      "base": [{ "manifest": "a/lock", "source": "alpha", "version": "1" }],
+      "changes": [
+        {
+          "manifest": "b/lock",
+          "action": "added",
+          "source": "beta",
+          "version": "1",
+          "packageName": "other"
+        }
+      ],
+      "expectedGroups": []
+    }
+  ]
+}
