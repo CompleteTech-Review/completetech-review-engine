@@ -158,6 +158,20 @@ trace second-stage failure, cancellation and timeout through the real sequence t
 the observed execution commit callback, verifying incomplete decisions, reason
 mapping, empty observations, omission of the first stage's publication, commit wait
 and rejection propagation, and a completed blocking control. The
+[first-stage stop through replay tests](../../apps/worker/test/first-stage-stop-through-replay.test.ts)
+follow first-stage timeout, failure and cancellation (including cancellation while
+cleanup is pending) through the real `createMockReviewExecutor` and
+`executeMockStageSequence` with controlled stage functions and an in-memory store
+double. They verify stage invocation counts, terminal reasons, incomplete decisions,
+absence of publication and observations, commit gating for successful completion,
+the distinction between a rejected commit and a replayable receipt, and a fresh
+successful run after failure. That store double is only an in-memory map keyed by
+tenant and run ID: it does not exercise PostgreSQL row locking, RLS or tenant-role
+privileges, input or configuration conflict detection, digest calculation,
+immutability triggers, transactional rollback, or statement/lock timeouts. Its
+controlled stage functions also do not exercise owned worker-thread termination,
+heap bounds or native cleanup rejections, which remain covered by the bounded stage
+and sequence cleanup suites. The
 [store tests](../../packages/db/test/review-execution-store.test.ts) retain replay,
 conflicting-input, concurrency and tenant-isolation coverage with PostgreSQL.
 Disposable PostgreSQL replay and isolation still require the owned fixture database
