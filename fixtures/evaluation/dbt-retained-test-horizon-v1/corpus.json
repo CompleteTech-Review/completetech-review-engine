@@ -1,0 +1,249 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-unit-normalization-and-identity-scoped-overlap",
+      "head": "seeded",
+      "before": {
+        "sources": [
+          {
+            "source_id": "source.analytics.events",
+            "retention": {
+              "count": 84,
+              "unit": "day"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "test_id": "test.events.accepted.before",
+            "check_id": "accepted_values:events.status",
+            "source_ids": ["source.analytics.events"],
+            "lookback": {
+              "count": 12,
+              "unit": "week"
+            },
+            "inherited_filter": "known"
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "source_id": "source.analytics.events",
+            "retention": {
+              "count": 12,
+              "unit": "week"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "test_id": "test.events.accepted.recent",
+            "check_id": "accepted_values:events.status",
+            "source_ids": ["source.analytics.events"],
+            "lookback": {
+              "count": 30,
+              "unit": "day"
+            },
+            "inherited_filter": "known"
+          },
+          {
+            "test_id": "test.events.accepted.overlap",
+            "check_id": "accepted_values:events.status",
+            "source_ids": ["source.analytics.events"],
+            "lookback": {
+              "count": 8,
+              "unit": "week"
+            },
+            "inherited_filter": "known"
+          },
+          {
+            "test_id": "test.events.unique.account_id",
+            "check_id": "unique:events.account_id",
+            "source_ids": ["source.analytics.events"],
+            "lookback": {
+              "count": 84,
+              "unit": "day"
+            },
+            "inherited_filter": "known"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "source_id": "source.analytics.events",
+          "check_id": "accepted_values:events.status",
+          "test_id": "test.events.accepted.overlap",
+          "newly_uncovered_minutes": 40320,
+          "before_covered_minutes": 120960,
+          "after_covered_minutes": 80640,
+          "retention_minutes": 120960,
+          "evidenceLevel": "model_inferred",
+          "code": "retention-window-uncovered"
+        }
+      ]
+    },
+    {
+      "id": "clean-retention-reduction-removes-gap",
+      "head": "clean",
+      "before": {
+        "sources": [
+          {
+            "source_id": "source.analytics.sessions",
+            "retention": {
+              "count": 90,
+              "unit": "day"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "test_id": "test.sessions.not_null.before",
+            "check_id": "not_null:sessions.session_id",
+            "source_ids": ["source.analytics.sessions"],
+            "lookback": {
+              "count": 90,
+              "unit": "day"
+            },
+            "inherited_filter": "known"
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "source_id": "source.analytics.sessions",
+            "retention": {
+              "count": 30,
+              "unit": "day"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "test_id": "test.sessions.not_null.after",
+            "check_id": "not_null:sessions.session_id",
+            "source_ids": ["source.analytics.sessions"],
+            "lookback": {
+              "count": 30,
+              "unit": "day"
+            },
+            "inherited_filter": "known"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "clean-unchanged-historical-shortfall",
+      "head": "clean",
+      "before": {
+        "sources": [
+          {
+            "source_id": "source.analytics.orders",
+            "retention": {
+              "count": 60,
+              "unit": "day"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "test_id": "test.orders.unique.before",
+            "check_id": "unique:orders.order_id",
+            "source_ids": ["source.analytics.orders"],
+            "lookback": {
+              "count": 30,
+              "unit": "day"
+            },
+            "inherited_filter": "known"
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "source_id": "source.analytics.orders",
+            "retention": {
+              "count": 60,
+              "unit": "day"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "test_id": "test.orders.unique.after",
+            "check_id": "unique:orders.order_id",
+            "source_ids": ["source.analytics.orders"],
+            "lookback": {
+              "count": 30,
+              "unit": "day"
+            },
+            "inherited_filter": "known"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "inconclusive-unknown-inherited-filter",
+      "head": "inconclusive",
+      "before": {
+        "sources": [
+          {
+            "source_id": "source.analytics.payments",
+            "retention": {
+              "count": 6,
+              "unit": "week"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "test_id": "test.payments.not_null.before",
+            "check_id": "not_null:payments.payment_id",
+            "source_ids": ["source.analytics.payments"],
+            "lookback": {
+              "count": 6,
+              "unit": "week"
+            },
+            "inherited_filter": "known"
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "source_id": "source.analytics.payments",
+            "retention": {
+              "count": 6,
+              "unit": "week"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "test_id": "test.payments.not_null.after",
+            "check_id": "not_null:payments.payment_id",
+            "source_ids": ["source.analytics.payments"],
+            "lookback": {
+              "count": 14,
+              "unit": "day"
+            },
+            "inherited_filter": "unknown"
+          }
+        ]
+      },
+      "expected": [],
+      "expectedDiagnostics": [
+        {
+          "code": "unknown-inherited-filter",
+          "source_id": "source.analytics.payments",
+          "test_id": "test.payments.not_null.after",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
