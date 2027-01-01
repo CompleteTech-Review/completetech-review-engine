@@ -13,6 +13,7 @@ import { createLocalSharedContext } from './shared-context.js';
 import { prepareReview } from './activities.js';
 import { createMockReviewExecutor, readMockWorkerConfiguration } from './mock-execution.js';
 import { readMockObservationConfiguration } from './mock-observation-config.js';
+import { resolveWorkerDatabaseReferences } from './database-references.js';
 
 /** Privileged operator entrypoint. Public requests cannot set its environment or arguments. */
 export async function runPersistedMockReview(
@@ -22,8 +23,17 @@ export async function runPersistedMockReview(
   sharedContext?: { readonly keys: KeyService; readonly expiresAt: string },
   instructionProfile?: { readonly baseConfigClient: Pick<BaseConfigClient, 'read'> },
 ): Promise<void> {
-  const configuration = readMockWorkerConfiguration(environment);
-  const observation = readMockObservationConfiguration(environment);
+  if (args.length === 1 && args[0] === '--help') {
+    process.stdout.write(
+      'Usage: execute:mock <run-uuid> <head-sha> <repository> <pr-number> --mock\n',
+    );
+    return;
+  }
+  const resolved = await resolveWorkerDatabaseReferences(environment, [
+    'CTR_MOCK_TENANT_DATABASE_URL',
+  ]);
+  const configuration = readMockWorkerConfiguration(resolved);
+  const observation = readMockObservationConfiguration(resolved);
   if (!configuration || args.length !== 5) {
     throw new Error(
       'Explicit mock configuration and run UUID, expected head, repository, PR number are required',

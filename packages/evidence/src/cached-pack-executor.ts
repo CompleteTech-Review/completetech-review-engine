@@ -40,7 +40,8 @@ export function createCachedToolPackExecutor({
     if (cached !== undefined) return { status: 'succeeded', report: cached };
 
     const result = await execute(input, signal);
-    if (check() || result.status !== 'succeeded') return { status: 'failed' };
+    if (check() || result.status !== 'succeeded')
+      return result.status === 'failed' ? result : { status: 'failed' };
     if (
       result.report instanceof Uint8Array &&
       result.report.byteLength > 0 &&

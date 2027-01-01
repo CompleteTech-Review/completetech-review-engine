@@ -1,0 +1,372 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "self-reference",
+      "description": "A token begins aliasing itself inside a complete theme.",
+      "category": "determinate",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.tokens.json",
+            "complete": true,
+            "tokens": [{ "key": "border.default" }, { "key": "border.focus" }]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "border.default" },
+              { "key": "border.focus", "alias": "border.focus" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-alias-cycle",
+          "theme": "light",
+          "themeFile": "themes/light.tokens.json",
+          "memberKeys": ["border.focus"],
+          "downstreamAliases": []
+        }
+      ],
+      "unknowns": []
+    },
+    {
+      "id": "longer-cycle",
+      "description": "Three tokens form a new closed alias loop.",
+      "category": "determinate",
+      "before": {
+        "themes": [
+          {
+            "name": "dark",
+            "file": "themes/dark.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "surface.primary" },
+              { "key": "surface.elevated" },
+              { "key": "surface.overlay" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "dark",
+            "file": "themes/dark.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "surface.primary", "alias": "surface.elevated" },
+              { "key": "surface.elevated", "alias": "surface.overlay" },
+              { "key": "surface.overlay", "alias": "surface.primary" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-alias-cycle",
+          "theme": "dark",
+          "themeFile": "themes/dark.tokens.json",
+          "memberKeys": ["surface.elevated", "surface.overlay", "surface.primary"],
+          "downstreamAliases": []
+        }
+      ],
+      "unknowns": []
+    },
+    {
+      "id": "chain-entering-cycle",
+      "description": "A multi-hop alias chain enters a new two-node cycle; upstream tokens must stay out of memberKeys.",
+      "category": "determinate",
+      "before": {
+        "themes": [
+          {
+            "name": "high-contrast",
+            "file": "themes/high-contrast.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "action.bg" },
+              { "key": "action.hover" },
+              { "key": "brand.base" },
+              { "key": "button.primary" },
+              { "key": "cta.fill" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "high-contrast",
+            "file": "themes/high-contrast.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "cta.fill", "alias": "button.primary" },
+              { "key": "button.primary", "alias": "action.hover" },
+              { "key": "action.hover", "alias": "action.bg" },
+              { "key": "action.bg", "alias": "brand.base" },
+              { "key": "brand.base", "alias": "action.bg" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-alias-cycle",
+          "theme": "high-contrast",
+          "themeFile": "themes/high-contrast.tokens.json",
+          "memberKeys": ["action.bg", "brand.base"],
+          "downstreamAliases": ["action.hover", "button.primary", "cta.fill"]
+        }
+      ],
+      "unknowns": []
+    },
+    {
+      "id": "existing-cycle-reordered-declarations",
+      "description": "An already-present cycle with reordered token declarations produces no new diagnostic.",
+      "category": "determinate",
+      "before": {
+        "themes": [
+          {
+            "name": "brand",
+            "file": "themes/brand.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "a", "alias": "b" },
+              { "key": "b", "alias": "c" },
+              { "key": "c", "alias": "a" },
+              { "key": "entry", "alias": "a" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "brand",
+            "file": "themes/brand.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "entry", "alias": "a" },
+              { "key": "c", "alias": "a" },
+              { "key": "b", "alias": "c" },
+              { "key": "a", "alias": "b" }
+            ]
+          }
+        ]
+      },
+      "expected": [],
+      "unknowns": []
+    },
+    {
+      "id": "reused-token-names-across-unrelated-themes",
+      "description": "Two unrelated themes share identical token names; only the theme that introduces a cycle is reported.",
+      "category": "determinate",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "accent" },
+              { "key": "accent.alt" },
+              { "key": "label", "alias": "accent" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "accent" },
+              { "key": "accent.alt" },
+              { "key": "label", "alias": "accent" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "accent", "alias": "accent.alt" },
+              { "key": "accent.alt", "alias": "accent" },
+              { "key": "label", "alias": "accent" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "accent", "alias": "accent.alt" },
+              { "key": "accent.alt" },
+              { "key": "label", "alias": "accent" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-alias-cycle",
+          "theme": "light",
+          "themeFile": "themes/light.tokens.json",
+          "memberKeys": ["accent", "accent.alt"],
+          "downstreamAliases": ["label"]
+        }
+      ],
+      "unknowns": []
+    },
+    {
+      "id": "repaired-cycle",
+      "description": "A cycle present in before is broken in after and produces no diagnostic.",
+      "category": "determinate",
+      "before": {
+        "themes": [
+          {
+            "name": "compact",
+            "file": "themes/compact.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "space.sm", "alias": "space.md" },
+              { "key": "space.md", "alias": "space.sm" },
+              { "key": "space.card", "alias": "space.sm" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "compact",
+            "file": "themes/compact.tokens.json",
+            "complete": true,
+            "tokens": [
+              { "key": "space.sm" },
+              { "key": "space.md", "alias": "space.sm" },
+              { "key": "space.card", "alias": "space.sm" }
+            ]
+          }
+        ]
+      },
+      "expected": [],
+      "unknowns": []
+    },
+    {
+      "id": "cross-theme-unresolved-alias",
+      "description": "Aliases targeting keys defined only in another theme remain unresolved and do not form a cycle.",
+      "category": "determinate",
+      "before": {
+        "themes": [
+          {
+            "name": "theme-a",
+            "file": "themes/theme-a.tokens.json",
+            "complete": true,
+            "tokens": [{ "key": "token.x" }]
+          },
+          {
+            "name": "theme-b",
+            "file": "themes/theme-b.tokens.json",
+            "complete": true,
+            "tokens": [{ "key": "token.y" }]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "theme-a",
+            "file": "themes/theme-a.tokens.json",
+            "complete": true,
+            "tokens": [{ "key": "token.x", "alias": "token.y" }]
+          },
+          {
+            "name": "theme-b",
+            "file": "themes/theme-b.tokens.json",
+            "complete": true,
+            "tokens": [{ "key": "token.y", "alias": "token.x" }]
+          }
+        ]
+      },
+      "expected": [],
+      "unknowns": []
+    },
+    {
+      "id": "incomplete-theme-inventories",
+      "description": "Incomplete inventories are reported as unknown rather than diagnosed, and never resolve aliases from another theme.",
+      "category": "unknown",
+      "before": {
+        "themes": [
+          {
+            "name": "partial-after",
+            "file": "themes/partial-after.tokens.json",
+            "complete": true,
+            "tokens": [{ "key": "token.a" }, { "key": "token.b" }]
+          },
+          {
+            "name": "partial-before",
+            "file": "themes/partial-before.tokens.json",
+            "complete": false,
+            "tokens": [{ "key": "token.a" }]
+          },
+          {
+            "name": "complete-sibling",
+            "file": "themes/complete-sibling.tokens.json",
+            "complete": true,
+            "tokens": [{ "key": "shared.base" }]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "partial-after",
+            "file": "themes/partial-after.tokens.json",
+            "complete": false,
+            "tokens": [
+              { "key": "token.a", "alias": "token.b" },
+              { "key": "token.b", "alias": "token.a" }
+            ]
+          },
+          {
+            "name": "partial-before",
+            "file": "themes/partial-before.tokens.json",
+            "complete": true,
+            "tokens": [{ "key": "token.a", "alias": "token.a" }]
+          },
+          {
+            "name": "complete-sibling",
+            "file": "themes/complete-sibling.tokens.json",
+            "complete": true,
+            "tokens": [{ "key": "shared.base", "alias": "token.a" }]
+          }
+        ]
+      },
+      "expected": [],
+      "unknowns": [
+        {
+          "theme": "partial-after",
+          "reason": "after-theme-incomplete",
+          "note": "The after revision marks this theme incomplete, so alias cycle status is unknown."
+        },
+        {
+          "theme": "partial-before",
+          "reason": "before-theme-incomplete",
+          "note": "The before revision marks this theme incomplete, so whether the cycle is new is unknown."
+        }
+      ]
+    }
+  ]
+}

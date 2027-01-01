@@ -7,6 +7,7 @@ import { createReferenceActivities } from './reference-activities.js';
 import { readReferenceWorkerConfiguration } from './reference-configuration.js';
 import { openTemporalHandoff } from './temporal-handoff.js';
 import { reconcileReviewTransports } from './review-transport-reconciler.js';
+import { resolveWorkerDatabaseReferences } from './database-references.js';
 
 /** Actual fixed-profile launcher with separate orchestration and activity queues. */
 export async function runReferenceWorker(
@@ -22,8 +23,11 @@ export async function runReferenceWorker(
     return;
   }
   if (args.length) throw new Error('Invalid local reference worker command');
-  const configuration = readReferenceWorkerConfiguration(environment);
-  const mock = readMockWorkerConfiguration(environment);
+  const resolved = await resolveWorkerDatabaseReferences(environment, [
+    'CTR_MOCK_TENANT_DATABASE_URL',
+  ]);
+  const configuration = readReferenceWorkerConfiguration(resolved);
+  const mock = readMockWorkerConfiguration(resolved);
   if (
     !mock ||
     mock.tenantId !== configuration.tenantId ||

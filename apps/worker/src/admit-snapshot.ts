@@ -25,6 +25,7 @@ import {
   type MockWorkerConfiguration,
 } from './mock-execution.js';
 import type { ReviewWorkflowResult } from './types.js';
+import { resolveWorkerDatabaseReferences } from './database-references.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
@@ -289,7 +290,20 @@ export async function runSnapshotAdmission(
   environment: NodeJS.ProcessEnv = process.env,
   signal?: AbortSignal,
 ): Promise<void> {
-  const configuration = readSnapshotAdmissionConfiguration(environment);
+  if (args.length === 1 && args[0] === '--help') {
+    process.stdout.write(
+      'Usage: admit:snapshot <review|planner> <repository-uuid> <pr-number> <head-sha> <admit|execute-mock>\n',
+    );
+    return;
+  }
+  const requestedAction = args[4];
+  const resolved = await resolveWorkerDatabaseReferences(
+    environment,
+    requestedAction === 'execute-mock'
+      ? ['CTR_SNAPSHOT_TENANT_DATABASE_URL', 'CTR_MOCK_TENANT_DATABASE_URL']
+      : ['CTR_SNAPSHOT_TENANT_DATABASE_URL'],
+  );
+  const configuration = readSnapshotAdmissionConfiguration(resolved);
   const [app, repositoryId, number, expectedHeadSha, action] = [...args];
   if (
     args.length !== 5 ||
@@ -302,7 +316,7 @@ export async function runSnapshotAdmission(
   )
     throw new SnapshotAdmissionRuntimeError('input');
   const request = input({ app, repositoryId, pullNumber: Number(number), expectedHeadSha });
-  const mock = action === 'execute-mock' ? readMockWorkerConfiguration(environment) : undefined;
+  const mock = action === 'execute-mock' ? readMockWorkerConfiguration(resolved) : undefined;
   if (
     action === 'execute-mock' &&
     (!mock ||

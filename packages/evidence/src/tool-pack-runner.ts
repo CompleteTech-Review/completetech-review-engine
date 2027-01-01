@@ -49,7 +49,7 @@ export interface ToolPackPorts {
         /** Trusted absolute checkout path for this invocation, independent of report content. */
         readonly repositoryRoot?: string;
       }
-    | { readonly status: 'failed' }
+    | { readonly status: 'failed'; readonly reason?: string }
   >;
   ingest: EvidenceRuntime['ingest'];
 }
