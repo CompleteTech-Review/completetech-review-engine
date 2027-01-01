@@ -164,25 +164,55 @@ function nextCursor(link: string | null): string | undefined {
   return cursor;
 }
 
-async function body(response: Response): Promise<unknown> {
+function throwIfStopped(signal: AbortSignal, isTimedOut: () => boolean): void {
+  if (isTimedOut()) throw new DeliveryError('timeout');
+  if (signal.aborted) throw new DeliveryError('cancelled');
+}
+
+async function body(
+  response: Response,
+  signal: AbortSignal,
+  isTimedOut: () => boolean,
+): Promise<unknown> {
+  throwIfStopped(signal, isTimedOut);
   if (!response.body) throw new DeliveryError('response');
   const reader = response.body.getReader();
+  let cancelPromise: Promise<void> | undefined;
+  const cancelReader = () => (cancelPromise ??= reader.cancel().catch(() => {}));
+  let rejectAbort: ((reason: DeliveryError) => void) | undefined;
+  const aborted = new Promise<never>((_resolve, reject) => {
+    rejectAbort = reject;
+  });
+  aborted.catch(() => {});
+  const onAbort = () => {
+    void cancelReader();
+    rejectAbort?.(new DeliveryError(isTimedOut() ? 'timeout' : 'cancelled'));
+  };
+  signal.addEventListener('abort', onAbort, { once: true });
   const chunks: Uint8Array[] = [];
   let size = 0;
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      throwIfStopped(signal, isTimedOut);
+      const readPromise = reader.read();
+      readPromise.catch(() => {});
+      const { done, value } = await Promise.race([readPromise, aborted]);
+      throwIfStopped(signal, isTimedOut);
       if (done) break;
       size += value.length;
       if (size > limit) throw new DeliveryError('response');
       chunks.push(value);
     }
-    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+    const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+    throwIfStopped(signal, isTimedOut);
+    return parsed;
   } catch (error) {
+    throwIfStopped(signal, isTimedOut);
     if (error instanceof DeliveryError) throw error;
     throw new DeliveryError('response');
   } finally {
-    await reader.cancel().catch(() => {});
+    signal.removeEventListener('abort', onAbort);
+    await cancelReader();
   }
 }
 
@@ -230,6 +260,7 @@ async function execute(
   if (signal?.aborted) throw new DeliveryError('cancelled');
   signal?.addEventListener('abort', abort, { once: true });
   let timedOut = false;
+  const isTimedOut = () => timedOut;
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
@@ -240,6 +271,7 @@ async function execute(
     let cursor: string | undefined;
     let complete = true;
     for (let page = 0; page < 3; page++) {
+      throwIfStopped(controller.signal, isTimedOut);
       const url = new URL(endpoint);
       url.searchParams.set('per_page', '100');
       if (cursor) url.searchParams.set('cursor', cursor);
@@ -254,21 +286,27 @@ async function execute(
           'X-GitHub-Api-Version': '2026-03-10',
         },
       });
+      if (timedOut || controller.signal.aborted) {
+        await response.body?.cancel().catch(() => {});
+        throw new DeliveryError(timedOut ? 'timeout' : 'cancelled');
+      }
       if (response.status !== 200) {
         await response.body?.cancel().catch(() => {});
         throw new DeliveryError('http', response.status);
       }
-      deliveries.push(...metadata(await body(response)));
+      deliveries.push(...metadata(await body(response, controller.signal, isTimedOut)));
+      throwIfStopped(controller.signal, isTimedOut);
       cursor = nextCursor(response.headers.get('link'));
       if (!cursor) break;
       if (seen.has(cursor)) throw new DeliveryError('response');
       seen.add(cursor);
       if (page === 2) complete = false;
+      throwIfStopped(controller.signal, isTimedOut);
     }
+    throwIfStopped(controller.signal, isTimedOut);
     return { deliveries, complete };
   } catch (error) {
-    if (timedOut) throw new DeliveryError('timeout');
-    if (signal?.aborted) throw new DeliveryError('cancelled');
+    throwIfStopped(controller.signal, isTimedOut);
     if (error instanceof DeliveryError) throw error;
     throw new DeliveryError('transport');
   } finally {
