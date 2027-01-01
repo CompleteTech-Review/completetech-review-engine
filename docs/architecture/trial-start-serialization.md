@@ -8,12 +8,16 @@ transactions sharing a customer/product scope or a request identity, enforce glo
 request identity uniqueness, and make history include starts recorded inside that
 scope. Request lookup must see records across all scopes.
 
-The request identity is bound to the accepted start record. A retry reads history
-and the request record in the transaction, validates that the record still appears
-in the history with its original scope and installation, then returns its original
-start and end dates. It never writes a second start or recomputes the dates from the
-retry instant, including when the retry clock is behind the accepted start. Reuse
-with conflicting scope or installation details is rejected.
+The request identity is bound to the accepted start record. A retry reads and
+snapshots the verified history before calling `findRequest`, snapshots the returned
+request record, validates that the returned `requestId`, customer, product and
+installation match the original request, and validates that the record still appears
+in the captured history with its original scope, installation and fourteen-day
+interval. It then returns its original start and end dates without writing a second
+start or recomputing the dates from the retry instant, including when the retry clock
+is behind the accepted start. Mutations to a reused history buffer during
+`findRequest` cannot alter validation. Reuse with conflicting request ID, scope or
+installation details is rejected.
 Incomplete or unverified history, ambiguous history, and any prior customer/product
 trial prevent a new start, including after cancellation, conversion, expiry or
 reinstallation.
