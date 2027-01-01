@@ -119,14 +119,14 @@ export function assessRaceWatchFindings<T extends RaceWatchPairFinding>(
   )
     throw new NormalizationError('invalid_input');
 
-  const fingerprints = new Set<string>();
+  const findingsByFingerprint = new Map<string, string>();
   for (const finding of findings) {
     if (
       !finding ||
       typeof finding.fingerprint !== 'string' ||
       !finding.fingerprint.trim() ||
       finding.fingerprint.length > 1024 ||
-      fingerprints.has(finding.fingerprint) ||
+      findingsByFingerprint.has(finding.fingerprint) ||
       finding.headSha !== scope.headSha ||
       !levels.includes(finding.evidenceLevel) ||
       !Array.isArray(finding.accesses) ||
@@ -134,7 +134,7 @@ export function assessRaceWatchFindings<T extends RaceWatchPairFinding>(
       !finding.accesses.every(validAccess)
     )
       throw new NormalizationError('invalid_input');
-    fingerprints.add(finding.fingerprint);
+    findingsByFingerprint.set(finding.fingerprint, pairKey(finding.accesses));
   }
 
   const reproduced = new Set<string>();
@@ -168,6 +168,8 @@ export function assessRaceWatchFindings<T extends RaceWatchPairFinding>(
         reported.accesses.length !== 2
       )
         continue;
+      const expectedPairKey = findingsByFingerprint.get(reported.fingerprint);
+      if (expectedPairKey === undefined || reproduced.has(reported.fingerprint)) continue;
       const mapped = reported.accesses.map(
         (access: {
           readonly source: string;
@@ -191,9 +193,7 @@ export function assessRaceWatchFindings<T extends RaceWatchPairFinding>(
       );
       if (!mapped[0] || !mapped[1]) continue;
       const pair = mapped as [RaceWatchMappedAccess, RaceWatchMappedAccess];
-      const associated = findings.find((finding) => finding.fingerprint === reported.fingerprint);
-      if (associated && pairKey(associated.accesses) === pairKey(pair))
-        reproduced.add(associated.fingerprint);
+      if (expectedPairKey === pairKey(pair)) reproduced.add(reported.fingerprint);
     }
   }
 
