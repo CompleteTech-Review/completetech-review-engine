@@ -1,0 +1,9 @@
+# Migration view source type narrowing
+
+`compareMigrationViewSourceTypeNarrowing` is an internal, offline comparison of caller-normalized source integer types and view outputs. It reports a retained output only when the view and output identities, ordinal, direct source column, and explicit integer cast remain unchanged, and the source column's permitted integer range grows beyond that cast.
+
+The helper uses `BigInt` for exact signed and unsigned 8, 16, 32, and 64 bit endpoints. A finding contains the newly uncovered portions of the after-source range: values outside the cast that were not already permitted by the before-source type. Thus a pre-existing mismatch is not repeated, and widening the cast alongside the source type suppresses the finding. Lower and upper intervals are returned independently when both sides cross. This is static type-range evidence; it does not inspect stored values or execute SQL.
+
+Both snapshots and every view projection must be marked complete. Each source column must have a unique exact `(schema, table, column)` identity and explicit integer signedness and width. A candidate output must have a unique name and ordinal, a stable direct source identity, and the same explicit integer cast on both sides. Computed or unresolved origins, implicit or unknown casts, missing source type evidence, changed outputs, and changed casts are ignored. Duplicate view identities, duplicate source identities, malformed identities, and ambiguous output identities are rejected.
+
+Limits are 1,000 views per snapshot, 1,000 columns per view, and 10,000 source columns per snapshot. Identifiers are limited to 256 characters and source paths to 512 characters. Diagnostics sort by view schema, view name, ordinal, output, and source identity. Provenance caps the evidence level at `static_tool`; it makes no claim that a tool ran, that rows contain any reported values, or that a migration will fail at runtime.
