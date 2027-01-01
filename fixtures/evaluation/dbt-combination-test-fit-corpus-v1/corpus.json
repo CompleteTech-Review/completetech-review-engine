@@ -1,0 +1,501 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "stale-combination",
+      "input": {
+        "base": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id"]
+            }
+          ]
+        },
+        "head": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id", "line_id"]
+            }
+          ]
+        },
+        "baseTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.orders_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "tenant_id"]
+            }
+          ]
+        },
+        "headTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.orders_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "tenant_id"]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "model_id": "model.shop.orders",
+          "base_columns": ["order_id", "tenant_id"],
+          "head_columns": ["line_id", "order_id", "tenant_id"],
+          "base_test_ids": ["test.shop.orders_key"],
+          "head_test_ids": [],
+          "code": "key-test-coverage-lost",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "updated-replacement",
+      "input": {
+        "base": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id"]
+            }
+          ]
+        },
+        "head": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id", "line_id"]
+            }
+          ]
+        },
+        "baseTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.orders_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "tenant_id"]
+            }
+          ]
+        },
+        "headTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.order_lines_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "line_id", "tenant_id"]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "order-only",
+      "input": {
+        "base": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id"]
+            }
+          ]
+        },
+        "head": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["order_id", "tenant_id"]
+            }
+          ]
+        },
+        "baseTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.orders_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "tenant_id"]
+            }
+          ]
+        },
+        "headTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.orders_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "tenant_id"]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "repeated-components",
+      "input": {
+        "base": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id"]
+            }
+          ]
+        },
+        "head": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id", "tenant_id"]
+            }
+          ]
+        },
+        "baseTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.orders_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "tenant_id"]
+            }
+          ]
+        },
+        "headTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.orders_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "order_id", "tenant_id"]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "two-partial-combinations",
+      "input": {
+        "base": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id"]
+            }
+          ]
+        },
+        "head": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id", "line_id"]
+            }
+          ]
+        },
+        "baseTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.orders_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "tenant_id"]
+            }
+          ]
+        },
+        "headTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.tenant_orders",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["tenant_id", "order_id"]
+            },
+            {
+              "test_id": "test.shop.order_lines",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "line_id"]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "model_id": "model.shop.orders",
+          "base_columns": ["order_id", "tenant_id"],
+          "head_columns": ["line_id", "order_id", "tenant_id"],
+          "base_test_ids": ["test.shop.orders_key"],
+          "head_test_ids": [],
+          "code": "key-test-coverage-lost",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "only-one-model-covered",
+      "input": {
+        "base": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id"]
+            },
+            {
+              "unique_id": "model.archive.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id"]
+            }
+          ]
+        },
+        "head": {
+          "models": [
+            {
+              "unique_id": "model.archive.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id", "line_id"]
+            },
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id", "line_id"]
+            }
+          ]
+        },
+        "baseTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.orders_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "tenant_id"]
+            },
+            {
+              "test_id": "test.archive.orders_key",
+              "model_id": "model.archive.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["tenant_id", "order_id"]
+            },
+            {
+              "test_id": "test.archive.recent_orders",
+              "model_id": "model.archive.orders",
+              "kind": "unique_combination",
+              "filter": "filtered",
+              "enabled": true,
+              "resolved": true,
+              "columns": ["tenant_id", "order_id"]
+            },
+            {
+              "test_id": "test.archive.order_pair",
+              "model_id": "model.archive.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "tenant_id", "order_id"]
+            }
+          ]
+        },
+        "headTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.archive.orders_key",
+              "model_id": "model.archive.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["tenant_id", "order_id"]
+            },
+            {
+              "test_id": "test.shop.order_lines_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "line_id", "tenant_id"]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "model_id": "model.archive.orders",
+          "base_columns": ["order_id", "tenant_id"],
+          "head_columns": ["line_id", "order_id", "tenant_id"],
+          "base_test_ids": ["test.archive.order_pair", "test.archive.orders_key"],
+          "head_test_ids": [],
+          "code": "key-test-coverage-lost",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "both-models-uncovered",
+      "input": {
+        "base": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id"]
+            },
+            {
+              "unique_id": "model.archive.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "order_id"]
+            }
+          ]
+        },
+        "head": {
+          "models": [
+            {
+              "unique_id": "model.shop.orders",
+              "materialized": "incremental",
+              "unique_key": ["tenant_id", "invoice_id", "invoice_id"]
+            },
+            {
+              "unique_id": "model.archive.orders",
+              "materialized": "incremental",
+              "unique_key": ["invoice_id", "tenant_id"]
+            }
+          ]
+        },
+        "baseTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.orders_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "tenant_id"]
+            },
+            {
+              "test_id": "test.archive.orders_key",
+              "model_id": "model.archive.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["tenant_id", "order_id"]
+            }
+          ]
+        },
+        "headTests": {
+          "complete": true,
+          "tests": [
+            {
+              "test_id": "test.shop.orders_key",
+              "model_id": "model.shop.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["order_id", "tenant_id"]
+            },
+            {
+              "test_id": "test.archive.orders_key",
+              "model_id": "model.archive.orders",
+              "kind": "unique_combination",
+              "filter": null,
+              "enabled": true,
+              "resolved": true,
+              "columns": ["tenant_id", "order_id"]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "model_id": "model.shop.orders",
+          "base_columns": ["order_id", "tenant_id"],
+          "head_columns": ["invoice_id", "tenant_id"],
+          "base_test_ids": ["test.shop.orders_key"],
+          "head_test_ids": [],
+          "code": "key-test-coverage-lost",
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "model_id": "model.archive.orders",
+          "base_columns": ["order_id", "tenant_id"],
+          "head_columns": ["invoice_id", "tenant_id"],
+          "base_test_ids": ["test.archive.orders_key"],
+          "head_test_ids": [],
+          "code": "key-test-coverage-lost",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
