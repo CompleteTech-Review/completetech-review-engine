@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "release-platform-evidence-v1",
+  "agentId": "releaseguard",
+  "checkerVersion": "release-platform-test-binding",
+  "scope": "Synthetic normalized JUnit observations only; no builds, artifact uploads, or external inventory discovery.",
+  "test": {
+    "name": "migration compatibility",
+    "classname": "release.MigrationCompatibility",
+    "path": "tests/migration-compatibility.test.ts"
+  },
+  "rotations": [
+    {
+      "id": "linux-fails-windows-passes-macos-skips",
+      "statuses": {
+        "linux-x64": "failed",
+        "windows-x64": "passed",
+        "macos-arm64": "skipped"
+      },
+      "expectedPromotions": [
+        {
+          "findingId": "compat-linux",
+          "expectedPlatform": "linux-x64"
+        }
+      ]
+    },
+    {
+      "id": "windows-fails-macos-passes-linux-skips",
+      "statuses": {
+        "linux-x64": "skipped",
+        "windows-x64": "failed",
+        "macos-arm64": "passed"
+      },
+      "expectedPromotions": [
+        {
+          "findingId": "compat-windows",
+          "expectedPlatform": "windows-x64"
+        }
+      ]
+    },
+    {
+      "id": "macos-fails-linux-passes-windows-skips",
+      "statuses": {
+        "linux-x64": "passed",
+        "windows-x64": "skipped",
+        "macos-arm64": "failed"
+      },
+      "expectedPromotions": [
+        {
+          "findingId": "compat-macos",
+          "expectedPlatform": "macos-arm64"
+        }
+      ]
+    }
+  ],
+  "validNegativeCases": [
+    {
+      "id": "missing-platform-discovery",
+      "complete": true,
+      "reports": [
+        {
+          "platform": "linux-x64",
+          "artifactId": "linux-only",
+          "status": "failed"
+        }
+      ],
+      "findingPlatform": "windows-x64",
+      "expectedLevel": "model_inferred",
+      "expectedMatches": 0
+    },
+    {
+      "id": "conflicting-same-platform-observations",
+      "complete": true,
+      "reports": [
+        {
+          "platform": "linux-x64",
+          "artifactId": "linux-a",
+          "status": "failed"
+        },
+        {
+          "platform": "linux-x64",
+          "artifactId": "linux-b",
+          "status": "failed"
+        }
+      ],
+      "findingPlatform": "linux-x64",
+      "expectedLevel": "model_inferred",
+      "expectedMatches": 0
+    },
+    {
+      "id": "stronger-existing-evidence",
+      "complete": true,
+      "reports": [
+        {
+          "platform": "linux-x64",
+          "artifactId": "linux-strong",
+          "status": "failed"
+        }
+      ],
+      "findingPlatform": "linux-x64",
+      "startingLevel": "runtime_verified",
+      "expectedLevel": "runtime_verified",
+      "expectedMatches": 1
+    },
+    {
+      "id": "incomplete-discovery",
+      "complete": false,
+      "reports": [
+        {
+          "platform": "linux-x64",
+          "artifactId": "linux-incomplete",
+          "status": "failed"
+        }
+      ],
+      "findingPlatform": "linux-x64",
+      "expectedLevel": "model_inferred",
+      "expectedMatches": 0
+    }
+  ],
+  "rejectedInventories": [
+    {
+      "id": "artifact-has-contradictory-platform-owners",
+      "reason": "invalid_provenance",
+      "reports": [
+        {
+          "platform": "linux-x64",
+          "artifactId": "shared-artifact",
+          "status": "passed"
+        },
+        {
+          "platform": "windows-x64",
+          "artifactId": "shared-artifact",
+          "status": "failed"
+        }
+      ]
+    }
+  ]
+}
