@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "labels": [
+    {
+      "id": "popover-falls-to-backdrop",
+      "input": {
+        "before": {
+          "pairs": [
+            {
+              "context": "dialog",
+              "above": "layer.popover",
+              "below": "layer.backdrop",
+              "location": { "file": "tokens/layers.json", "line": 2 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "light",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "layer.popover",
+                  "value": 30,
+                  "location": { "file": "themes/light.json", "line": 2 }
+                },
+                {
+                  "key": "layer.backdrop",
+                  "value": 20,
+                  "location": { "file": "themes/light.json", "line": 3 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "pairs": [
+            {
+              "context": "dialog",
+              "above": "layer.popover",
+              "below": "layer.backdrop",
+              "location": { "file": "tokens/layers-v2.json", "line": 2 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "light",
+              "complete": true,
+              "tokens": [
+                {
+                  "key": "layer.popover",
+                  "alias": "layer.popover.value",
+                  "location": { "file": "themes/light-v2.json", "line": 2 }
+                },
+                {
+                  "key": "layer.popover.value",
+                  "value": 10,
+                  "location": { "file": "themes/light-v2.json", "line": 3 }
+                },
+                {
+                  "key": "layer.backdrop",
+                  "value": 20,
+                  "location": { "file": "themes/light-v2.json", "line": 4 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "theme": "light",
+          "context": "dialog",
+          "aboveKey": "layer.popover",
+          "belowKey": "layer.backdrop",
+          "kind": "reversed",
+          "beforeAbove": 30,
+          "beforeBelow": 20,
+          "afterAbove": 10,
+          "afterBelow": 20
+        }
+      ]
+    },
+    {
+      "id": "already-equal-clean",
+      "input": {
+        "before": {
+          "pairs": [
+            {
+              "context": "root",
+              "above": "a",
+              "below": "b",
+              "location": { "file": "layers.json", "line": 1 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "dark",
+              "complete": true,
+              "tokens": [
+                { "key": "a", "value": 0, "location": { "file": "dark.json", "line": 1 } },
+                { "key": "b", "value": 0, "location": { "file": "dark.json", "line": 2 } }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "pairs": [
+            {
+              "context": "root",
+              "above": "a",
+              "below": "b",
+              "location": { "file": "layers2.json", "line": 1 }
+            }
+          ],
+          "themes": [
+            {
+              "name": "dark",
+              "complete": true,
+              "tokens": [
+                { "key": "a", "value": 0, "location": { "file": "dark2.json", "line": 1 } },
+                { "key": "b", "value": 0, "location": { "file": "dark2.json", "line": 2 } }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    }
+  ],
+  "unknowns": [
+    "incomplete theme inventory",
+    "missing alias terminal",
+    "alias cycle",
+    "nonnumeric or non-integer token",
+    "theme present on one side only"
+  ]
+}
