@@ -18,6 +18,11 @@ export interface MappedInlineCommentsInput {
   readonly mappings: readonly EvaluationCasePullRequestMapping[];
 }
 
+export interface MappedInlineCommentsSnapshot {
+  readonly evaluations: readonly GroupedReceiptInput[];
+  readonly mappings: readonly EvaluationCasePullRequestMapping[];
+}
+
 export interface MappedInlineCommentsReport {
   readonly version: 1;
   readonly groups: Array<
@@ -81,16 +86,13 @@ function snapshotEntries<T>(value: unknown, maxLength: number): T[] {
 }
 
 /**
- * Offline report of actual inline comments per mapped pull request per completed
- * run for each corpus and versioned agent, preset and model group. Reuses
- * {@link groupedReceiptReport} for receipt validation and replay deduplication
- * and {@link EvaluationCasePullRequestMapping} for caller-trusted, same-tenant
- * case-to-PR mappings. Does not modify case-based metrics, cost or live
- * reporting, and performs no I/O.
+ * Captures and validates plain, bounded snapshots of `evaluations` and
+ * `mappings` once so callers computing derived reports share the exact same
+ * validated batch without re-reading or re-iterating caller-owned arrays.
  */
-export function mappedInlineCommentsReport(
+export function captureMappedInlineCommentsInput(
   input: MappedInlineCommentsInput,
-): MappedInlineCommentsReport {
+): MappedInlineCommentsSnapshot {
   if (!input || typeof input !== 'object' || Array.isArray(input) || isProxy(input)) {
     throw new Error('Invalid mapped inline comments input');
   }
@@ -103,6 +105,18 @@ export function mappedInlineCommentsReport(
     readOwnDataProperty(input, 'mappings'),
     MAX_MAPPINGS,
   );
+
+  return { evaluations, mappings };
+}
+
+/**
+ * Computes the mapped inline comments report from a snapshot previously
+ * captured by {@link captureMappedInlineCommentsInput}.
+ */
+export function mappedInlineCommentsReportFromSnapshot(
+  snapshot: MappedInlineCommentsSnapshot,
+): MappedInlineCommentsReport {
+  const { evaluations, mappings } = snapshot;
 
   const base = groupedReceiptReport(evaluations);
 
@@ -222,4 +236,18 @@ export function mappedInlineCommentsReport(
       };
     }),
   };
+}
+
+/**
+ * Offline report of actual inline comments per mapped pull request per completed
+ * run for each corpus and versioned agent, preset and model group. Reuses
+ * {@link groupedReceiptReport} for receipt validation and replay deduplication
+ * and {@link EvaluationCasePullRequestMapping} for caller-trusted, same-tenant
+ * case-to-PR mappings. Does not modify case-based metrics, cost or live
+ * reporting, and performs no I/O.
+ */
+export function mappedInlineCommentsReport(
+  input: MappedInlineCommentsInput,
+): MappedInlineCommentsReport {
+  return mappedInlineCommentsReportFromSnapshot(captureMappedInlineCommentsInput(input));
 }
