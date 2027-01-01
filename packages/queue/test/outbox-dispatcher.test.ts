@@ -64,7 +64,14 @@ describe('durable outbox dispatch', () => {
   });
 
   it('keeps confirmation failures recoverable and reports expired lease fences as stale', async () => {
-    const { store, queue } = setup([lease, { ...lease, epoch: '9007199254740994' }]);
+    const { store, queue } = setup([
+      lease,
+      {
+        ...lease,
+        reference: { version: 1, id: 'opaque-reference-2' },
+        epoch: '9007199254740994',
+      },
+    ]);
     store.confirm
       .mockRejectedValueOnce(new Error('private database details'))
       .mockResolvedValueOnce(false);
@@ -78,7 +85,11 @@ describe('durable outbox dispatch', () => {
 
   it('bounds simultaneous sends and does not allow overlapping passes', async () => {
     const { store, queue } = setup(
-      Array.from({ length: 5 }, (_, index) => ({ ...lease, epoch: String(index) })),
+      Array.from({ length: 5 }, (_, index) => ({
+        ...lease,
+        reference: { version: 1, id: `opaque-reference-${index}` },
+        epoch: String(index),
+      })),
     );
     let running = 0;
     let max = 0;
@@ -105,7 +116,10 @@ describe('durable outbox dispatch', () => {
   });
 
   it('leaves cancelled and not-yet-sent leases recoverable without confirming', async () => {
-    const { store, queue } = setup([lease, { ...lease, epoch: '2' }]);
+    const { store, queue } = setup([
+      lease,
+      { ...lease, reference: { version: 1, id: 'opaque-reference-2' }, epoch: '2' },
+    ]);
     const controller = new AbortController();
     queue.send.mockImplementation(async () => {
       controller.abort();
@@ -174,7 +188,10 @@ describe('durable outbox dispatch', () => {
   });
 
   it('retains work when retry persistence fails or its fence expired', async () => {
-    const { store, queue } = setup([lease, { ...lease, epoch: '2' }]);
+    const { store, queue } = setup([
+      lease,
+      { ...lease, reference: { version: 1, id: 'opaque-reference-2' }, epoch: '2' },
+    ]);
     queue.send.mockRejectedValue(new Error('untrusted provider details'));
     store.defer.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('private'));
     const result = await new OutboxDispatcher(store, queue).dispatchOnce();

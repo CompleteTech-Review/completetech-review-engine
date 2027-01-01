@@ -68,6 +68,42 @@ const defaults = {
   maxRetryMs: 300_000,
 };
 
+function captureClaimedLeases(
+  leases: OutboxLease[] & { unavailable?: boolean },
+  limit: number,
+  targetedReference?: Reference,
+): { valid: true; leases: OutboxLease[] } | { valid: false; claimed: number } {
+  if (!Array.isArray(leases)) return { valid: false, claimed: 0 };
+  const claimed = leases.length;
+  // Enforce the batch bound before reading any entry so excess items are never inspected.
+  if (claimed > limit) return { valid: false, claimed };
+  const captured: OutboxLease[] = [];
+  const seenReferences = new Map<unknown, Set<unknown>>();
+  for (let index = 0; index < claimed; index++) {
+    if (!Object.hasOwn(leases, index)) return { valid: false, claimed };
+    const lease = leases[index];
+    if (!lease || typeof lease !== 'object') return { valid: false, claimed };
+    const rawReference = lease.reference;
+    if (!rawReference || typeof rawReference !== 'object') return { valid: false, claimed };
+    const reference = { ...rawReference };
+    if (
+      targetedReference &&
+      (reference.version !== targetedReference.version || reference.id !== targetedReference.id)
+    ) {
+      return { valid: false, claimed };
+    }
+    let seenIds = seenReferences.get(reference.version);
+    if (!seenIds) {
+      seenIds = new Set();
+      seenReferences.set(reference.version, seenIds);
+    }
+    if (seenIds.has(reference.id)) return { valid: false, claimed };
+    seenIds.add(reference.id);
+    captured.push({ ...lease, reference });
+  }
+  return { valid: true, leases: captured };
+}
+
 /**
  * At-least-once dispatch: an uncertain send or confirmation can produce another
  * message with the same opaque reference. Never abandon a persisted delivery.
@@ -169,27 +205,15 @@ export class OutboxDispatcher {
         this.observe('claim', 'unavailable', claimStarted, 'store');
         return { ...result, unavailable: true };
       }
-      const claimedLeases = leases.map((lease) => ({
-        ...lease,
-        reference: { ...lease.reference },
-      }));
-      result.claimed = claimedLeases.length;
-      // The store is trusted server code; enforce its batch bound before sends.
-      if (claimedLeases.length > (targetedReference ? 1 : this.options.batchSize)) {
+      const limit = targetedReference ? 1 : this.options.batchSize;
+      const batch = captureClaimedLeases(leases, limit, targetedReference);
+      result.claimed = batch.valid ? batch.leases.length : batch.claimed;
+      // The store is trusted server code; reject malformed batches before any send.
+      if (!batch.valid) {
         this.observe('claim', 'failed', claimStarted, 'store');
-        return { ...result, recoverable: claimedLeases.length, unavailable: true };
+        return { ...result, recoverable: result.claimed, unavailable: true };
       }
-      if (
-        targetedReference &&
-        claimedLeases.some(
-          ({ reference }) =>
-            reference.version !== targetedReference.version ||
-            reference.id !== targetedReference.id,
-        )
-      ) {
-        this.observe('claim', 'failed', claimStarted, 'store');
-        return { ...result, recoverable: claimedLeases.length, unavailable: true };
-      }
+      const claimedLeases = batch.leases;
       if (leases.unavailable) result.unavailable = true;
       this.observe(
         'claim',
