@@ -1,0 +1,9 @@
+# Offline Helm Service port name continuity checks
+
+`findHelmServicePortNameContinuity` compares caller-normalized Helm render revisions and detects a Service-facing port whose name changes or becomes unnamed while the Service identity, namespace, numeric `port`, and protocol remain the same. Port matching uses the Service's numeric `spec.ports[].port`, never `targetPort`; therefore targetPort-only changes and port reordering do not affect this comparison. A missing protocol is interpreted as Kubernetes' documented TCP default.
+
+For each retained Service, the helper compares port entries by numeric port and effective protocol. When a matched entry changes name, it searches the complete after-revision inventory for the original name. The finding records whether that name remains available on another Service port, was removed, or was already unnamed. A name swap produces findings for the affected numeric port slots and marks each original name as still available. Namespace omission remains distinct from every explicit namespace. A protocol change does not match and produces no continuity finding.
+
+Incomplete or failed revisions return no findings and a `render-unavailable` diagnostic. Duplicate Service identities, duplicate numeric port/protocol entries within a Service, duplicate source locations, malformed identifiers, invalid port numbers, and oversized input are rejected as invalid normalized input.
+
+Bounds: at most 10,000 templates, documents, and total Service port entries; template paths are at most 512 characters; identifiers are at most 256 characters. Results are sorted by Service identity, port, and protocol. Evidence is capped at `static_tool`; the helper inspects normalized static render data only and makes no workload resolution, connectivity, or runtime claims. Callers remain responsible for the completeness and correctness of normalized inputs.
