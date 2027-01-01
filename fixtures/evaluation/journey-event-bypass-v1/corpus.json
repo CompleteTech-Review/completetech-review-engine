@@ -1,0 +1,308 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "journey-event-bypass-v1",
+  "agentId": "journey-wise",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline before/after checkout transition inventories for event guarantee loss. Graph reachability is model-inferred; event inventories are caller supplied. Runtime emission, extraction completeness, live analytics, and owner-approved quality floors are excluded.",
+  "cases": [
+    {
+      "id": "added-shortcut-two-success-terminals",
+      "description": "A shortcut added after checkout review bypasses the common purchase event while both previously reachable success terminals remain reachable. The graph also includes a retry loop and a disconnected exit.",
+      "event": "purchase_completed",
+      "before": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "checkout",
+            "complete": true,
+            "startStateId": "cart",
+            "successTerminals": ["order_confirmed", "receipt_ready"],
+            "transitions": [
+              {
+                "stateId": "cart",
+                "actionId": "review",
+                "nextStateId": "review",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "review",
+                "actionId": "begin_payment",
+                "nextStateId": "payment",
+                "emittedEvents": ["purchase_completed"]
+              },
+              {
+                "stateId": "payment",
+                "actionId": "retry",
+                "nextStateId": "payment",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "payment",
+                "actionId": "confirm_order",
+                "nextStateId": "order_confirmed",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "payment",
+                "actionId": "prepare_receipt",
+                "nextStateId": "receipt_ready",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "abandoned",
+                "actionId": "exit",
+                "nextStateId": "disconnected_exit",
+                "emittedEvents": []
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "checkout",
+            "complete": true,
+            "startStateId": "cart",
+            "successTerminals": ["order_confirmed", "receipt_ready"],
+            "transitions": [
+              {
+                "stateId": "cart",
+                "actionId": "review",
+                "nextStateId": "review",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "review",
+                "actionId": "begin_payment",
+                "nextStateId": "payment",
+                "emittedEvents": ["purchase_completed"]
+              },
+              {
+                "stateId": "review",
+                "actionId": "express_confirm",
+                "nextStateId": "payment",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "payment",
+                "actionId": "retry",
+                "nextStateId": "payment",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "payment",
+                "actionId": "confirm_order",
+                "nextStateId": "order_confirmed",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "payment",
+                "actionId": "prepare_receipt",
+                "nextStateId": "receipt_ready",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "abandoned",
+                "actionId": "exit",
+                "nextStateId": "disconnected_exit",
+                "emittedEvents": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "flowId": "checkout",
+          "event": "purchase_completed",
+          "terminalStateId": "order_confirmed"
+        },
+        { "flowId": "checkout", "event": "purchase_completed", "terminalStateId": "receipt_ready" }
+      ]
+    },
+    {
+      "id": "clean-relocation-to-common-transition",
+      "description": "Emission moves from both terminal transitions to a common transition before the checkout branches; every successful path still emits it.",
+      "event": "purchase_completed",
+      "before": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "checkout",
+            "complete": true,
+            "startStateId": "cart",
+            "successTerminals": ["order_confirmed", "receipt_ready"],
+            "transitions": [
+              {
+                "stateId": "cart",
+                "actionId": "choose_card",
+                "nextStateId": "card",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "cart",
+                "actionId": "choose_wallet",
+                "nextStateId": "wallet",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "card",
+                "actionId": "submit",
+                "nextStateId": "order_confirmed",
+                "emittedEvents": ["purchase_completed"]
+              },
+              {
+                "stateId": "wallet",
+                "actionId": "submit",
+                "nextStateId": "receipt_ready",
+                "emittedEvents": ["purchase_completed"]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "checkout",
+            "complete": true,
+            "startStateId": "cart",
+            "successTerminals": ["order_confirmed", "receipt_ready"],
+            "transitions": [
+              {
+                "stateId": "cart",
+                "actionId": "begin_checkout",
+                "nextStateId": "review",
+                "emittedEvents": ["purchase_completed"]
+              },
+              {
+                "stateId": "review",
+                "actionId": "choose_card",
+                "nextStateId": "card",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "review",
+                "actionId": "choose_wallet",
+                "nextStateId": "wallet",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "card",
+                "actionId": "submit",
+                "nextStateId": "order_confirmed",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "wallet",
+                "actionId": "submit",
+                "nextStateId": "receipt_ready",
+                "emittedEvents": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "bypass-already-present",
+      "description": "A cash route already reaches success without the event before the change, so removing emission from the card route is not a newly lost guarantee.",
+      "event": "purchase_completed",
+      "before": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "checkout",
+            "complete": true,
+            "startStateId": "cart",
+            "successTerminals": ["order_confirmed"],
+            "transitions": [
+              {
+                "stateId": "cart",
+                "actionId": "pay_card",
+                "nextStateId": "order_confirmed",
+                "emittedEvents": ["purchase_completed"]
+              },
+              {
+                "stateId": "cart",
+                "actionId": "pay_cash",
+                "nextStateId": "order_confirmed",
+                "emittedEvents": []
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "checkout",
+            "complete": true,
+            "startStateId": "cart",
+            "successTerminals": ["order_confirmed"],
+            "transitions": [
+              {
+                "stateId": "cart",
+                "actionId": "pay_card",
+                "nextStateId": "order_confirmed",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "cart",
+                "actionId": "pay_cash",
+                "nextStateId": "order_confirmed",
+                "emittedEvents": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "missing-emission-inventory",
+      "description": "The after inventory omits emission data on a reachable transition, so the result is indeterminate and cannot receive clean credit.",
+      "event": "purchase_completed",
+      "before": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "checkout",
+            "complete": true,
+            "startStateId": "cart",
+            "successTerminals": ["order_confirmed"],
+            "transitions": [
+              {
+                "stateId": "cart",
+                "actionId": "pay",
+                "nextStateId": "order_confirmed",
+                "emittedEvents": ["purchase_completed"]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "checkout",
+            "complete": true,
+            "startStateId": "cart",
+            "successTerminals": ["order_confirmed"],
+            "transitions": [
+              { "stateId": "cart", "actionId": "pay", "nextStateId": "order_confirmed" }
+            ]
+          }
+        ]
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
