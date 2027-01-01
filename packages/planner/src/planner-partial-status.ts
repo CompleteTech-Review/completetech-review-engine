@@ -17,10 +17,10 @@ export type PlannerPartialStatus = Readonly<{
   comment: string;
 }>;
 
-function labelsFor(plan: readonly DiffEntry[]): Map<ObjectKey, string> {
+function labelsFor(entries: readonly Readonly<{ key: ObjectKey }>[]): Map<ObjectKey, string> {
   const counts = new Map<string, number>();
   return new Map(
-    plan.map(({ key }) => {
+    entries.map(({ key }) => {
       const kind = key.slice(0, key.indexOf(':'));
       const ordinal = (counts.get(kind) ?? 0) + 1;
       counts.set(kind, ordinal);
@@ -48,7 +48,7 @@ export function projectPlannerPartialStatus(
   const receipt = projectPartialWriteReceipt(input.binding, input.plan, input.evidence);
   if (!receipt.firstUnresolved) throw new Error('complete plan has no partial status');
 
-  const labels = labelsFor(input.plan);
+  const labels = labelsFor([...receipt.verified, ...receipt.pending, ...receipt.remaining]);
   const byAction = (action: Action) =>
     receipt.verified
       .filter((object) => object.action === action)
