@@ -116,7 +116,7 @@ describe('aggregate check append write isolation', () => {
         text: 'validated body',
       },
     });
-    expect(state.calls).toEqual(['get', 'append', 'update']);
+    expect(state.calls).toEqual(['get', 'append', 'get', 'update']);
     expect(state.lifecycle.status).toBe('completed');
   });
 
