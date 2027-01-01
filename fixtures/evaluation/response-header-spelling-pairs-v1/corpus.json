@@ -1,0 +1,288 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "third-spelling-adds-two-pairs-across-retained-context",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Synthetic Header API",
+          "version": "1.0"
+        },
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "201": {
+                  "description": "Synthetic response",
+                  "headers": {
+                    "X-Token": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    "x-token": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Synthetic response",
+                  "headers": {
+                    "X-Token": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "headers": {
+                    "X-Token": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/health": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "headers": {
+                    "X-Token": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Synthetic Header API",
+          "version": "1.0"
+        },
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "201": {
+                  "description": "Synthetic response",
+                  "headers": {
+                    "X-Token": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    "x-token": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    "X-TOKEN": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Synthetic response",
+                  "headers": {
+                    "x-token": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "headers": {
+                    "x-token": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/health": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "headers": {
+                    "X-Token": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "new-response-header-case-collision",
+          "path": "/orders",
+          "method": "post",
+          "status": "201",
+          "normalizedHeader": "x-token",
+          "spellings": ["X-TOKEN", "X-Token"],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "new-response-header-case-collision",
+          "path": "/orders",
+          "method": "post",
+          "status": "201",
+          "normalizedHeader": "x-token",
+          "spellings": ["X-TOKEN", "x-token"],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "repaired-pair",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Synthetic Header API",
+          "version": "1.0"
+        },
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "headers": {
+                    "X-Trace": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    "x-trace": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Synthetic Header API",
+          "version": "1.0"
+        },
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "headers": {
+                    "x-trace": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unresolved-header-reference",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Synthetic Header API",
+          "version": "1.0"
+        },
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic",
+                  "headers": {
+                    "X-Trace": {
+                      "$ref": "#/components/headers/Trace"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Synthetic Header API",
+          "version": "1.0"
+        },
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "headers": {
+                    "x-trace": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
