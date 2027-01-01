@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "provenance": {
+    "status": "normalized_fixture",
+    "tool": "spectral",
+    "toolVersion": "6.14.1"
+  },
+  "repositoryRoot": "/trusted-checkout",
+  "reviewedDocuments": ["specs/first.json", "specs/second.json"],
+  "changedFiles": [
+    { "path": "specs/first.json", "lines": [{ "start": 11, "end": 11 }] },
+    { "path": "specs/second.json", "lines": [{ "start": 23, "end": 23 }] }
+  ],
+  "cases": [
+    {
+      "id": "two-reviewed-documents-same-property-path",
+      "observations": [
+        {
+          "source": "specs/first.json",
+          "code": "operation-tag-defined",
+          "path": ["paths", "/pets", "get", "parameters", 0, "name"],
+          "range": {
+            "start": { "line": 10, "character": 4 },
+            "end": { "line": 10, "character": 15 }
+          },
+          "severity": 0,
+          "message": "fixture payload must not enter admitted diagnostics"
+        },
+        {
+          "source": "/trusted-checkout/specs/second.json",
+          "code": "operation-tag-defined",
+          "path": ["paths", "/pets", "get", "parameters", 0, "name"],
+          "range": {
+            "start": { "line": 22, "character": 8 },
+            "end": { "line": 22, "character": 19 }
+          },
+          "severity": 0
+        }
+      ],
+      "expected": [
+        {
+          "rule": "operation-tag-defined",
+          "severity": 0,
+          "toolVersion": "6.14.1",
+          "location": {
+            "path": "specs/first.json",
+            "start": { "line": 11, "column": 5 },
+            "end": { "line": 11, "column": 16 }
+          },
+          "change": "changed_line",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 },
+          "propertyPath": ["paths", "/pets", "get", "parameters", 0, "name"]
+        },
+        {
+          "rule": "operation-tag-defined",
+          "severity": 0,
+          "toolVersion": "6.14.1",
+          "location": {
+            "path": "specs/second.json",
+            "start": { "line": 23, "column": 9 },
+            "end": { "line": 23, "column": 20 }
+          },
+          "change": "changed_line",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 },
+          "propertyPath": ["paths", "/pets", "get", "parameters", 0, "name"]
+        }
+      ]
+    },
+    {
+      "id": "unreviewed-document-is-omitted",
+      "observations": [
+        {
+          "source": "specs/unreviewed.json",
+          "code": "operation-tag-defined",
+          "path": ["paths", "/pets", "get", "parameters", 0, "name"],
+          "range": { "start": { "line": 3, "character": 0 }, "end": { "line": 3, "character": 6 } },
+          "severity": 0
+        }
+      ],
+      "expected": [],
+      "availability": "unreviewed_document"
+    },
+    {
+      "id": "invalid-range-is-rejected",
+      "observations": [
+        {
+          "source": "specs/first.json",
+          "code": "operation-tag-defined",
+          "path": ["paths", "/pets", "get", "parameters", 0, "name"],
+          "range": {
+            "start": { "line": 12, "character": 4 },
+            "end": { "line": 11, "character": 2 }
+          },
+          "severity": 0
+        }
+      ],
+      "expected": [],
+      "availability": "invalid_range"
+    },
+    {
+      "id": "corrected-revision-clean",
+      "observations": [],
+      "expected": []
+    }
+  ]
+}
