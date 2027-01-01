@@ -1,0 +1,582 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "browser-flag-corpus-v1",
+  "agentId": "platformscout",
+  "validatorVersion": "1.0.0",
+  "checkVersion": "1.0.0",
+  "scope": "Synthetic offline snapshots and hand-authored labels for findBrowserFlagDependencies.",
+  "snapshots": {
+    "base": {
+      "complete": true,
+      "usages": [
+        {
+          "id": "card",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "base",
+            "path": "src/card.css",
+            "line": 8
+          }
+        },
+        {
+          "id": "menu",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "base",
+            "path": "src/overlay.css",
+            "line": 15
+          }
+        },
+        {
+          "id": "tooltip",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "base",
+            "path": "src/overlay.css",
+            "line": 34
+          }
+        }
+      ],
+      "targets": [
+        { "browser": "northstar", "version": "1", "enabledFlags": [] },
+        { "browser": "northstar", "version": "1.0", "enabledFlags": ["anchor-layout"] }
+      ],
+      "expectedTableRevision": "compat-1",
+      "table": {
+        "revision": "compat-1",
+        "entries": [
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1",
+            "support": "supported",
+            "flags": []
+          },
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1.0",
+            "support": "supported",
+            "flags": []
+          }
+        ]
+      }
+    },
+    "gated": {
+      "complete": true,
+      "usages": [
+        {
+          "id": "card",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "head",
+            "path": "src/widgets/card.css",
+            "line": 11
+          }
+        },
+        {
+          "id": "menu",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "head",
+            "path": "src/overlay.css",
+            "line": 24
+          }
+        },
+        {
+          "id": "tooltip",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "head",
+            "path": "src/overlay.css",
+            "line": 43
+          }
+        }
+      ],
+      "targets": [
+        { "browser": "northstar", "version": "1", "enabledFlags": [] },
+        { "browser": "northstar", "version": "1.0", "enabledFlags": ["anchor-layout"] }
+      ],
+      "expectedTableRevision": "compat-2",
+      "table": {
+        "revision": "compat-2",
+        "entries": [
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1",
+            "support": "supported",
+            "flags": ["anchor-layout"]
+          },
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1.0",
+            "support": "supported",
+            "flags": ["anchor-layout"]
+          }
+        ]
+      }
+    },
+    "dual": {
+      "complete": true,
+      "usages": [
+        {
+          "id": "card",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "dual-head",
+            "path": "src/widgets/card.css",
+            "line": 11
+          }
+        },
+        {
+          "id": "menu",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "dual-head",
+            "path": "src/overlay.css",
+            "line": 24
+          }
+        },
+        {
+          "id": "tooltip",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "dual-head",
+            "path": "src/overlay.css",
+            "line": 43
+          }
+        }
+      ],
+      "targets": [
+        { "browser": "northstar", "version": "1", "enabledFlags": [] },
+        { "browser": "northstar", "version": "1.0", "enabledFlags": ["anchor-layout"] }
+      ],
+      "expectedTableRevision": "compat-dual",
+      "table": {
+        "revision": "compat-dual",
+        "entries": [
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1",
+            "support": "supported",
+            "flags": ["anchor-scroll", "anchor-layout"]
+          },
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1.0",
+            "support": "supported",
+            "flags": ["anchor-scroll", "anchor-layout"]
+          }
+        ]
+      }
+    },
+    "enabled": {
+      "complete": true,
+      "usages": [
+        {
+          "id": "card",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "enabled-head",
+            "path": "src/widgets/card.css",
+            "line": 11
+          }
+        },
+        {
+          "id": "menu",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "enabled-head",
+            "path": "src/overlay.css",
+            "line": 24
+          }
+        },
+        {
+          "id": "tooltip",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "enabled-head",
+            "path": "src/overlay.css",
+            "line": 43
+          }
+        }
+      ],
+      "targets": [
+        { "browser": "northstar", "version": "1", "enabledFlags": ["anchor-layout"] },
+        { "browser": "northstar", "version": "1.0", "enabledFlags": ["anchor-layout"] }
+      ],
+      "expectedTableRevision": "compat-2",
+      "table": {
+        "revision": "compat-2",
+        "entries": [
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1",
+            "support": "supported",
+            "flags": ["anchor-layout"]
+          },
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1.0",
+            "support": "supported",
+            "flags": ["anchor-layout"]
+          }
+        ]
+      }
+    },
+    "restored": {
+      "complete": true,
+      "usages": [
+        {
+          "id": "card",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "corrected-head",
+            "path": "src/widgets/card.css",
+            "line": 11
+          }
+        },
+        {
+          "id": "menu",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "corrected-head",
+            "path": "src/overlay.css",
+            "line": 24
+          }
+        },
+        {
+          "id": "tooltip",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "corrected-head",
+            "path": "src/overlay.css",
+            "line": 43
+          }
+        }
+      ],
+      "targets": [
+        { "browser": "northstar", "version": "1", "enabledFlags": [] },
+        { "browser": "northstar", "version": "1.0", "enabledFlags": ["anchor-layout"] }
+      ],
+      "expectedTableRevision": "compat-3",
+      "table": {
+        "revision": "compat-3",
+        "entries": [
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1",
+            "support": "supported",
+            "flags": []
+          },
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1.0",
+            "support": "supported",
+            "flags": []
+          }
+        ]
+      }
+    },
+    "missingBase": {
+      "complete": true,
+      "usages": [
+        {
+          "id": "card",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "base",
+            "path": "src/card.css",
+            "line": 8
+          }
+        },
+        {
+          "id": "menu",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "base",
+            "path": "src/overlay.css",
+            "line": 15
+          }
+        },
+        {
+          "id": "tooltip",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "base",
+            "path": "src/overlay.css",
+            "line": 34
+          }
+        }
+      ],
+      "targets": [
+        { "browser": "northstar", "version": "1", "enabledFlags": [] },
+        { "browser": "northstar", "version": "1.0", "enabledFlags": ["anchor-layout"] }
+      ],
+      "expectedTableRevision": "compat-1",
+      "table": {
+        "entries": [
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1",
+            "support": "supported",
+            "flags": []
+          },
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1.0",
+            "support": "supported",
+            "flags": []
+          }
+        ]
+      }
+    },
+    "missingHead": {
+      "complete": true,
+      "usages": [
+        {
+          "id": "card",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "head",
+            "path": "src/widgets/card.css",
+            "line": 11
+          }
+        },
+        {
+          "id": "menu",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "head",
+            "path": "src/overlay.css",
+            "line": 24
+          }
+        },
+        {
+          "id": "tooltip",
+          "feature": "css.anchor",
+          "source": {
+            "repository": "synthetic-widgets",
+            "revision": "head",
+            "path": "src/overlay.css",
+            "line": 43
+          }
+        }
+      ],
+      "targets": [
+        { "browser": "northstar", "version": "1", "enabledFlags": [] },
+        { "browser": "northstar", "version": "1.0", "enabledFlags": ["anchor-layout"] }
+      ],
+      "expectedTableRevision": "compat-2",
+      "table": {
+        "entries": [
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1",
+            "support": "supported",
+            "flags": ["anchor-layout"]
+          },
+          {
+            "feature": "css.anchor",
+            "browser": "northstar",
+            "version": "1.0",
+            "support": "supported",
+            "flags": ["anchor-layout"]
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "introduced-flag",
+      "before": "base",
+      "after": "gated",
+      "expected": {
+        "beforeTableRevision": "compat-1",
+        "afterTableRevision": "compat-2",
+        "newDependencies": [
+          {
+            "id": "card",
+            "feature": "css.anchor",
+            "target": { "browser": "northstar", "version": "1" },
+            "missingFlags": ["anchor-layout"]
+          },
+          {
+            "id": "menu",
+            "feature": "css.anchor",
+            "target": { "browser": "northstar", "version": "1" },
+            "missingFlags": ["anchor-layout"]
+          },
+          {
+            "id": "tooltip",
+            "feature": "css.anchor",
+            "target": { "browser": "northstar", "version": "1" },
+            "missingFlags": ["anchor-layout"]
+          }
+        ],
+        "satisfiedByEnabledFlags": [{ "browser": "northstar", "version": "1.0" }],
+        "removedFlagDependencies": [],
+        "indeterminate": []
+      }
+    },
+    {
+      "id": "two-required-flags",
+      "before": "base",
+      "after": "dual",
+      "expected": {
+        "beforeTableRevision": "compat-1",
+        "afterTableRevision": "compat-dual",
+        "newDependencies": [
+          {
+            "id": "card",
+            "feature": "css.anchor",
+            "target": { "browser": "northstar", "version": "1" },
+            "missingFlags": ["anchor-scroll", "anchor-layout"]
+          },
+          {
+            "id": "card",
+            "feature": "css.anchor",
+            "target": { "browser": "northstar", "version": "1.0" },
+            "missingFlags": ["anchor-scroll"]
+          },
+          {
+            "id": "menu",
+            "feature": "css.anchor",
+            "target": { "browser": "northstar", "version": "1" },
+            "missingFlags": ["anchor-layout", "anchor-scroll"]
+          },
+          {
+            "id": "menu",
+            "feature": "css.anchor",
+            "target": { "browser": "northstar", "version": "1.0" },
+            "missingFlags": ["anchor-scroll"]
+          },
+          {
+            "id": "tooltip",
+            "feature": "css.anchor",
+            "target": { "browser": "northstar", "version": "1" },
+            "missingFlags": ["anchor-layout", "anchor-scroll"]
+          },
+          {
+            "id": "tooltip",
+            "feature": "css.anchor",
+            "target": { "browser": "northstar", "version": "1.0" },
+            "missingFlags": ["anchor-scroll"]
+          }
+        ],
+        "satisfiedByEnabledFlags": [],
+        "removedFlagDependencies": [],
+        "indeterminate": []
+      }
+    },
+    {
+      "id": "flag-removal",
+      "before": "gated",
+      "after": "restored",
+      "expected": {
+        "beforeTableRevision": "compat-2",
+        "afterTableRevision": "compat-3",
+        "newDependencies": [],
+        "satisfiedByEnabledFlags": [],
+        "removedFlagDependencies": [
+          { "browser": "northstar", "version": "1" },
+          { "browser": "northstar", "version": "1.0" }
+        ],
+        "indeterminate": []
+      }
+    },
+    {
+      "id": "explicitly-enabled",
+      "before": "base",
+      "after": "enabled",
+      "expected": {
+        "beforeTableRevision": "compat-1",
+        "afterTableRevision": "compat-2",
+        "newDependencies": [],
+        "satisfiedByEnabledFlags": [
+          { "browser": "northstar", "version": "1" },
+          { "browser": "northstar", "version": "1.0" }
+        ],
+        "removedFlagDependencies": [],
+        "indeterminate": []
+      }
+    },
+    {
+      "id": "missing-before-revision",
+      "before": "missingBase",
+      "after": "dual",
+      "expected": {
+        "beforeTableRevision": null,
+        "afterTableRevision": "compat-dual",
+        "newDependencies": [],
+        "satisfiedByEnabledFlags": [],
+        "removedFlagDependencies": [],
+        "indeterminate": [
+          { "browser": "northstar", "version": "1" },
+          { "browser": "northstar", "version": "1.0" }
+        ]
+      }
+    },
+    {
+      "id": "missing-after-revision",
+      "before": "base",
+      "after": "missingHead",
+      "expected": {
+        "beforeTableRevision": "compat-1",
+        "afterTableRevision": null,
+        "newDependencies": [],
+        "satisfiedByEnabledFlags": [],
+        "removedFlagDependencies": [],
+        "indeterminate": [
+          { "browser": "northstar", "version": "1" },
+          { "browser": "northstar", "version": "1.0" }
+        ]
+      }
+    },
+    {
+      "id": "corrected-head",
+      "before": "base",
+      "after": "restored",
+      "expected": {
+        "beforeTableRevision": "compat-1",
+        "afterTableRevision": "compat-3",
+        "newDependencies": [],
+        "satisfiedByEnabledFlags": [],
+        "removedFlagDependencies": [],
+        "indeterminate": []
+      }
+    }
+  ]
+}
