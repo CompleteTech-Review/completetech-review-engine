@@ -142,33 +142,40 @@ export async function readRepositoryInventory(
     throw new Error('invalid repository inventory page bound');
   const { signal } = options;
 
+  // Resolve the complete reader set once per inventory read. A source may be
+  // refreshed while pages are in flight, but that must not mix reader versions.
+  const readLabels = source.readLabels.bind(source);
+  const readIssues = source.readIssues.bind(source);
+  const readMilestones = source.readMilestones.bind(source);
+  const readIssueTypes = source.readIssueTypes.bind(source);
+
   const [labels, issues, milestones, issueTypes] = await Promise.all([
     collectPages(
       repository,
       maxPages,
       signal,
-      (after) => source.readLabels(repository, after, signal),
+      (after) => readLabels(repository, after, signal),
       (node) => parseObject(node, 'label'),
     ),
     collectPages(
       repository,
       maxPages,
       signal,
-      (after) => source.readIssues(repository, after, signal),
+      (after) => readIssues(repository, after, signal),
       (node) => parseObject(node, 'issue'),
     ),
     collectPages(
       repository,
       maxPages,
       signal,
-      (after) => source.readMilestones(repository, after, signal),
+      (after) => readMilestones(repository, after, signal),
       (node) => parseObject(node, 'milestone'),
     ),
     collectPages(
       repository,
       maxPages,
       signal,
-      (after) => source.readIssueTypes(repository, after, signal),
+      (after) => readIssueTypes(repository, after, signal),
       parseIssueType,
     ),
   ]);
