@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "source": "source.shop.raw.orders",
+  "classifiedModelIds": ["model.sales.orders", "model.audit.orders"],
+  "cases": [
+    {
+      "test_id": "test.sales.duplicates",
+      "model_id": "model.sales.orders",
+      "comparator": ">",
+      "threshold": 2,
+      "before": "unlimited",
+      "after": 2,
+      "label": "seeded"
+    },
+    {
+      "test_id": "test.audit.duplicates",
+      "model_id": "model.audit.orders",
+      "comparator": ">",
+      "threshold": 2,
+      "before": "unlimited",
+      "after": 2,
+      "label": "seeded"
+    },
+    {
+      "test_id": "test.sales.inclusive_at_cap",
+      "model_id": "model.sales.orders",
+      "comparator": ">=",
+      "threshold": 2,
+      "before": "unlimited",
+      "after": 2,
+      "label": "clean"
+    },
+    {
+      "test_id": "test.audit.inclusive_above_cap",
+      "model_id": "model.audit.orders",
+      "comparator": ">=",
+      "threshold": 2,
+      "before": 2,
+      "after": 1,
+      "label": "seeded"
+    },
+    {
+      "test_id": "test.sales.exact_at_cap",
+      "model_id": "model.sales.orders",
+      "comparator": "=",
+      "threshold": 2,
+      "before": 3,
+      "after": 2,
+      "label": "clean"
+    },
+    {
+      "test_id": "test.audit.exact_above_cap",
+      "model_id": "model.audit.orders",
+      "comparator": "=",
+      "threshold": 2,
+      "before": 3,
+      "after": 1,
+      "label": "seeded"
+    },
+    {
+      "test_id": "test.sales.any_failure",
+      "model_id": "model.sales.orders",
+      "comparator": "!=",
+      "threshold": 0,
+      "before": 1,
+      "after": 0,
+      "label": "seeded"
+    },
+    {
+      "test_id": "test.audit.one_row",
+      "model_id": "model.audit.orders",
+      "comparator": "!=",
+      "threshold": 0,
+      "before": "unlimited",
+      "after": 1,
+      "label": "clean"
+    },
+    {
+      "test_id": "test.sales.zero_matches",
+      "model_id": "model.sales.orders",
+      "comparator": "=",
+      "threshold": 0,
+      "before": 1,
+      "after": 0,
+      "label": "clean"
+    },
+    {
+      "test_id": "test.audit.removed_limit",
+      "model_id": "model.audit.orders",
+      "comparator": ">",
+      "threshold": 1,
+      "before": 1,
+      "after": "unlimited",
+      "label": "clean"
+    },
+    {
+      "test_id": "test.sales.already_unreachable",
+      "model_id": "model.sales.orders",
+      "comparator": ">=",
+      "threshold": 3,
+      "before": 2,
+      "after": 1,
+      "label": "clean"
+    },
+    {
+      "test_id": "test.audit.less_than_zero",
+      "model_id": "model.audit.orders",
+      "comparator": "<",
+      "threshold": 0,
+      "before": "unlimited",
+      "after": 0,
+      "label": "clean"
+    },
+    {
+      "test_id": "test.sales.at_most_zero",
+      "model_id": "model.sales.orders",
+      "comparator": "<=",
+      "threshold": 0,
+      "before": "unlimited",
+      "after": 0,
+      "label": "clean"
+    }
+  ],
+  "unassessed": [
+    {
+      "test_id": "test.audit.custom",
+      "model_id": "model.audit.orders",
+      "comparator": ">",
+      "threshold": 0,
+      "before": "unlimited",
+      "after": 0,
+      "customSide": "after",
+      "diagnostic": { "side": "after", "code": "custom-failure-calculation" }
+    },
+    {
+      "test_id": "test.sales.unknown",
+      "model_id": "model.sales.orders",
+      "comparator": ">",
+      "threshold": 0,
+      "before": "unknown",
+      "after": 0,
+      "diagnostic": { "side": "before", "code": "unknown-limit" }
+    }
+  ]
+}
