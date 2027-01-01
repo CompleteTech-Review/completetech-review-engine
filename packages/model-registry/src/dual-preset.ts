@@ -7,6 +7,7 @@ import {
   type WorkflowConsensusVote,
 } from '@ctr/core';
 import { validateIndependentVotes, type IndependentVoteSelection } from './independence.js';
+import { runWithTurnDeadline } from './smoke-turn-deadline.js';
 
 type Tier = 'deep' | 'verifier';
 type Vote = 'agree' | 'disagree' | 'abstain';
@@ -95,20 +96,21 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
       { nodeId: 'parallel', status: 'succeeded' },
     ],
   };
+  const timeouts: Record<Tier, number> = {
+    deep: deep.config.timeoutMs,
+    verifier: verifier.config.timeoutMs,
+  };
   const pr = { title: input.pr.title, diff: input.pr.diff };
   const results = new Map<Tier, { vote: Vote } | null>();
   if (executionMode === 'concurrent') {
     const branches = ['deep', 'verifier'] as const;
-    const runTurn = (tier: Tier) => {
-      try {
-        return Promise.resolve(turn({ tier, input: { ...pr } })).then((value) => ({
+    const runTurn = (tier: Tier) =>
+      runWithTurnDeadline(() => turn({ tier, input: { ...pr } }), timeouts[tier], tier).then(
+        (value) => ({
           raw: value,
           vote: value.vote,
-        }));
-      } catch (error) {
-        return Promise.reject(error);
-      }
-    };
+        }),
+      );
     const settled = await Promise.allSettled(branches.map((tier) => runTurn(tier)));
     const current = checkSelections();
     if (JSON.stringify(initial) !== JSON.stringify(current))
@@ -132,7 +134,11 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
       if (JSON.stringify(initial) !== JSON.stringify(current))
         throw new Error('Selections changed during smoke run');
       try {
-        const { vote } = await turn({ tier, input: { ...pr } });
+        const { vote } = await runWithTurnDeadline(
+          () => turn({ tier, input: { ...pr } }),
+          timeouts[tier],
+          tier,
+        );
         results.set(tier, { vote });
       } catch {
         results.set(tier, null);
