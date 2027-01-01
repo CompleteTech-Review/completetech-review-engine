@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "restore-objective-parity-corpus-v1",
+  "scope": "Synthetic RecoveryGuard restore objective parity only; no real recovery evidence.",
+  "objective": {
+    "rto": { "value": 300000, "unit": "ms" },
+    "rpo": { "value": 60000, "unit": "ms" }
+  },
+  "cases": [
+    {
+      "id": "equality",
+      "description": "Both measured durations equal their objectives.",
+      "elapsedMs": 300000,
+      "dataLossMs": 60000,
+      "status": "completed",
+      "isolation": "verified",
+      "expected": { "rto": "met", "rpo": "met", "reproduced": false }
+    },
+    {
+      "id": "rto-one-millisecond-miss",
+      "description": "RTO exceeds by one millisecond while RPO meets exactly.",
+      "elapsedMs": 300001,
+      "dataLossMs": 60000,
+      "status": "completed",
+      "isolation": "verified",
+      "expected": { "rto": "exceeded", "rpo": "met", "reproduced": true }
+    },
+    {
+      "id": "zero-data-loss",
+      "description": "Restore meets RTO with zero data loss.",
+      "elapsedMs": 300000,
+      "dataLossMs": 0,
+      "status": "completed",
+      "isolation": "verified",
+      "expected": { "rto": "met", "rpo": "met", "reproduced": false }
+    },
+    {
+      "id": "equivalent-timezone-offsets",
+      "description": "Offset timestamps represent the same elapsed durations as the measured form.",
+      "elapsedMs": 300000,
+      "dataLossMs": 60000,
+      "startedAt": "2026-04-01T10:00:00.000+02:00",
+      "serviceRestoredAt": "2026-04-01T08:05:00.000Z",
+      "latestRecoveredDataAt": "2026-04-01T10:09:00.000+02:00",
+      "recoveryReferenceAt": "2026-04-01T08:10:00.000Z",
+      "status": "completed",
+      "isolation": "verified",
+      "expected": { "rto": "met", "rpo": "met", "reproduced": false }
+    },
+    {
+      "id": "aborted-drill",
+      "description": "An objective miss from an aborted drill is not supported evidence.",
+      "elapsedMs": 300001,
+      "dataLossMs": 60000,
+      "status": "aborted",
+      "isolation": "verified",
+      "expected": { "rto": "exceeded", "rpo": "met", "reproduced": false }
+    },
+    {
+      "id": "missing-isolation-evidence",
+      "description": "An objective miss without an isolation attestation is not reproduced by the timestamp projection.",
+      "elapsedMs": 300001,
+      "dataLossMs": 60000,
+      "status": "completed",
+      "isolation": "missing",
+      "expected": { "rto": "exceeded", "rpo": "met", "reproduced": false }
+    },
+    {
+      "id": "unavailable-measurement",
+      "description": "Missing elapsed and data loss measurements remain unavailable rather than becoming zero.",
+      "elapsedMs": null,
+      "dataLossMs": null,
+      "status": "completed",
+      "isolation": "verified",
+      "expected": { "rto": "unavailable", "rpo": "unavailable", "reproduced": false }
+    },
+    {
+      "id": "clean-control",
+      "description": "A completed, isolated control meets both objectives.",
+      "elapsedMs": 120000,
+      "dataLossMs": 0,
+      "status": "completed",
+      "isolation": "verified",
+      "expected": { "rto": "met", "rpo": "met", "reproduced": false }
+    }
+  ],
+  "labels": [
+    { "caseId": "equality", "findingId": "dr-backup-rto-gap", "supported": false },
+    { "caseId": "rto-one-millisecond-miss", "findingId": "dr-backup-rto-gap", "supported": true },
+    { "caseId": "zero-data-loss", "findingId": "dr-backup-rto-gap", "supported": false },
+    {
+      "caseId": "equivalent-timezone-offsets",
+      "findingId": "dr-backup-rto-gap",
+      "supported": false
+    },
+    { "caseId": "aborted-drill", "findingId": "dr-backup-rto-gap", "supported": false },
+    {
+      "caseId": "missing-isolation-evidence",
+      "findingId": "dr-backup-rto-gap",
+      "supported": false
+    },
+    { "caseId": "unavailable-measurement", "findingId": "dr-backup-rto-gap", "supported": false },
+    { "caseId": "clean-control", "findingId": "dr-backup-rto-gap", "supported": false }
+  ]
+}

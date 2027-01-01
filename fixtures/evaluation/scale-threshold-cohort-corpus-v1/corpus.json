@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "scope": {
+    "installationId": 11,
+    "repositoryId": 22,
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "cases": [
+    {
+      "id": "grid-alpha-breach",
+      "finding": {
+        "id": "finding-alpha",
+        "scenarioId": "scenario-alpha",
+        "metricId": "http_req_duration",
+        "thresholdId": "p95-limit"
+      },
+      "observations": [
+        {
+          "scenarioId": "scenario-alpha",
+          "thresholdOutcome": "failed",
+          "evidenceRef": "run-alpha-fail"
+        },
+        {
+          "scenarioId": "scenario-beta",
+          "thresholdOutcome": "failed",
+          "evidenceRef": "run-beta-fail"
+        },
+        {
+          "scenarioId": "scenario-gamma",
+          "thresholdOutcome": "passed",
+          "evidenceRef": "run-gamma-pass"
+        }
+      ],
+      "complete": true,
+      "expected": {
+        "availability": "known",
+        "promoted": true,
+        "references": ["run-alpha-fail"]
+      }
+    },
+    {
+      "id": "grid-breach-moved",
+      "finding": {
+        "id": "finding-alpha",
+        "scenarioId": "scenario-alpha",
+        "metricId": "http_req_duration",
+        "thresholdId": "p95-limit"
+      },
+      "observations": [
+        {
+          "scenarioId": "scenario-alpha",
+          "thresholdOutcome": "passed",
+          "evidenceRef": "run-alpha-pass"
+        },
+        {
+          "scenarioId": "scenario-beta",
+          "thresholdOutcome": "failed",
+          "evidenceRef": "run-beta-fail"
+        },
+        {
+          "scenarioId": "scenario-gamma",
+          "thresholdOutcome": "failed",
+          "evidenceRef": "run-gamma-fail"
+        }
+      ],
+      "complete": true,
+      "expected": {
+        "availability": "known",
+        "promoted": false,
+        "references": []
+      }
+    },
+    {
+      "id": "failed-run-passing-assertion",
+      "finding": {
+        "id": "finding-checkout",
+        "scenarioId": "checkout",
+        "metricId": "http_req_duration",
+        "thresholdId": "p95-limit"
+      },
+      "observations": [
+        {
+          "scenarioId": "checkout",
+          "runStatus": "failed",
+          "thresholdOutcome": "passed",
+          "evidenceRef": "checkout-job-failed-pass"
+        }
+      ],
+      "complete": true,
+      "expected": {
+        "availability": "known",
+        "promoted": false,
+        "references": []
+      }
+    },
+    {
+      "id": "aborted-measurement",
+      "finding": {
+        "id": "finding-search",
+        "scenarioId": "search",
+        "metricId": "http_req_duration",
+        "thresholdId": "p95-limit"
+      },
+      "observations": [
+        {
+          "scenarioId": "search",
+          "runStatus": "aborted",
+          "thresholdOutcome": "failed",
+          "evidenceRef": "search-aborted"
+        }
+      ],
+      "complete": false,
+      "expected": {
+        "availability": "known",
+        "promoted": false,
+        "references": []
+      }
+    },
+    {
+      "id": "single-disputed-among-confirmed",
+      "finding": {
+        "id": "finding-api",
+        "scenarioId": "api",
+        "metricId": "http_req_duration",
+        "thresholdId": "p95-limit"
+      },
+      "observations": [
+        {
+          "scenarioId": "api",
+          "thresholdOutcome": "failed",
+          "evidenceRef": "api-confirmed-1"
+        },
+        {
+          "scenarioId": "api",
+          "thresholdOutcome": "failed",
+          "evidenceRef": "api-confirmed-2"
+        },
+        {
+          "scenarioId": "api",
+          "thresholdOutcome": "passed",
+          "evidenceRef": "api-disputed"
+        }
+      ],
+      "complete": true,
+      "expected": {
+        "availability": "known",
+        "promoted": false,
+        "references": []
+      }
+    },
+    {
+      "id": "incomplete-empty-snapshot",
+      "finding": {
+        "id": "finding-partial",
+        "scenarioId": "partial",
+        "metricId": "http_req_duration",
+        "thresholdId": "p95-limit"
+      },
+      "observations": [],
+      "complete": false,
+      "expected": {
+        "availability": "unknown",
+        "promoted": false,
+        "references": []
+      }
+    },
+    {
+      "id": "complete-clean-empty",
+      "finding": {
+        "id": "finding-clean",
+        "scenarioId": "clean",
+        "metricId": "http_req_duration",
+        "thresholdId": "p95-limit"
+      },
+      "observations": [],
+      "complete": true,
+      "expected": {
+        "availability": "known",
+        "promoted": false,
+        "references": []
+      }
+    },
+    {
+      "id": "complete-clean-passing-control",
+      "finding": {
+        "id": "finding-clean-pass",
+        "scenarioId": "clean-pass",
+        "metricId": "http_req_duration",
+        "thresholdId": "p95-limit"
+      },
+      "observations": [
+        {
+          "scenarioId": "clean-pass",
+          "thresholdOutcome": "passed",
+          "evidenceRef": "clean-pass-ref"
+        }
+      ],
+      "complete": true,
+      "expected": {
+        "availability": "known",
+        "promoted": false,
+        "references": []
+      }
+    }
+  ]
+}
