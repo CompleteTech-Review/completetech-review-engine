@@ -1,0 +1,842 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-group-label-sibling-outcomes",
+      "description": "A shared group routing label changes in one revision while three sibling alerts inherit the new value, keep a local override, or remove a local override.",
+      "routingKeys": ["team", "severity"],
+      "before": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/checkout.yml",
+            "group": "checkout",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "platform-secret",
+                "dynamic": false,
+                "location": { "line": 3, "column": 5 }
+              },
+              {
+                "name": "severity",
+                "value": "page",
+                "dynamic": false,
+                "location": { "line": 4, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/checkout.yml",
+            "group": "checkout",
+            "alert": "CheckoutLatency",
+            "complete": true,
+            "labels": []
+          },
+          {
+            "file": "alerts/checkout.yml",
+            "group": "checkout",
+            "alert": "CheckoutErrors",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "sre-override-secret",
+                "dynamic": false,
+                "location": { "line": 15, "column": 7 }
+              }
+            ]
+          },
+          {
+            "file": "alerts/checkout.yml",
+            "group": "checkout",
+            "alert": "CheckoutTimeouts",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "oncall-override-secret",
+                "dynamic": false,
+                "location": { "line": 24, "column": 7 }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/checkout.yml",
+            "group": "checkout",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "payments-secret",
+                "dynamic": false,
+                "location": { "line": 3, "column": 5 }
+              },
+              {
+                "name": "severity",
+                "value": "page",
+                "dynamic": false,
+                "location": { "line": 4, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/checkout.yml",
+            "group": "checkout",
+            "alert": "CheckoutTimeouts",
+            "complete": true,
+            "labels": []
+          },
+          {
+            "file": "alerts/checkout.yml",
+            "group": "checkout",
+            "alert": "CheckoutLatency",
+            "complete": true,
+            "labels": []
+          },
+          {
+            "file": "alerts/checkout.yml",
+            "group": "checkout",
+            "alert": "CheckoutErrors",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "sre-override-secret",
+                "dynamic": false,
+                "location": { "line": 15, "column": 7 }
+              }
+            ]
+          }
+        ]
+      },
+      "redactedTokens": [
+        "platform-secret",
+        "payments-secret",
+        "sre-override-secret",
+        "oncall-override-secret"
+      ],
+      "expected": {
+        "outcome": "determinate",
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "truncated": false,
+        "changes": [
+          {
+            "code": "shadowed-group-change",
+            "file": "alerts/checkout.yml",
+            "group": "checkout",
+            "alert": "CheckoutErrors",
+            "label": "team",
+            "beforeWinner": {
+              "level": "alert",
+              "file": "alerts/checkout.yml",
+              "group": "checkout",
+              "alert": "CheckoutErrors",
+              "location": { "line": 15, "column": 7 }
+            },
+            "afterWinner": {
+              "level": "alert",
+              "file": "alerts/checkout.yml",
+              "group": "checkout",
+              "alert": "CheckoutErrors",
+              "location": { "line": 15, "column": 7 }
+            },
+            "groupBefore": {
+              "level": "group",
+              "file": "alerts/checkout.yml",
+              "group": "checkout",
+              "location": { "line": 3, "column": 5 }
+            },
+            "groupAfter": {
+              "level": "group",
+              "file": "alerts/checkout.yml",
+              "group": "checkout",
+              "location": { "line": 3, "column": 5 }
+            }
+          },
+          {
+            "code": "routing-change",
+            "file": "alerts/checkout.yml",
+            "group": "checkout",
+            "alert": "CheckoutLatency",
+            "label": "team",
+            "beforeWinner": {
+              "level": "group",
+              "file": "alerts/checkout.yml",
+              "group": "checkout",
+              "location": { "line": 3, "column": 5 }
+            },
+            "afterWinner": {
+              "level": "group",
+              "file": "alerts/checkout.yml",
+              "group": "checkout",
+              "location": { "line": 3, "column": 5 }
+            }
+          },
+          {
+            "code": "routing-change",
+            "file": "alerts/checkout.yml",
+            "group": "checkout",
+            "alert": "CheckoutTimeouts",
+            "label": "team",
+            "beforeWinner": {
+              "level": "alert",
+              "file": "alerts/checkout.yml",
+              "group": "checkout",
+              "alert": "CheckoutTimeouts",
+              "location": { "line": 24, "column": 7 }
+            },
+            "afterWinner": {
+              "level": "group",
+              "file": "alerts/checkout.yml",
+              "group": "checkout",
+              "location": { "line": 3, "column": 5 }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "new-override-preserves-effective-value",
+      "description": "A group routing label changes while an alert adds a new local override matching the old effective value, producing a shadowed group change rather than a routing regression.",
+      "routingKeys": ["team"],
+      "before": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/billing.yml",
+            "group": "billing",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "core-billing",
+                "dynamic": false,
+                "location": { "line": 4, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/billing.yml",
+            "group": "billing",
+            "alert": "InvoiceLag",
+            "complete": true,
+            "labels": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/billing.yml",
+            "group": "billing",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ledger-ops",
+                "dynamic": false,
+                "location": { "line": 4, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/billing.yml",
+            "group": "billing",
+            "alert": "InvoiceLag",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "core-billing",
+                "dynamic": false,
+                "location": { "line": 18, "column": 7 }
+              }
+            ]
+          }
+        ]
+      },
+      "redactedTokens": ["core-billing", "ledger-ops"],
+      "expected": {
+        "outcome": "determinate",
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "truncated": false,
+        "changes": [
+          {
+            "code": "shadowed-group-change",
+            "file": "alerts/billing.yml",
+            "group": "billing",
+            "alert": "InvoiceLag",
+            "label": "team",
+            "beforeWinner": {
+              "level": "group",
+              "file": "alerts/billing.yml",
+              "group": "billing",
+              "location": { "line": 4, "column": 5 }
+            },
+            "afterWinner": {
+              "level": "alert",
+              "file": "alerts/billing.yml",
+              "group": "billing",
+              "alert": "InvoiceLag",
+              "location": { "line": 18, "column": 7 }
+            },
+            "groupBefore": {
+              "level": "group",
+              "file": "alerts/billing.yml",
+              "group": "billing",
+              "location": { "line": 4, "column": 5 }
+            },
+            "groupAfter": {
+              "level": "group",
+              "file": "alerts/billing.yml",
+              "group": "billing",
+              "location": { "line": 4, "column": 5 }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "same-group-name-different-files",
+      "description": "Two files define groups and alerts with identical names; only the edited file reports a routing change.",
+      "routingKeys": ["team"],
+      "before": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/west/api.yml",
+            "group": "api",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "west-ops",
+                "dynamic": false,
+                "location": { "line": 2, "column": 5 }
+              }
+            ]
+          },
+          {
+            "file": "alerts/east/api.yml",
+            "group": "api",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "east-ops",
+                "dynamic": false,
+                "location": { "line": 2, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/west/api.yml",
+            "group": "api",
+            "alert": "HighErrorRate",
+            "complete": true,
+            "labels": []
+          },
+          {
+            "file": "alerts/east/api.yml",
+            "group": "api",
+            "alert": "HighErrorRate",
+            "complete": true,
+            "labels": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/east/api.yml",
+            "group": "api",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "east-sre",
+                "dynamic": false,
+                "location": { "line": 2, "column": 5 }
+              }
+            ]
+          },
+          {
+            "file": "alerts/west/api.yml",
+            "group": "api",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "west-ops",
+                "dynamic": false,
+                "location": { "line": 2, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/east/api.yml",
+            "group": "api",
+            "alert": "HighErrorRate",
+            "complete": true,
+            "labels": []
+          },
+          {
+            "file": "alerts/west/api.yml",
+            "group": "api",
+            "alert": "HighErrorRate",
+            "complete": true,
+            "labels": []
+          }
+        ]
+      },
+      "redactedTokens": ["east-ops", "east-sre", "west-ops"],
+      "expected": {
+        "outcome": "determinate",
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "truncated": false,
+        "changes": [
+          {
+            "code": "routing-change",
+            "file": "alerts/east/api.yml",
+            "group": "api",
+            "alert": "HighErrorRate",
+            "label": "team",
+            "beforeWinner": {
+              "level": "group",
+              "file": "alerts/east/api.yml",
+              "group": "api",
+              "location": { "line": 2, "column": 5 }
+            },
+            "afterWinner": {
+              "level": "group",
+              "file": "alerts/east/api.yml",
+              "group": "api",
+              "location": { "line": 2, "column": 5 }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-equal-level-transfer",
+      "description": "An alert removes a redundant local override whose value already matches the unchanged group label, producing a clean comparison.",
+      "routingKeys": ["severity"],
+      "before": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/search.yml",
+            "group": "search",
+            "complete": true,
+            "labels": [
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": { "line": 3, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/search.yml",
+            "group": "search",
+            "alert": "IndexDelay",
+            "complete": true,
+            "labels": [
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": { "line": 12, "column": 7 }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/search.yml",
+            "group": "search",
+            "complete": true,
+            "labels": [
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": { "line": 3, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/search.yml",
+            "group": "search",
+            "alert": "IndexDelay",
+            "complete": true,
+            "labels": []
+          }
+        ]
+      },
+      "redactedTokens": ["warning"],
+      "expected": {
+        "outcome": "determinate",
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "truncated": false,
+        "changes": []
+      }
+    },
+    {
+      "id": "dynamic-shadowed-group-declaration",
+      "description": "A group label becomes dynamic while a static local alert override continues to win, recording a shadowed group change without exposing the template.",
+      "routingKeys": ["team"],
+      "before": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/edge.yml",
+            "group": "edge",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "edge-static",
+                "dynamic": false,
+                "location": { "line": 3, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/edge.yml",
+            "group": "edge",
+            "alert": "EdgeTimeout",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "edge-pinned",
+                "dynamic": false,
+                "location": { "line": 14, "column": 7 }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/edge.yml",
+            "group": "edge",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "{{ $labels.region }}",
+                "dynamic": true,
+                "location": { "line": 3, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/edge.yml",
+            "group": "edge",
+            "alert": "EdgeTimeout",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "edge-pinned",
+                "dynamic": false,
+                "location": { "line": 14, "column": 7 }
+              }
+            ]
+          }
+        ]
+      },
+      "redactedTokens": ["edge-static", "edge-pinned", "$labels.region"],
+      "expected": {
+        "outcome": "determinate",
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "truncated": false,
+        "changes": [
+          {
+            "code": "shadowed-group-change",
+            "file": "alerts/edge.yml",
+            "group": "edge",
+            "alert": "EdgeTimeout",
+            "label": "team",
+            "beforeWinner": {
+              "level": "alert",
+              "file": "alerts/edge.yml",
+              "group": "edge",
+              "alert": "EdgeTimeout",
+              "location": { "line": 14, "column": 7 }
+            },
+            "afterWinner": {
+              "level": "alert",
+              "file": "alerts/edge.yml",
+              "group": "edge",
+              "alert": "EdgeTimeout",
+              "location": { "line": 14, "column": 7 }
+            },
+            "groupBefore": {
+              "level": "group",
+              "file": "alerts/edge.yml",
+              "group": "edge",
+              "location": { "line": 3, "column": 5 }
+            },
+            "groupAfter": {
+              "level": "group",
+              "file": "alerts/edge.yml",
+              "group": "edge",
+              "location": { "line": 3, "column": 5 }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "dynamic-winning-declaration",
+      "description": "An alert introduces a dynamic winning template declaration, so the comparison is unknown (inconclusive) without exposing template contents.",
+      "routingKeys": ["team"],
+      "before": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/edge.yml",
+            "group": "edge",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "edge-ops",
+                "dynamic": false,
+                "location": { "line": 2, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/edge.yml",
+            "group": "edge",
+            "alert": "Gateway5xx",
+            "complete": true,
+            "labels": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/edge.yml",
+            "group": "edge",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "edge-ops",
+                "dynamic": false,
+                "location": { "line": 2, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/edge.yml",
+            "group": "edge",
+            "alert": "Gateway5xx",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "{{ $labels.owner }}",
+                "dynamic": true,
+                "location": { "line": 11, "column": 7 }
+              }
+            ]
+          }
+        ]
+      },
+      "redactedTokens": ["edge-ops", "$labels.owner"],
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "truncated": false,
+        "changes": []
+      }
+    },
+    {
+      "id": "incomplete-before-inventory",
+      "description": "The before inventory is incomplete, so the comparison is unknown (inconclusive) and must not be counted as clean.",
+      "routingKeys": ["team"],
+      "before": {
+        "complete": false,
+        "groups": [
+          {
+            "file": "alerts/payments.yml",
+            "group": "payments",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "payments-a",
+                "dynamic": false,
+                "location": { "line": 2, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/payments.yml",
+            "group": "payments",
+            "alert": "ChargeFailed",
+            "complete": true,
+            "labels": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/payments.yml",
+            "group": "payments",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "payments-b",
+                "dynamic": false,
+                "location": { "line": 2, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/payments.yml",
+            "group": "payments",
+            "alert": "ChargeFailed",
+            "complete": true,
+            "labels": []
+          }
+        ]
+      },
+      "redactedTokens": ["payments-a", "payments-b"],
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "truncated": false,
+        "changes": []
+      }
+    },
+    {
+      "id": "incomplete-after-group",
+      "description": "The after group declaration is incomplete, so the comparison is unknown (inconclusive) rather than a clean comparison.",
+      "routingKeys": ["team"],
+      "before": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/auth.yml",
+            "group": "auth",
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "identity-a",
+                "dynamic": false,
+                "location": { "line": 2, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/auth.yml",
+            "group": "auth",
+            "alert": "LoginSpike",
+            "complete": true,
+            "labels": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "groups": [
+          {
+            "file": "alerts/auth.yml",
+            "group": "auth",
+            "complete": false,
+            "labels": [
+              {
+                "name": "team",
+                "value": "identity-b",
+                "dynamic": false,
+                "location": { "line": 2, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "alerts": [
+          {
+            "file": "alerts/auth.yml",
+            "group": "auth",
+            "alert": "LoginSpike",
+            "complete": true,
+            "labels": []
+          }
+        ]
+      },
+      "redactedTokens": ["identity-a", "identity-b"],
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "truncated": false,
+        "changes": []
+      }
+    }
+  ]
+}
