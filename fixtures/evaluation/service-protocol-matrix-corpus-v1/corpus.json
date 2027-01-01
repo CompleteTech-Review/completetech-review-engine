@@ -1,0 +1,305 @@
+{
+  "version": 1,
+  "corpusId": "service-protocol-matrix-corpus-v1",
+  "description": "Decoded offline Service to workload port and protocol matrix. Labels identify each Service port and workload independently; unresolved selector and incomplete render cases are unavailable for precision and recall.",
+  "cases": [
+    {
+      "id": "mixed-workload-port-matrix",
+      "score": true,
+      "input": {
+        "completeness": "complete",
+        "effectiveNamespace": "blue",
+        "services": [
+          {
+            "path": "templates/service.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "edge",
+              "namespace": "blue"
+            },
+            "selector": { "app": "edge" },
+            "ports": [
+              { "name": "http", "port": 80, "targetPort": "web" },
+              { "name": "metrics", "port": 443, "targetPort": 9443, "protocol": "UDP" }
+            ]
+          }
+        ],
+        "workloads": [
+          {
+            "path": "templates/deployment.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "edge-web",
+              "namespace": "blue"
+            },
+            "templateLabels": { "app": "edge" },
+            "containers": [
+              {
+                "name": "app",
+                "ports": [
+                  { "name": "web", "containerPort": 8080 },
+                  { "containerPort": 9443, "protocol": "UDP" }
+                ]
+              }
+            ]
+          },
+          {
+            "path": "templates/statefulset.yaml",
+            "resource": {
+              "documentIndex": 1,
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "edge-state",
+              "namespace": "blue"
+            },
+            "templateLabels": { "app": "edge" },
+            "containers": [
+              {
+                "name": "app",
+                "ports": [
+                  { "name": "web", "containerPort": 9090, "protocol": "UDP" },
+                  { "containerPort": 9443, "protocol": "UDP" }
+                ]
+              }
+            ]
+          },
+          {
+            "path": "templates/daemonset.yaml",
+            "resource": {
+              "documentIndex": 2,
+              "apiVersion": "apps/v1",
+              "kind": "DaemonSet",
+              "name": "edge-node",
+              "namespace": "blue"
+            },
+            "templateLabels": { "app": "edge" },
+            "containers": [
+              {
+                "name": "app",
+                "ports": [
+                  { "name": "web", "containerPort": 7070, "protocol": "TCP" },
+                  { "name": "web", "containerPort": 7171 },
+                  { "containerPort": 9443, "protocol": "TCP" }
+                ]
+              }
+            ]
+          },
+          {
+            "path": "templates/replicaset.yaml",
+            "resource": {
+              "documentIndex": 3,
+              "apiVersion": "apps/v1",
+              "kind": "ReplicaSet",
+              "name": "edge-legacy",
+              "namespace": "blue"
+            },
+            "templateLabels": { "app": "edge" },
+            "containers": [
+              { "name": "app", "ports": [{ "containerPort": 9443, "protocol": "UDP" }] }
+            ]
+          },
+          {
+            "path": "templates/other-namespace.yaml",
+            "resource": {
+              "documentIndex": 4,
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "edge-green",
+              "namespace": "green"
+            },
+            "templateLabels": { "app": "edge" },
+            "containers": [
+              {
+                "name": "app",
+                "ports": [
+                  { "name": "web", "containerPort": 6060 },
+                  { "containerPort": 9443, "protocol": "UDP" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "labels": [
+        {
+          "status": "resolved",
+          "service": { "name": "edge", "namespace": "blue", "port": 80, "portName": "http" },
+          "serviceSource": { "path": "templates/service.yaml", "documentIndex": 0 },
+          "workload": { "kind": "Deployment", "name": "edge-web", "namespace": "blue" },
+          "workloadSource": { "path": "templates/deployment.yaml", "documentIndex": 0 },
+          "targetPort": 8080,
+          "serviceProtocol": "TCP",
+          "targetProtocol": "TCP",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "status": "resolved",
+          "service": { "name": "edge", "namespace": "blue", "port": 443, "portName": "metrics" },
+          "serviceSource": { "path": "templates/service.yaml", "documentIndex": 0 },
+          "workload": { "kind": "Deployment", "name": "edge-web", "namespace": "blue" },
+          "workloadSource": { "path": "templates/deployment.yaml", "documentIndex": 0 },
+          "targetPort": 9443,
+          "serviceProtocol": "UDP",
+          "targetProtocol": "UDP",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "status": "protocol-mismatch",
+          "service": { "name": "edge", "namespace": "blue", "port": 80, "portName": "http" },
+          "serviceSource": { "path": "templates/service.yaml", "documentIndex": 0 },
+          "workload": { "kind": "StatefulSet", "name": "edge-state", "namespace": "blue" },
+          "workloadSource": { "path": "templates/statefulset.yaml", "documentIndex": 1 },
+          "targetPort": 9090,
+          "serviceProtocol": "TCP",
+          "targetProtocol": "UDP",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "status": "resolved",
+          "service": { "name": "edge", "namespace": "blue", "port": 443, "portName": "metrics" },
+          "serviceSource": { "path": "templates/service.yaml", "documentIndex": 0 },
+          "workload": { "kind": "StatefulSet", "name": "edge-state", "namespace": "blue" },
+          "workloadSource": { "path": "templates/statefulset.yaml", "documentIndex": 1 },
+          "targetPort": 9443,
+          "serviceProtocol": "UDP",
+          "targetProtocol": "UDP",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "status": "ambiguous-target",
+          "service": { "name": "edge", "namespace": "blue", "port": 80, "portName": "http" },
+          "serviceSource": { "path": "templates/service.yaml", "documentIndex": 0 },
+          "workload": { "kind": "DaemonSet", "name": "edge-node", "namespace": "blue" },
+          "workloadSource": { "path": "templates/daemonset.yaml", "documentIndex": 2 },
+          "serviceProtocol": "TCP",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "status": "protocol-mismatch",
+          "service": { "name": "edge", "namespace": "blue", "port": 443, "portName": "metrics" },
+          "serviceSource": { "path": "templates/service.yaml", "documentIndex": 0 },
+          "workload": { "kind": "DaemonSet", "name": "edge-node", "namespace": "blue" },
+          "workloadSource": { "path": "templates/daemonset.yaml", "documentIndex": 2 },
+          "targetPort": 9443,
+          "serviceProtocol": "UDP",
+          "targetProtocol": "TCP",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "status": "no-target",
+          "service": { "name": "edge", "namespace": "blue", "port": 80, "portName": "http" },
+          "serviceSource": { "path": "templates/service.yaml", "documentIndex": 0 },
+          "workload": { "kind": "ReplicaSet", "name": "edge-legacy", "namespace": "blue" },
+          "workloadSource": { "path": "templates/replicaset.yaml", "documentIndex": 3 },
+          "serviceProtocol": "TCP",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "status": "resolved",
+          "service": { "name": "edge", "namespace": "blue", "port": 443, "portName": "metrics" },
+          "serviceSource": { "path": "templates/service.yaml", "documentIndex": 0 },
+          "workload": { "kind": "ReplicaSet", "name": "edge-legacy", "namespace": "blue" },
+          "workloadSource": { "path": "templates/replicaset.yaml", "documentIndex": 3 },
+          "targetPort": 9443,
+          "serviceProtocol": "UDP",
+          "targetProtocol": "UDP",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "selector-has-no-workload",
+      "score": false,
+      "input": {
+        "completeness": "complete",
+        "effectiveNamespace": "blue",
+        "services": [
+          {
+            "path": "templates/external.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "external",
+              "namespace": "blue"
+            },
+            "selector": { "app": "external" },
+            "ports": [{ "port": 80, "targetPort": "web" }]
+          }
+        ],
+        "workloads": [
+          {
+            "path": "templates/unrelated.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "internal",
+              "namespace": "blue"
+            },
+            "templateLabels": { "app": "internal" },
+            "containers": [{ "name": "app", "ports": [{ "name": "web", "containerPort": 8080 }] }]
+          }
+        ]
+      },
+      "labels": [
+        {
+          "status": "unresolved",
+          "service": { "name": "external", "namespace": "blue", "port": 80 },
+          "serviceSource": { "path": "templates/external.yaml", "documentIndex": 0 },
+          "serviceProtocol": "TCP",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-render-input",
+      "score": false,
+      "input": {
+        "completeness": "incomplete",
+        "effectiveNamespace": "blue",
+        "services": [
+          {
+            "path": "templates/partial.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "partial",
+              "namespace": "blue"
+            },
+            "selector": { "app": "partial" },
+            "ports": [{ "port": 80, "targetPort": "web" }]
+          }
+        ],
+        "workloads": [
+          {
+            "path": "templates/partial-workload.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "partial",
+              "namespace": "blue"
+            },
+            "templateLabels": { "app": "partial" },
+            "containers": [{ "name": "app", "ports": [{ "name": "web", "containerPort": 8080 }] }]
+          }
+        ]
+      },
+      "labels": [
+        {
+          "status": "unresolved",
+          "service": { "name": "partial", "namespace": "blue", "port": 80 },
+          "serviceSource": { "path": "templates/partial.yaml", "documentIndex": 0 },
+          "serviceProtocol": "TCP",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    }
+  ]
+}
