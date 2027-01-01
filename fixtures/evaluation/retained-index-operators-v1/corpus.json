@@ -1,0 +1,466 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "qualified-class-change-after-key-reorder",
+      "description": "A retained composite index changes one key from alpha.text_ops to beta.text_ops while key order changes.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "events",
+            "name": "events_lookup",
+            "method": "btree",
+            "keys": [
+              {
+                "column": "tenant_id",
+                "operatorClass": { "schema": "alpha", "name": "text_ops", "resolution": "default" }
+              },
+              {
+                "column": "event_id",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "int8_ops",
+                  "resolution": "default"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "events",
+            "name": "events_lookup",
+            "method": "btree",
+            "includedColumns": ["payload"],
+            "keys": [
+              {
+                "column": "event_id",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "int8_ops",
+                  "resolution": "default"
+                }
+              },
+              {
+                "column": "tenant_id",
+                "operatorClass": { "schema": "beta", "name": "text_ops", "resolution": "explicit" }
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/041_event_index.sql", "line": 12 }],
+      "labels": {
+        "changes": [
+          {
+            "schema": "app",
+            "table": "events",
+            "index": "events_lookup",
+            "method": "btree",
+            "column": "tenant_id",
+            "before": { "schema": "alpha", "name": "text_ops" },
+            "after": { "schema": "beta", "name": "text_ops" }
+          }
+        ],
+        "uncertainty": [],
+        "sourceAttribution": [{ "path": "migrations/041_event_index.sql", "line": 12 }]
+      }
+    },
+    {
+      "id": "real-change-with-harmless-ordinal-drift",
+      "description": "One resolved class changes while a second key moves ordinal position and an included column is present.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "documents",
+            "name": "documents_search",
+            "method": "btree",
+            "keys": [
+              {
+                "column": "tenant_id",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "int8_ops",
+                  "resolution": "default"
+                }
+              },
+              {
+                "column": "slug",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "text_ops",
+                  "resolution": "default"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "documents",
+            "name": "documents_search",
+            "method": "btree",
+            "includedColumns": ["summary"],
+            "keys": [
+              {
+                "column": "slug",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "text_ops",
+                  "resolution": "default"
+                }
+              },
+              {
+                "column": "tenant_id",
+                "operatorClass": {
+                  "schema": "custom",
+                  "name": "int8_ops",
+                  "resolution": "explicit"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/042_document_index.sql", "line": 19 }],
+      "labels": {
+        "changes": [
+          {
+            "schema": "app",
+            "table": "documents",
+            "index": "documents_search",
+            "method": "btree",
+            "column": "tenant_id",
+            "before": { "schema": "pg_catalog", "name": "int8_ops" },
+            "after": { "schema": "custom", "name": "int8_ops" }
+          }
+        ],
+        "uncertainty": [],
+        "sourceAttribution": [{ "path": "migrations/042_document_index.sql", "line": 19 }]
+      }
+    },
+    {
+      "id": "explicit-and-default-same-resolution",
+      "description": "The resolved class is unchanged although its default/explicit spelling and key order differ.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_by_tenant",
+            "method": "btree",
+            "keys": [
+              {
+                "column": "tenant_id",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "int8_ops",
+                  "resolution": "default"
+                }
+              },
+              {
+                "column": "order_id",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "int8_ops",
+                  "resolution": "default"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "orders_by_tenant",
+            "method": "btree",
+            "includedColumns": ["total"],
+            "keys": [
+              {
+                "column": "order_id",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "int8_ops",
+                  "resolution": "explicit"
+                }
+              },
+              {
+                "column": "tenant_id",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "int8_ops",
+                  "resolution": "explicit"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/043_order_index.sql", "line": 7 }],
+      "labels": {
+        "changes": [],
+        "uncertainty": [],
+        "sourceAttribution": [{ "path": "migrations/043_order_index.sql", "line": 7 }]
+      }
+    },
+    {
+      "id": "same-short-name-distinct-schemas-unchanged",
+      "description": "Two same-short-name classes from separate schemas remain attached to their own columns through reorder.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "records",
+            "name": "records_pair",
+            "method": "btree",
+            "keys": [
+              {
+                "column": "left_value",
+                "operatorClass": { "schema": "alpha", "name": "text_ops", "resolution": "explicit" }
+              },
+              {
+                "column": "right_value",
+                "operatorClass": { "schema": "beta", "name": "text_ops", "resolution": "explicit" }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "records",
+            "name": "records_pair",
+            "method": "btree",
+            "keys": [
+              {
+                "column": "right_value",
+                "operatorClass": { "schema": "beta", "name": "text_ops", "resolution": "explicit" }
+              },
+              {
+                "column": "left_value",
+                "operatorClass": { "schema": "alpha", "name": "text_ops", "resolution": "explicit" }
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/044_record_index.sql", "line": 23 }],
+      "labels": {
+        "changes": [],
+        "uncertainty": [],
+        "sourceAttribution": [{ "path": "migrations/044_record_index.sql", "line": 23 }]
+      }
+    },
+    {
+      "id": "unresolved-default",
+      "description": "An operator-class identity marked as default is unresolved because its resolved schema and name are absent.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "items",
+            "name": "items_key",
+            "method": "btree",
+            "keys": [{ "column": "item_id", "operatorClass": { "resolution": "default" } }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "items",
+            "name": "items_key",
+            "method": "btree",
+            "keys": [
+              {
+                "column": "item_id",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "int8_ops",
+                  "resolution": "default"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/045_unresolved_default.sql", "line": 4 }],
+      "labels": {
+        "changes": [],
+        "uncertainty": [
+          {
+            "code": "index-operator-class-inconclusive",
+            "side": "before",
+            "reason": "missing-metadata",
+            "schema": "app",
+            "table": "items",
+            "name": "items_key",
+            "column": "item_id"
+          }
+        ],
+        "sourceAttribution": [{ "path": "migrations/045_unresolved_default.sql", "line": 4 }]
+      }
+    },
+    {
+      "id": "repeated-ambiguous-columns",
+      "description": "Repeated ordinary key columns are ambiguous on both sides and must not be scored as clean.",
+      "before": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "pairs",
+            "name": "pairs_idx",
+            "method": "btree",
+            "keys": [
+              {
+                "column": "value",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "text_ops",
+                  "resolution": "default"
+                }
+              },
+              {
+                "column": "value",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "text_pattern_ops",
+                  "resolution": "explicit"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "pairs",
+            "name": "pairs_idx",
+            "method": "btree",
+            "keys": [
+              {
+                "column": "value",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "text_ops",
+                  "resolution": "default"
+                }
+              },
+              {
+                "column": "value",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "text_pattern_ops",
+                  "resolution": "explicit"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/046_ambiguous_pair.sql", "line": 10 }],
+      "labels": {
+        "changes": [],
+        "uncertainty": [
+          {
+            "code": "index-operator-class-inconclusive",
+            "side": "before",
+            "reason": "ambiguous-identity",
+            "schema": "app",
+            "table": "pairs",
+            "name": "pairs_idx"
+          },
+          {
+            "code": "index-operator-class-inconclusive",
+            "side": "after",
+            "reason": "ambiguous-identity",
+            "schema": "app",
+            "table": "pairs",
+            "name": "pairs_idx"
+          }
+        ],
+        "sourceAttribution": [{ "path": "migrations/046_ambiguous_pair.sql", "line": 10 }]
+      }
+    },
+    {
+      "id": "incomplete-inventory",
+      "description": "A visible class change is withheld because one inventory is incomplete.",
+      "before": {
+        "complete": false,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "items",
+            "name": "items_key",
+            "method": "btree",
+            "keys": [
+              {
+                "column": "item_id",
+                "operatorClass": {
+                  "schema": "pg_catalog",
+                  "name": "int8_ops",
+                  "resolution": "default"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "indexes": [
+          {
+            "schema": "app",
+            "table": "items",
+            "name": "items_key",
+            "method": "btree",
+            "keys": [
+              {
+                "column": "item_id",
+                "operatorClass": {
+                  "schema": "custom",
+                  "name": "int8_ops",
+                  "resolution": "explicit"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/047_partial_inventory.sql", "line": 16 }],
+      "labels": {
+        "changes": [],
+        "uncertainty": [{ "code": "index-operator-class-inventory-incomplete", "side": "before" }],
+        "sourceAttribution": [{ "path": "migrations/047_partial_inventory.sql", "line": 16 }]
+      }
+    }
+  ]
+}
