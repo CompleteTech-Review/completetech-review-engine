@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "gherkin-outline-boundary-loss-v1",
+  "cases": [
+    {
+      "id": "seeded-requirement-a-outline-a",
+      "label": "seeded",
+      "requirement": "acme/shop#41",
+      "outlineId": "orders:checkout"
+    },
+    {
+      "id": "clean-requirement-a-outline-b",
+      "label": "clean",
+      "requirement": "acme/shop#41",
+      "outlineId": "orders:refund"
+    },
+    {
+      "id": "seeded-requirement-b-outline-a",
+      "label": "seeded",
+      "requirement": "acme/shop#42",
+      "outlineId": "orders:checkout"
+    },
+    {
+      "id": "clean-requirement-b-outline-b",
+      "label": "clean",
+      "requirement": "acme/shop#42",
+      "outlineId": "orders:refund"
+    }
+  ],
+  "evaluation": {
+    "localPrecisionAndRecall": "measured in gherkin-outline-boundary-loss.test.ts",
+    "uncertaintyTrackedSeparately": true,
+    "externalFloors": "open"
+  }
+}
