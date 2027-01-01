@@ -1,0 +1,314 @@
+{
+  "version": 1,
+  "description": "Synthetic offline sequence inventories and independent labels for DataGuard analyzeMigrationSequenceCycleDrift.",
+  "cases": [
+    {
+      "id": "opposite-changes-across-schemas",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sequences": [
+            {
+              "schema": "sales",
+              "sequence": "order_seq",
+              "cycle": "no-cycle",
+              "increment": "1",
+              "maxValue": "9223372036854775807"
+            },
+            { "schema": "Sales", "sequence": "order_seq", "cycle": "no-cycle" },
+            { "schema": "billing", "sequence": "order_seq", "cycle": "cycle", "increment": "10" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sequences": [
+            {
+              "schema": "billing",
+              "sequence": "order_seq",
+              "cycle": "no-cycle",
+              "increment": "10"
+            },
+            {
+              "schema": "sales",
+              "sequence": "order_seq",
+              "cycle": "cycle",
+              "increment": "1",
+              "maxValue": "9223372036854775807"
+            },
+            { "schema": "Sales", "sequence": "order_seq", "cycle": "no-cycle" }
+          ]
+        },
+        "renames": [],
+        "sources": [
+          { "path": "migrations/010_orders.sql", "line": 17 },
+          { "path": "migrations/010_orders.sql", "line": 4 }
+        ]
+      },
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "sequence-cycle-disabled",
+            "sequence": { "schema": "billing", "sequence": "order_seq" },
+            "beforeCycle": "cycle",
+            "afterCycle": "no-cycle",
+            "before": { "increment": "10", "incrementDirection": "ascending" },
+            "after": { "increment": "10", "incrementDirection": "ascending" },
+            "sources": [
+              { "path": "migrations/010_orders.sql", "line": 4 },
+              { "path": "migrations/010_orders.sql", "line": 17 }
+            ]
+          },
+          {
+            "code": "sequence-cycle-enabled",
+            "sequence": { "schema": "sales", "sequence": "order_seq" },
+            "beforeCycle": "no-cycle",
+            "afterCycle": "cycle",
+            "before": {
+              "increment": "1",
+              "incrementDirection": "ascending",
+              "maxValue": "9223372036854775807"
+            },
+            "after": {
+              "increment": "1",
+              "incrementDirection": "ascending",
+              "maxValue": "9223372036854775807"
+            },
+            "sources": [
+              { "path": "migrations/010_orders.sql", "line": 4 },
+              { "path": "migrations/010_orders.sql", "line": 17 }
+            ]
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "descending-cross-schema-rename",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sequences": [
+            {
+              "schema": "legacy",
+              "sequence": "credit_seq",
+              "cycle": "cycle",
+              "increment": "-1",
+              "minValue": "-9223372036854775808",
+              "maxValue": "-1"
+            },
+            { "schema": "archive", "sequence": "credit_seq", "cycle": "no-cycle" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sequences": [
+            { "schema": "archive", "sequence": "credit_seq", "cycle": "no-cycle" },
+            {
+              "schema": "ledger",
+              "sequence": "refund_seq",
+              "cycle": "no-cycle",
+              "increment": "-5",
+              "minValue": "-9223372036854775807",
+              "maxValue": "0"
+            }
+          ]
+        },
+        "renames": [
+          {
+            "from": { "schema": "legacy", "sequence": "credit_seq" },
+            "to": { "schema": "ledger", "sequence": "refund_seq" }
+          }
+        ],
+        "sources": [
+          { "path": "migrations/012_stop.sql", "line": 3 },
+          { "path": "migrations/011_move.sql", "line": 8 }
+        ]
+      },
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "sequence-cycle-disabled",
+            "sequence": { "schema": "legacy", "sequence": "credit_seq" },
+            "renamedTo": { "schema": "ledger", "sequence": "refund_seq" },
+            "beforeCycle": "cycle",
+            "afterCycle": "no-cycle",
+            "before": {
+              "increment": "-1",
+              "incrementDirection": "descending",
+              "minValue": "-9223372036854775808",
+              "maxValue": "-1"
+            },
+            "after": {
+              "increment": "-5",
+              "incrementDirection": "descending",
+              "minValue": "-9223372036854775807",
+              "maxValue": "0"
+            },
+            "sources": [
+              { "path": "migrations/011_move.sql", "line": 8 },
+              { "path": "migrations/012_stop.sql", "line": 3 }
+            ]
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "pure-rename",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sequences": [
+            { "schema": "support", "sequence": "case_seq", "cycle": "cycle", "increment": "1" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sequences": [
+            { "schema": "support", "sequence": "ticket_seq", "cycle": "cycle", "increment": "1" }
+          ]
+        },
+        "renames": [
+          {
+            "from": { "schema": "support", "sequence": "case_seq" },
+            "to": { "schema": "support", "sequence": "ticket_seq" }
+          }
+        ],
+        "sources": [{ "path": "migrations/013_tickets.sql", "line": 6 }]
+      },
+      "expected": { "diagnostics": [], "inconclusive": [] }
+    },
+    {
+      "id": "bounds-and-unmapped-replacement",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sequences": [
+            { "schema": "sales", "sequence": "batch_seq", "cycle": "no-cycle", "maxValue": "100" },
+            { "schema": "legacy", "sequence": "item_seq", "cycle": "cycle" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sequences": [
+            { "schema": "sales", "sequence": "batch_seq", "cycle": "no-cycle", "maxValue": "500" },
+            { "schema": "catalog", "sequence": "item_seq", "cycle": "no-cycle" }
+          ]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/014_batches.sql", "line": 11 }]
+      },
+      "expected": { "diagnostics": [], "inconclusive": [] }
+    },
+    {
+      "id": "unknown-alongside-confirmed-change",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sequences": [
+            { "schema": "east", "sequence": "parcel_seq", "cycle": "no-cycle" },
+            { "schema": "west", "sequence": "parcel_seq", "cycle": "cycle" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sequences": [
+            { "schema": "returns", "sequence": "label_seq", "cycle": "unknown" },
+            { "schema": "dispatch", "sequence": "label_seq", "cycle": "cycle" }
+          ]
+        },
+        "renames": [
+          {
+            "from": { "schema": "west", "sequence": "parcel_seq" },
+            "to": { "schema": "returns", "sequence": "label_seq" }
+          },
+          {
+            "from": { "schema": "east", "sequence": "parcel_seq" },
+            "to": { "schema": "dispatch", "sequence": "label_seq" }
+          }
+        ],
+        "sources": [{ "path": "migrations/015_labels.sql", "line": 23 }]
+      },
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "sequence-cycle-enabled",
+            "sequence": { "schema": "east", "sequence": "parcel_seq" },
+            "renamedTo": { "schema": "dispatch", "sequence": "label_seq" },
+            "beforeCycle": "no-cycle",
+            "afterCycle": "cycle",
+            "before": { "incrementDirection": "unknown" },
+            "after": { "incrementDirection": "unknown" },
+            "sources": [{ "path": "migrations/015_labels.sql", "line": 23 }]
+          }
+        ],
+        "inconclusive": [
+          {
+            "code": "inconclusive",
+            "reason": "missing-cycle-metadata",
+            "sequence": { "schema": "west", "sequence": "parcel_seq" },
+            "renamedTo": { "schema": "returns", "sequence": "label_seq" },
+            "beforeCycle": "cycle",
+            "afterCycle": "unknown",
+            "before": { "incrementDirection": "unknown" },
+            "after": { "incrementDirection": "unknown" },
+            "sources": [{ "path": "migrations/015_labels.sql", "line": 23 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-before",
+      "category": "inconclusive",
+      "input": {
+        "before": {
+          "complete": true,
+          "sequences": [{ "schema": "stock", "sequence": "lot_seq", "cycle": "unknown" }]
+        },
+        "after": {
+          "complete": true,
+          "sequences": [{ "schema": "stock", "sequence": "lot_seq", "cycle": "no-cycle" }]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/016_lots.sql", "line": 14 }]
+      },
+      "expected": {
+        "diagnostics": [],
+        "inconclusive": [
+          {
+            "code": "inconclusive",
+            "reason": "missing-cycle-metadata",
+            "sequence": { "schema": "stock", "sequence": "lot_seq" },
+            "beforeCycle": "unknown",
+            "afterCycle": "no-cycle",
+            "before": { "incrementDirection": "unknown" },
+            "after": { "incrementDirection": "unknown" },
+            "sources": [{ "path": "migrations/016_lots.sql", "line": 14 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-inventory",
+      "category": "rejected",
+      "input": {
+        "before": {
+          "complete": true,
+          "sequences": [{ "schema": "stock", "sequence": "bin_seq", "cycle": "cycle" }]
+        },
+        "after": {
+          "complete": false,
+          "sequences": [{ "schema": "stock", "sequence": "bin_seq", "cycle": "no-cycle" }]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/017_bins.sql", "line": 5 }]
+      },
+      "expectedError": "incomplete inventory"
+    }
+  ]
+}
