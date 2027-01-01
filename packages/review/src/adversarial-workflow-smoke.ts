@@ -89,6 +89,10 @@ export async function runAdversarialWorkflowSmoke(
   )
     throw new Error('Unsupported adversarial smoke graph');
 
+  const primaryHandler = handlers.primary;
+  const challengerHandler = handlers.challenger;
+  const arbiterHandler = handlers.arbiter;
+
   let primary: PrimaryAssessment | undefined;
   let challenger: ChallengerAssessment | undefined;
   let outcome: OfflineArbitrationDecision | { outcome: 'no_finding' } | undefined;
@@ -97,7 +101,9 @@ export async function runAdversarialWorkflowSmoke(
       throw new Error('Node is not ready');
     try {
       if (nodeId === 'primary') {
-        const assessment = primarySchema.parse(await handlers.primary(structuredClone(fixture)));
+        const assessment = primarySchema.parse(
+          await primaryHandler.call(handlers, structuredClone(fixture)),
+        );
         if (
           assessment.finding &&
           (assessment.finding.agentId !== assessment.agentId ||
@@ -107,7 +113,7 @@ export async function runAdversarialWorkflowSmoke(
         primary = assessment;
       } else if (nodeId === 'challenger') {
         const assessment = challengerSchema.parse(
-          await handlers.challenger(structuredClone(fixture)),
+          await challengerHandler.call(handlers, structuredClone(fixture)),
         );
         if (
           assessment.agentId === primary!.agentId ||
@@ -117,7 +123,8 @@ export async function runAdversarialWorkflowSmoke(
           throw new Error('Invalid challenger assessment');
         challenger = assessment;
       } else if (nodeId === 'arbiter') {
-        const verifier = await handlers.arbiter(
+        const verifier = await arbiterHandler.call(
+          handlers,
           structuredClone(fixture),
           structuredClone(primary!),
           structuredClone(challenger!),
