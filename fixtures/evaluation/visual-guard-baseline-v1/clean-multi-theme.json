@@ -1,0 +1,24 @@
+{
+  "id": "clean-multi-theme",
+  "input": {
+    "themes": [
+      {
+        "name": "light",
+        "file": "themes/light.json",
+        "complete": true,
+        "tokens": [{ "key": "surface.panel", "alias": "neutral.paper" }, { "key": "neutral.paper" }]
+      },
+      {
+        "name": "dark",
+        "file": "themes/dark.json",
+        "complete": true,
+        "tokens": [{ "key": "surface.panel", "alias": "neutral.slate" }, { "key": "neutral.slate" }]
+      }
+    ],
+    "usages": [
+      { "theme": "light", "file": "src/panel.css", "line": 4, "key": "surface.panel" },
+      { "theme": "dark", "file": "src/panel.css", "line": 4, "key": "surface.panel" }
+    ]
+  },
+  "expected": []
+}

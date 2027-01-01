@@ -1,0 +1,33 @@
+{
+  "id": "alias-cycle",
+  "input": {
+    "themes": [
+      {
+        "name": "light",
+        "file": "themes/light.json",
+        "complete": true,
+        "tokens": [
+          { "key": "border.focus", "alias": "border.ring" },
+          { "key": "border.ring", "alias": "border.focus" },
+          { "key": "text.muted", "alias": "ink.subtle" },
+          { "key": "ink.subtle" }
+        ]
+      }
+    ],
+    "usages": [
+      { "theme": "light", "file": "src/button.css", "line": 19, "key": "border.focus" },
+      { "theme": "light", "file": "src/button.css", "line": 20, "key": "text.muted" }
+    ]
+  },
+  "expected": [
+    {
+      "code": "alias-cycle",
+      "theme": "light",
+      "themeFile": "themes/light.json",
+      "file": "src/button.css",
+      "line": 19,
+      "key": "border.focus",
+      "reference": "border.focus"
+    }
+  ]
+}
