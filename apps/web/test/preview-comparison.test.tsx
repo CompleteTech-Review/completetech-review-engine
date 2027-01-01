@@ -44,27 +44,32 @@ describe('comparison preview', () => {
     const doc = new JSDOM(renderToStaticMarkup(<Comparison assessments={assessments} />)).window
       .document;
     const rows = [...doc.querySelectorAll('article')];
+    const row = (id: string) =>
+      rows.find((item) => item.textContent?.includes(`Finding identity: ${id}`));
     expect(rows).toHaveLength(3);
-    expect(rows[0]?.textContent).toContain('Overlap');
-    expect(rows[0]?.textContent).toContain('Disagreement');
-    expect(rows[0]?.textContent).toContain('Alpha reason');
-    expect(rows[0]?.textContent).toContain('Beta reason');
-    expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe('#proof-a');
-    expect(rows[0]?.textContent).toContain('Verifier evidence unavailable');
-    expect(rows[1]?.textContent).toContain('Only in Alpha');
-    expect(rows[2]?.textContent).toContain('Only in Beta');
-    expect(rows[1]?.textContent).toContain('Same title');
-    expect(rows[2]?.textContent).toContain('Same title');
+    expect(row('shared')?.textContent).toContain('Overlap');
+    expect(row('shared')?.textContent).toContain('Disagreement');
+    expect(row('shared')?.textContent).toContain('Alpha reason');
+    expect(row('shared')?.textContent).toContain('Beta reason');
+    expect(row('shared')?.querySelector('a')?.getAttribute('href')).toBe('#proof-a');
+    expect(row('shared')?.textContent).toContain('Verifier evidence unavailable');
+    expect(row('alpha')?.textContent).toContain('Only in Alpha');
+    expect(row('beta')?.textContent).toContain('Only in Beta');
+    expect(row('alpha')?.textContent).toContain('Same title');
+    expect(row('beta')?.textContent).toContain('Same title');
   });
 
   it('labels each assessment within each finding and distinguishes incomplete work from absence', () => {
     const doc = new JSDOM(renderToStaticMarkup(<Comparison assessments={assessments} />)).window
       .document;
     const rows = [...doc.querySelectorAll('article')];
-    expect(rows[0]?.querySelectorAll('h4')[0]?.textContent).toBe('Alpha');
-    expect(rows[0]?.querySelectorAll('h4')[1]?.textContent).toBe('Beta');
-    expect(rows[1]?.textContent).toContain('Not yet reported; assessment is incomplete');
-    expect(rows[2]?.textContent).toContain('Not reported');
+    const shared = rows.find((item) => item.textContent?.includes('Finding identity: shared'));
+    const alpha = rows.find((item) => item.textContent?.includes('Finding identity: alpha'));
+    const beta = rows.find((item) => item.textContent?.includes('Finding identity: beta'));
+    expect(shared?.querySelectorAll('h4')[0]?.textContent).toBe('Alpha');
+    expect(shared?.querySelectorAll('h4')[1]?.textContent).toBe('Beta');
+    expect(alpha?.textContent).toContain('Not yet reported; assessment is incomplete');
+    expect(beta?.textContent).toContain('Not reported');
     expect(doc.body.textContent).toContain('Model vote');
     expect(doc.body.textContent).toContain('Policy decision');
     expect(doc.body.textContent).toContain('Policy decision unavailable');
