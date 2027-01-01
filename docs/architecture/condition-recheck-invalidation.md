@@ -1,0 +1,7 @@
+# Condition predicate recheck invalidation evidence
+
+`compareConditionRecheckInvalidation` compares caller-normalized graphs from two revisions. It looks for a path from a returning condition-wait site to a guarded use that has a successful check of that use's exact predicate and protected state, followed by a caller-identified invalidating operation on that state before the use. A later matching check restores validity; an irrelevant-state write or a check for another predicate does not change the tracked state. Paths with no matching check are excluded because the existing lock-condition-predicate-recheck analyzer covers them.
+
+The result contains at most 200 diagnostics. Each witness is a shortest path for its selected wait, use, and invalidating operation, with lexical edge ordering for deterministic ties. Inputs are limited to 2,000 nodes, 20,000 edges, and 256 characters per identity. Node identities must be unique, and every edge endpoint must name a supplied node. Incomplete branch or edge inventories return an inconclusive result; malformed or over-limit inputs are rejected.
+
+The caller supplies the graph and all operation, condition, state, and predicate identities. This helper does not inspect or execute source, establish that a graph is complete, model scheduling, or prove a runtime race. Results remain `model_inferred`; no package export or runtime wiring is added.
