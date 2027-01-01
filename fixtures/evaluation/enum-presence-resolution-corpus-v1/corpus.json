@@ -1,0 +1,3823 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-short-name-presence-loss",
+      "description": "Baseline derived directly from base.json: alpha.v1.Order.order_status loses explicit presence while sibling, real oneof, repeated control, enum-type switch, and beta.v1.Invoice sharing short name Status remain clean.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "determinate",
+        "validatorVersion": "1.0.0",
+        "status": "compared",
+        "diagnostics": [
+          {
+            "code": "lost-explicit-enum-presence",
+            "fullName": "alpha.v1.Order",
+            "fieldNumber": 1,
+            "fieldName": "order_status",
+            "enumType": "alpha.v1.Status",
+            "beforePresence": "explicit",
+            "afterPresence": "implicit",
+            "beforeSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 12
+            },
+            "afterSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 15
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shared-short-name-clean-control",
+      "description": "Clean negative: order_status retains synthetic_optional; repeated history_statuses syntax change and priority_status enum-type switch emit no diagnostics.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "determinate",
+        "validatorVersion": "1.0.0",
+        "status": "compared",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "real-oneof-presence-loss",
+      "description": "alpha.v1.Order.choice_status (field 3) leaves a real oneof while order_status (field 1) retains synthetic_optional.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "determinate",
+        "validatorVersion": "1.0.0",
+        "status": "compared",
+        "diagnostics": [
+          {
+            "code": "lost-explicit-enum-presence",
+            "fullName": "alpha.v1.Order",
+            "fieldNumber": 3,
+            "fieldName": "choice_status",
+            "enumType": "alpha.v1.Status",
+            "beforePresence": "explicit",
+            "afterPresence": "implicit",
+            "beforeSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 16
+            },
+            "afterSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 19
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shared-short-name-permuted-order",
+      "description": "Same descriptor content as shared-short-name-presence-loss with reversed messages, fields, and enum type lists on both sides.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                },
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                },
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "beta.v1.Status"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "alpha.v1.Priority"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "beta.v1.Status"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "alpha.v1.Priority"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "determinate",
+        "validatorVersion": "1.0.0",
+        "status": "compared",
+        "diagnostics": [
+          {
+            "code": "lost-explicit-enum-presence",
+            "fullName": "alpha.v1.Order",
+            "fieldNumber": 1,
+            "fieldName": "order_status",
+            "enumType": "alpha.v1.Status",
+            "beforePresence": "explicit",
+            "afterPresence": "implicit",
+            "beforeSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 12
+            },
+            "afterSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 15
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "affected-enum-incomplete-before",
+      "description": "Affected enum alpha.v1.Status is marked incomplete on before while beta.v1.Status remains complete; presence loss on alpha.v1.Order is suppressed.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status",
+              "incomplete": true
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "uncertaintyCodes": ["incomplete-enum"],
+        "diagnostics": [
+          {
+            "code": "incomplete-enum",
+            "enumType": "alpha.v1.Status",
+            "side": "before",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "affected-enum-incomplete-after",
+      "description": "Affected enum alpha.v1.Status is marked incomplete on after while beta.v1.Status remains complete; presence loss on alpha.v1.Order is suppressed.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status",
+              "incomplete": true
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "uncertaintyCodes": ["incomplete-enum"],
+        "diagnostics": [
+          {
+            "code": "incomplete-enum",
+            "enumType": "alpha.v1.Status",
+            "side": "after",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unrelated-enum-incomplete",
+      "description": "Unrelated package enum beta.v1.Status sharing short name Status is marked incomplete on after; result is inconclusive while still reporting alpha.v1.Order field 1.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status",
+              "incomplete": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "uncertaintyCodes": ["incomplete-enum"],
+        "diagnostics": [
+          {
+            "code": "incomplete-enum",
+            "enumType": "beta.v1.Status",
+            "side": "after",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "lost-explicit-enum-presence",
+            "fullName": "alpha.v1.Order",
+            "fieldNumber": 1,
+            "fieldName": "order_status",
+            "enumType": "alpha.v1.Status",
+            "beforePresence": "explicit",
+            "afterPresence": "implicit",
+            "beforeSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 12
+            },
+            "afterSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 15
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "affected-enum-unresolved-after",
+      "description": "Affected enum alpha.v1.Status is omitted from afterEnums while beta.v1.Status remains present; emits unresolved-enum-type for fields 1-4 of alpha.v1.Order and suppresses presence loss.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "uncertaintyCodes": ["unresolved-enum-type"],
+        "diagnostics": [
+          {
+            "code": "unresolved-enum-type",
+            "fullName": "alpha.v1.Order",
+            "fieldNumber": 1,
+            "enumType": "alpha.v1.Status",
+            "side": "after",
+            "source": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 15
+            },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "unresolved-enum-type",
+            "fullName": "alpha.v1.Order",
+            "fieldNumber": 2,
+            "enumType": "alpha.v1.Status",
+            "side": "after",
+            "source": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 16
+            },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "unresolved-enum-type",
+            "fullName": "alpha.v1.Order",
+            "fieldNumber": 3,
+            "enumType": "alpha.v1.Status",
+            "side": "after",
+            "source": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 19
+            },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "unresolved-enum-type",
+            "fullName": "alpha.v1.Order",
+            "fieldNumber": 4,
+            "enumType": "alpha.v1.Status",
+            "side": "after",
+            "source": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 23
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unrelated-enum-unresolved-before",
+      "description": "Unrelated package enum beta.v1.Status is omitted from beforeEnums while alpha.v1.Status remains present; reports unresolved-enum-type on beta.v1.Invoice and still detects alpha.v1.Order field 1.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "uncertaintyCodes": ["unresolved-enum-type"],
+        "diagnostics": [
+          {
+            "code": "lost-explicit-enum-presence",
+            "fullName": "alpha.v1.Order",
+            "fieldNumber": 1,
+            "fieldName": "order_status",
+            "enumType": "alpha.v1.Status",
+            "beforePresence": "explicit",
+            "afterPresence": "implicit",
+            "beforeSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 12
+            },
+            "afterSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 15
+            },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "unresolved-enum-type",
+            "fullName": "beta.v1.Invoice",
+            "fieldNumber": 1,
+            "enumType": "beta.v1.Status",
+            "side": "before",
+            "source": {
+              "file": "proto/beta/v1/invoice.proto",
+              "line": 10
+            },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "unresolved-enum-type",
+            "fullName": "beta.v1.Invoice",
+            "fieldNumber": 2,
+            "enumType": "beta.v1.Status",
+            "side": "before",
+            "source": {
+              "file": "proto/beta/v1/invoice.proto",
+              "line": 11
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "field-inventory-incomplete-after",
+      "description": "The after field inventory status is incomplete, suppressing comparison across all messages.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "incomplete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "uncertaintyCodes": ["inventory-incomplete"],
+        "diagnostics": [
+          {
+            "code": "inventory-incomplete",
+            "side": "after",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "enum-inventory-unknown-before",
+      "description": "The before enum type inventory status is unknown, suppressing comparison across all enum fields.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "unknown",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "uncertaintyCodes": ["enum-inventory-unknown"],
+        "diagnostics": [
+          {
+            "code": "enum-inventory-unknown",
+            "side": "before",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "affected-message-incomplete-before",
+      "description": "Affected message alpha.v1.Order is marked incomplete on before, suppressing comparison of its fields.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ],
+              "incomplete": true
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "uncertaintyCodes": ["incomplete-message"],
+        "diagnostics": [
+          {
+            "code": "incomplete-message",
+            "fullName": "alpha.v1.Order",
+            "side": "before",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unrelated-message-incomplete-after",
+      "description": "Unrelated message beta.v1.Invoice is marked incomplete on after; result is inconclusive while still reporting alpha.v1.Order field 1.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ],
+              "incomplete": true
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "uncertaintyCodes": ["incomplete-message"],
+        "diagnostics": [
+          {
+            "code": "incomplete-message",
+            "fullName": "beta.v1.Invoice",
+            "side": "after",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "lost-explicit-enum-presence",
+            "fullName": "alpha.v1.Order",
+            "fieldNumber": 1,
+            "fieldName": "order_status",
+            "enumType": "alpha.v1.Status",
+            "beforePresence": "explicit",
+            "afterPresence": "implicit",
+            "beforeSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 12
+            },
+            "afterSource": {
+              "file": "proto/alpha/v1/order.proto",
+              "line": 15
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "affected-field-unknown-syntax",
+      "description": "Affected field alpha.v1.Order.order_status omits syntax on before, emitting unavailable-syntax and suppressing presence loss.",
+      "derivedFrom": "base.json",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 12
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 13
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 20
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 21
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "alpha.v1.Order",
+              "source": {
+                "file": "proto/alpha/v1/order.proto",
+                "line": 8
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "order_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 15
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "fallback_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 16
+                  }
+                },
+                {
+                  "number": 3,
+                  "name": "choice_status",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "real",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 19
+                  }
+                },
+                {
+                  "number": 4,
+                  "name": "history_statuses",
+                  "type": "alpha.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": true,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 23
+                  }
+                },
+                {
+                  "number": 5,
+                  "name": "priority_status",
+                  "type": "alpha.v1.Priority",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/alpha/v1/order.proto",
+                    "line": 24
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "beta.v1.Invoice",
+              "source": {
+                "file": "proto/beta/v1/invoice.proto",
+                "line": 6
+              },
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "invoice_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto3",
+                  "repeated": false,
+                  "oneof": "synthetic_optional",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 10
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "audit_status",
+                  "type": "beta.v1.Status",
+                  "syntax": "proto2",
+                  "repeated": false,
+                  "oneof": "none",
+                  "source": {
+                    "file": "proto/beta/v1/invoice.proto",
+                    "line": 11
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "beforeEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        },
+        "afterEnums": {
+          "status": "complete",
+          "types": [
+            {
+              "fullName": "alpha.v1.Priority"
+            },
+            {
+              "fullName": "alpha.v1.Status"
+            },
+            {
+              "fullName": "beta.v1.Status"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "unknown",
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "uncertaintyCodes": ["unavailable-syntax"],
+        "diagnostics": [
+          {
+            "code": "unavailable-syntax",
+            "fullName": "alpha.v1.Order",
+            "side": "before",
+            "fieldNumber": 1,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    }
+  ]
+}
