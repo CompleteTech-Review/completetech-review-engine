@@ -1,0 +1,557 @@
+{
+  "version": 1,
+  "checkerVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "shared-success-shortcut",
+      "description": "Only the address form gains a shortcut around its notice. The retry cycle and the longer route remain. The shared screen acknowledges the contact form alone.",
+      "baseline": {
+        "complete": true,
+        "nodes": [
+          "address-form",
+          "address-pending",
+          "check",
+          "address-notice",
+          "contact-form",
+          "contact-pending",
+          "saved"
+        ],
+        "edges": [
+          {
+            "from": "address-form",
+            "to": "address-pending",
+            "actionId": "save-address",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/address.ts", "line": 12 }
+          },
+          {
+            "from": "address-pending",
+            "to": "check",
+            "actionId": "validate",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "check",
+            "to": "address-pending",
+            "actionId": "retry",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "check",
+            "to": "address-notice",
+            "actionId": "confirm-address",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "address-notice",
+            "to": "saved",
+            "actionId": "continue",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "contact-form",
+            "to": "contact-pending",
+            "actionId": "save-contact",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/contact.ts", "line": 27 }
+          },
+          {
+            "from": "contact-pending",
+            "to": "saved",
+            "actionId": "finish-contact",
+            "kind": "transition",
+            "condition": "unconditional"
+          }
+        ],
+        "feedback": [
+          { "nodeId": "address-form", "actionId": "save-address" },
+          { "nodeId": "address-notice", "actionId": "save-address" },
+          { "nodeId": "saved", "actionId": "save-contact" }
+        ],
+        "successfulDestinations": ["saved"]
+      },
+      "current": {
+        "complete": true,
+        "nodes": [
+          "address-form",
+          "address-pending",
+          "check",
+          "address-notice",
+          "contact-form",
+          "contact-pending",
+          "saved"
+        ],
+        "edges": [
+          {
+            "from": "address-form",
+            "to": "address-pending",
+            "actionId": "save-address",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/address.ts", "line": 18 }
+          },
+          {
+            "from": "address-pending",
+            "to": "check",
+            "actionId": "validate",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "check",
+            "to": "address-pending",
+            "actionId": "retry",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "check",
+            "to": "address-notice",
+            "actionId": "confirm-address",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "address-notice",
+            "to": "saved",
+            "actionId": "continue",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "contact-form",
+            "to": "contact-pending",
+            "actionId": "save-contact",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/contact.ts", "line": 27 }
+          },
+          {
+            "from": "contact-pending",
+            "to": "saved",
+            "actionId": "finish-contact",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "check",
+            "to": "saved",
+            "actionId": "finish-address",
+            "kind": "transition",
+            "condition": "unconditional"
+          }
+        ],
+        "feedback": [
+          { "nodeId": "address-form", "actionId": "save-address" },
+          { "nodeId": "address-notice", "actionId": "save-address" },
+          { "nodeId": "saved", "actionId": "save-contact" }
+        ],
+        "successfulDestinations": ["saved"]
+      },
+      "expected": [
+        {
+          "code": "success-without-feedback",
+          "actionId": "save-address",
+          "submission": { "path": "src/forms/address.ts", "line": 18 },
+          "path": ["address-pending", "check", "saved"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "tied-shortcuts",
+      "description": "Feedback on the message form precedes submission. Inbox and outbox both skip the receipt, as does a longer route to the archive.",
+      "baseline": {
+        "complete": true,
+        "nodes": ["message", "pending", "delivery-receipt", "sent", "archived"],
+        "edges": [
+          {
+            "from": "message",
+            "to": "pending",
+            "actionId": "send-message",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/message.ts", "line": 31 }
+          },
+          {
+            "from": "pending",
+            "to": "delivery-receipt",
+            "actionId": "confirm-send",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "delivery-receipt",
+            "to": "sent",
+            "actionId": "view-sent",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "delivery-receipt",
+            "to": "archived",
+            "actionId": "archive-message",
+            "kind": "transition",
+            "condition": "unconditional"
+          }
+        ],
+        "feedback": [
+          { "nodeId": "message", "actionId": "send-message" },
+          { "nodeId": "delivery-receipt", "actionId": "send-message" }
+        ],
+        "successfulDestinations": ["archived", "sent"]
+      },
+      "current": {
+        "complete": true,
+        "nodes": [
+          "message",
+          "pending",
+          "delivery-receipt",
+          "sent",
+          "archived",
+          "archive",
+          "index",
+          "outbox",
+          "inbox"
+        ],
+        "edges": [
+          {
+            "from": "message",
+            "to": "pending",
+            "actionId": "send-message",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/message.ts", "line": 31 }
+          },
+          {
+            "from": "pending",
+            "to": "delivery-receipt",
+            "actionId": "confirm-send",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "delivery-receipt",
+            "to": "sent",
+            "actionId": "view-sent",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "delivery-receipt",
+            "to": "archived",
+            "actionId": "archive-message",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "pending",
+            "to": "archive",
+            "actionId": "file-copy",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "archive",
+            "to": "index",
+            "actionId": "index-copy",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "index",
+            "to": "archived",
+            "actionId": "finish-archive",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "pending",
+            "to": "outbox",
+            "actionId": "open-outbox",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "outbox",
+            "to": "sent",
+            "actionId": "view-sent",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "pending",
+            "to": "inbox",
+            "actionId": "open-inbox",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "inbox",
+            "to": "sent",
+            "actionId": "view-sent",
+            "kind": "transition",
+            "condition": "unconditional"
+          }
+        ],
+        "feedback": [
+          { "nodeId": "message", "actionId": "send-message" },
+          { "nodeId": "delivery-receipt", "actionId": "send-message" }
+        ],
+        "successfulDestinations": ["archived", "sent"]
+      },
+      "expected": [
+        {
+          "code": "success-without-feedback",
+          "actionId": "send-message",
+          "submission": { "path": "src/forms/message.ts", "line": 31 },
+          "path": ["pending", "inbox", "sent"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "acknowledged-shortcut",
+      "description": "The same shortcut is safe when the shared screen acknowledges both submissions.",
+      "baseline": {
+        "complete": true,
+        "nodes": [
+          "address-form",
+          "address-pending",
+          "check",
+          "address-notice",
+          "contact-form",
+          "contact-pending",
+          "saved"
+        ],
+        "edges": [
+          {
+            "from": "address-form",
+            "to": "address-pending",
+            "actionId": "save-address",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/address.ts", "line": 12 }
+          },
+          {
+            "from": "address-pending",
+            "to": "check",
+            "actionId": "validate",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "check",
+            "to": "address-pending",
+            "actionId": "retry",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "check",
+            "to": "address-notice",
+            "actionId": "confirm-address",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "address-notice",
+            "to": "saved",
+            "actionId": "continue",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "contact-form",
+            "to": "contact-pending",
+            "actionId": "save-contact",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/contact.ts", "line": 27 }
+          },
+          {
+            "from": "contact-pending",
+            "to": "saved",
+            "actionId": "finish-contact",
+            "kind": "transition",
+            "condition": "unconditional"
+          }
+        ],
+        "feedback": [
+          { "nodeId": "address-form", "actionId": "save-address" },
+          { "nodeId": "address-notice", "actionId": "save-address" },
+          { "nodeId": "saved", "actionId": "save-contact" }
+        ],
+        "successfulDestinations": ["saved"]
+      },
+      "current": {
+        "complete": true,
+        "nodes": [
+          "address-form",
+          "address-pending",
+          "check",
+          "address-notice",
+          "contact-form",
+          "contact-pending",
+          "saved"
+        ],
+        "edges": [
+          {
+            "from": "address-form",
+            "to": "address-pending",
+            "actionId": "save-address",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/address.ts", "line": 18 }
+          },
+          {
+            "from": "address-pending",
+            "to": "check",
+            "actionId": "validate",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "check",
+            "to": "address-pending",
+            "actionId": "retry",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "check",
+            "to": "address-notice",
+            "actionId": "confirm-address",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "address-notice",
+            "to": "saved",
+            "actionId": "continue",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "contact-form",
+            "to": "contact-pending",
+            "actionId": "save-contact",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/contact.ts", "line": 27 }
+          },
+          {
+            "from": "contact-pending",
+            "to": "saved",
+            "actionId": "finish-contact",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "check",
+            "to": "saved",
+            "actionId": "finish-address",
+            "kind": "transition",
+            "condition": "unconditional"
+          }
+        ],
+        "feedback": [
+          { "nodeId": "address-form", "actionId": "save-address" },
+          { "nodeId": "address-notice", "actionId": "save-address" },
+          { "nodeId": "saved", "actionId": "save-contact" },
+          { "nodeId": "saved", "actionId": "save-address" }
+        ],
+        "successfulDestinations": ["saved"]
+      },
+      "expected": []
+    },
+    {
+      "id": "branch-notices",
+      "description": "The new toast and the original banner each acknowledge the profile update before the routes merge.",
+      "baseline": {
+        "complete": true,
+        "nodes": ["profile-form", "pending", "banner", "saved"],
+        "edges": [
+          {
+            "from": "profile-form",
+            "to": "pending",
+            "actionId": "save-profile",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/profile.ts", "line": 22 }
+          },
+          {
+            "from": "pending",
+            "to": "banner",
+            "actionId": "show-banner",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "banner",
+            "to": "saved",
+            "actionId": "dismiss-banner",
+            "kind": "transition",
+            "condition": "unconditional"
+          }
+        ],
+        "feedback": [{ "nodeId": "banner", "actionId": "save-profile" }],
+        "successfulDestinations": ["saved"]
+      },
+      "current": {
+        "complete": true,
+        "nodes": ["profile-form", "pending", "banner", "saved", "toast"],
+        "edges": [
+          {
+            "from": "profile-form",
+            "to": "pending",
+            "actionId": "save-profile",
+            "kind": "submission",
+            "condition": "unconditional",
+            "source": { "path": "src/forms/profile.ts", "line": 22 }
+          },
+          {
+            "from": "pending",
+            "to": "banner",
+            "actionId": "show-banner",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "banner",
+            "to": "saved",
+            "actionId": "dismiss-banner",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "pending",
+            "to": "toast",
+            "actionId": "show-toast",
+            "kind": "transition",
+            "condition": "unconditional"
+          },
+          {
+            "from": "toast",
+            "to": "saved",
+            "actionId": "dismiss-toast",
+            "kind": "transition",
+            "condition": "unconditional"
+          }
+        ],
+        "feedback": [
+          { "nodeId": "banner", "actionId": "save-profile" },
+          { "nodeId": "toast", "actionId": "save-profile" }
+        ],
+        "successfulDestinations": ["saved"]
+      },
+      "expected": []
+    }
+  ]
+}
