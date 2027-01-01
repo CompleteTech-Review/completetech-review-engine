@@ -35,8 +35,11 @@ export function auditRecordedInlineNoiseBudget(
   configuration: RecordedEvaluationConfiguration,
   records: readonly RecordedEvaluationOutput[],
 ): RecordedNoiseBudgetAudit {
-  const replay = replayRecordedEvaluation(corpus, configuration, records);
-  const byId = new Map(records.map((record) => [record.caseId, record]));
+  // Validate and copy once so replay and the reported rows use identical plain data.
+  evaluationDocumentDigest(records);
+  const recording = structuredClone(records);
+  const replay = replayRecordedEvaluation(corpus, configuration, recording);
+  const byId = new Map(recording.map((record) => [record.caseId, record]));
   const cases = replay.results.map((result): RecordedNoiseBudgetCase => {
     const record = byId.get(result.caseId);
     if (!record) throw new Error('Recorded evaluation invalid input');
