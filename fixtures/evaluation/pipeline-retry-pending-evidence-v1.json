@@ -1,0 +1,764 @@
+{
+  "version": 1,
+  "description": "Labeled offline evaluation corpus for PipelineGuard pending rerun predecessor classification.",
+  "cases": [
+    {
+      "id": "multiple-runs-same-workflow-after-failure-and-success",
+      "kind": "projection",
+      "request": {
+        "scope": {
+          "repositoryId": 42,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml"],
+        "records": [
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1003,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1001,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1001,
+            "attempt": 2,
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1002,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1002,
+            "attempt": 2,
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ]
+      },
+      "expected": {
+        "status": "pending",
+        "truncated": false,
+        "incompleteHistory": false,
+        "deduplicatedCount": 0,
+        "ignoredOtherHeadCount": 0,
+        "ignoredUnrelatedWorkflowCount": 0,
+        "counts": {
+          "totalPendingRuns": 2,
+          "pendingAfterFailure": 1,
+          "pendingAfterSuccess": 1,
+          "pendingAfterOtherConclusion": 0,
+          "pendingWithoutPredecessor": 0,
+          "pendingWithMissingPredecessor": 0,
+          "pendingWithNonCompletedPredecessor": 0
+        },
+        "pendingRuns": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1001,
+            "state": "pending",
+            "latestAttempt": { "attempt": 2, "status": "queued", "conclusion": null },
+            "classification": "pending_after_failure",
+            "previousCompletedAttempt": {
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "failure"
+            },
+            "previousConclusion": "failure",
+            "hasGapBeforeLatest": false,
+            "hasEarlierAttemptGap": false,
+            "historyIncomplete": false
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1002,
+            "state": "pending",
+            "latestAttempt": { "attempt": 2, "status": "in_progress", "conclusion": null },
+            "classification": "pending_after_success",
+            "previousCompletedAttempt": {
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "success"
+            },
+            "previousConclusion": "success",
+            "hasGapBeforeLatest": false,
+            "hasEarlierAttemptGap": false,
+            "historyIncomplete": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "interleaved-attempts-and-exact-duplicates",
+      "kind": "projection",
+      "request": {
+        "scope": {
+          "repositoryId": 42,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/deploy.yml", ".github/workflows/build.yml"],
+        "records": [
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/deploy.yml",
+            "runId": 2002,
+            "attempt": 2,
+            "status": "waiting",
+            "conclusion": null
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/build.yml",
+            "runId": 2001,
+            "attempt": 3,
+            "status": "pending",
+            "conclusion": null
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/build.yml",
+            "runId": 2001,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/deploy.yml",
+            "runId": 2002,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/build.yml",
+            "runId": 2001,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/build.yml",
+            "runId": 2001,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "status": "pending",
+        "truncated": false,
+        "incompleteHistory": false,
+        "deduplicatedCount": 1,
+        "ignoredOtherHeadCount": 0,
+        "ignoredUnrelatedWorkflowCount": 0,
+        "counts": {
+          "totalPendingRuns": 2,
+          "pendingAfterFailure": 0,
+          "pendingAfterSuccess": 2,
+          "pendingAfterOtherConclusion": 0,
+          "pendingWithoutPredecessor": 0,
+          "pendingWithMissingPredecessor": 0,
+          "pendingWithNonCompletedPredecessor": 0
+        },
+        "pendingRuns": [
+          {
+            "workflowId": ".github/workflows/build.yml",
+            "runId": 2001,
+            "state": "pending",
+            "latestAttempt": { "attempt": 3, "status": "pending", "conclusion": null },
+            "classification": "pending_after_success",
+            "previousCompletedAttempt": {
+              "attempt": 2,
+              "status": "completed",
+              "conclusion": "success"
+            },
+            "previousConclusion": "success",
+            "hasGapBeforeLatest": false,
+            "hasEarlierAttemptGap": false,
+            "historyIncomplete": false
+          },
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "runId": 2002,
+            "state": "pending",
+            "latestAttempt": { "attempt": 2, "status": "waiting", "conclusion": null },
+            "classification": "pending_after_success",
+            "previousCompletedAttempt": {
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "success"
+            },
+            "previousConclusion": "success",
+            "hasGapBeforeLatest": false,
+            "hasEarlierAttemptGap": false,
+            "historyIncomplete": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "stale-heads-and-unrelated-workflow",
+      "kind": "projection",
+      "request": {
+        "scope": {
+          "repositoryId": 42,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml"],
+        "records": [
+          {
+            "repositoryId": 42,
+            "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 3001,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 3002,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/other.yml",
+            "runId": 3099,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 3001,
+            "attempt": 2,
+            "status": "requested",
+            "conclusion": null
+          }
+        ]
+      },
+      "expected": {
+        "status": "pending",
+        "truncated": false,
+        "incompleteHistory": true,
+        "deduplicatedCount": 0,
+        "ignoredOtherHeadCount": 2,
+        "ignoredUnrelatedWorkflowCount": 1,
+        "counts": {
+          "totalPendingRuns": 1,
+          "pendingAfterFailure": 0,
+          "pendingAfterSuccess": 0,
+          "pendingAfterOtherConclusion": 0,
+          "pendingWithoutPredecessor": 0,
+          "pendingWithMissingPredecessor": 1,
+          "pendingWithNonCompletedPredecessor": 0
+        },
+        "pendingRuns": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 3001,
+            "state": "pending",
+            "latestAttempt": { "attempt": 2, "status": "requested", "conclusion": null },
+            "classification": "pending_with_missing_predecessor",
+            "previousCompletedAttempt": null,
+            "previousConclusion": null,
+            "hasGapBeforeLatest": true,
+            "hasEarlierAttemptGap": true,
+            "historyIncomplete": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "cancelled-and-other-completed-predecessors",
+      "kind": "projection",
+      "request": {
+        "scope": {
+          "repositoryId": 42,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml"],
+        "records": [
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 4001,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "cancelled"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 4001,
+            "attempt": 2,
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 4002,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "timed_out"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 4002,
+            "attempt": 2,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 4003,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "action_required"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 4003,
+            "attempt": 2,
+            "status": "waiting",
+            "conclusion": null
+          }
+        ]
+      },
+      "expected": {
+        "status": "pending",
+        "truncated": false,
+        "incompleteHistory": false,
+        "deduplicatedCount": 0,
+        "ignoredOtherHeadCount": 0,
+        "ignoredUnrelatedWorkflowCount": 0,
+        "counts": {
+          "totalPendingRuns": 3,
+          "pendingAfterFailure": 0,
+          "pendingAfterSuccess": 0,
+          "pendingAfterOtherConclusion": 3,
+          "pendingWithoutPredecessor": 0,
+          "pendingWithMissingPredecessor": 0,
+          "pendingWithNonCompletedPredecessor": 0
+        },
+        "pendingRuns": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 4001,
+            "state": "pending",
+            "latestAttempt": { "attempt": 2, "status": "queued", "conclusion": null },
+            "classification": "pending_after_other_conclusion",
+            "previousCompletedAttempt": {
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "cancelled"
+            },
+            "previousConclusion": "cancelled",
+            "hasGapBeforeLatest": false,
+            "hasEarlierAttemptGap": false,
+            "historyIncomplete": false
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 4002,
+            "state": "pending",
+            "latestAttempt": { "attempt": 2, "status": "in_progress", "conclusion": null },
+            "classification": "pending_after_other_conclusion",
+            "previousCompletedAttempt": {
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "timed_out"
+            },
+            "previousConclusion": "timed_out",
+            "hasGapBeforeLatest": false,
+            "hasEarlierAttemptGap": false,
+            "historyIncomplete": false
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 4003,
+            "state": "pending",
+            "latestAttempt": { "attempt": 2, "status": "waiting", "conclusion": null },
+            "classification": "pending_after_other_conclusion",
+            "previousCompletedAttempt": {
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "action_required"
+            },
+            "previousConclusion": "action_required",
+            "hasGapBeforeLatest": false,
+            "hasEarlierAttemptGap": false,
+            "historyIncomplete": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "gaps-and-non-completed-predecessors-never-search-backward",
+      "kind": "projection",
+      "request": {
+        "scope": {
+          "repositoryId": 42,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml"],
+        "records": [
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5001,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5001,
+            "attempt": 3,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5002,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5002,
+            "attempt": 3,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5002,
+            "attempt": 4,
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5003,
+            "attempt": 1,
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5004,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5004,
+            "attempt": 2,
+            "status": "waiting",
+            "conclusion": null
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5004,
+            "attempt": 3,
+            "status": "pending",
+            "conclusion": null
+          }
+        ]
+      },
+      "expected": {
+        "status": "pending",
+        "truncated": false,
+        "incompleteHistory": true,
+        "deduplicatedCount": 0,
+        "ignoredOtherHeadCount": 0,
+        "ignoredUnrelatedWorkflowCount": 0,
+        "counts": {
+          "totalPendingRuns": 4,
+          "pendingAfterFailure": 1,
+          "pendingAfterSuccess": 0,
+          "pendingAfterOtherConclusion": 0,
+          "pendingWithoutPredecessor": 1,
+          "pendingWithMissingPredecessor": 1,
+          "pendingWithNonCompletedPredecessor": 1
+        },
+        "pendingRuns": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5001,
+            "state": "pending",
+            "latestAttempt": { "attempt": 3, "status": "in_progress", "conclusion": null },
+            "classification": "pending_with_missing_predecessor",
+            "previousCompletedAttempt": null,
+            "previousConclusion": null,
+            "hasGapBeforeLatest": true,
+            "hasEarlierAttemptGap": true,
+            "historyIncomplete": true
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5002,
+            "state": "pending",
+            "latestAttempt": { "attempt": 4, "status": "queued", "conclusion": null },
+            "classification": "pending_after_failure",
+            "previousCompletedAttempt": {
+              "attempt": 3,
+              "status": "completed",
+              "conclusion": "failure"
+            },
+            "previousConclusion": "failure",
+            "hasGapBeforeLatest": false,
+            "hasEarlierAttemptGap": true,
+            "historyIncomplete": true
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5003,
+            "state": "pending",
+            "latestAttempt": { "attempt": 1, "status": "queued", "conclusion": null },
+            "classification": "pending_without_predecessor",
+            "previousCompletedAttempt": null,
+            "previousConclusion": null,
+            "hasGapBeforeLatest": false,
+            "hasEarlierAttemptGap": false,
+            "historyIncomplete": false
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 5004,
+            "state": "pending",
+            "latestAttempt": { "attempt": 3, "status": "pending", "conclusion": null },
+            "classification": "pending_with_non_completed_predecessor",
+            "previousCompletedAttempt": null,
+            "previousConclusion": null,
+            "hasGapBeforeLatest": false,
+            "hasEarlierAttemptGap": false,
+            "historyIncomplete": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "truncated-history-marks-incomplete-without-losing-classification",
+      "kind": "projection",
+      "request": {
+        "scope": {
+          "repositoryId": 42,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml"],
+        "truncated": true,
+        "records": [
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 6001,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 6001,
+            "attempt": 2,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 6002,
+            "attempt": 2,
+            "status": "queued",
+            "conclusion": null
+          }
+        ]
+      },
+      "expected": {
+        "status": "incomplete",
+        "truncated": true,
+        "incompleteHistory": true,
+        "deduplicatedCount": 0,
+        "ignoredOtherHeadCount": 0,
+        "ignoredUnrelatedWorkflowCount": 0,
+        "counts": {
+          "totalPendingRuns": 2,
+          "pendingAfterFailure": 1,
+          "pendingAfterSuccess": 0,
+          "pendingAfterOtherConclusion": 0,
+          "pendingWithoutPredecessor": 0,
+          "pendingWithMissingPredecessor": 1,
+          "pendingWithNonCompletedPredecessor": 0
+        },
+        "pendingRuns": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 6001,
+            "state": "pending",
+            "latestAttempt": { "attempt": 2, "status": "in_progress", "conclusion": null },
+            "classification": "pending_after_failure",
+            "previousCompletedAttempt": {
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "failure"
+            },
+            "previousConclusion": "failure",
+            "hasGapBeforeLatest": false,
+            "hasEarlierAttemptGap": false,
+            "historyIncomplete": true
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 6002,
+            "state": "pending",
+            "latestAttempt": { "attempt": 2, "status": "queued", "conclusion": null },
+            "classification": "pending_with_missing_predecessor",
+            "previousCompletedAttempt": null,
+            "previousConclusion": null,
+            "hasGapBeforeLatest": true,
+            "hasEarlierAttemptGap": true,
+            "historyIncomplete": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "conflicting-duplicate-same-attempt",
+      "kind": "error",
+      "request": {
+        "scope": {
+          "repositoryId": 42,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml"],
+        "records": [
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 7001,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 7001,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          }
+        ]
+      },
+      "expectedError": "conflicting_duplicate"
+    },
+    {
+      "id": "conflicting-duplicate-cross-workflow",
+      "kind": "error",
+      "request": {
+        "scope": {
+          "repositoryId": 42,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml", ".github/workflows/deploy.yml"],
+        "records": [
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 7002,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "repositoryId": 42,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/deploy.yml",
+            "runId": 7002,
+            "attempt": 2,
+            "status": "queued",
+            "conclusion": null
+          }
+        ]
+      },
+      "expectedError": "conflicting_duplicate"
+    }
+  ]
+}
