@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "corpusId": "plural-offset-parity-corpus-v1",
+  "cases": [
+    {
+      "id": "offset-changes-exact-coverage-stays-constant",
+      "locale": "fr-FR",
+      "source": [
+        {
+          "id": "cart",
+          "location": { "file": "en.json", "line": 1 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "offset": 1,
+              "branches": [
+                { "selector": "=0", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "id": "cart",
+          "location": { "file": "fr.json", "line": 1 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "offset": 2,
+              "branches": [
+                { "selector": "other", "arguments": [] },
+                { "selector": "=0", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expectedOffset": [
+        {
+          "message": "cart",
+          "path": ["count"],
+          "argument": "count",
+          "occurrence": 0,
+          "kind": "offset-changed"
+        }
+      ],
+      "expectedExact": [],
+      "expectedUnavailable": []
+    },
+    {
+      "id": "selector-disappears-offset-stays-intact",
+      "locale": "de-DE",
+      "source": [
+        {
+          "id": "cart",
+          "location": { "file": "en.json", "line": 2 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "offset": 3,
+              "branches": [
+                { "selector": "=0", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "id": "cart",
+          "location": { "file": "de.json", "line": 2 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "offset": 3,
+              "branches": [{ "selector": "other", "arguments": [] }]
+            }
+          ]
+        }
+      ],
+      "expectedOffset": [],
+      "expectedExact": [
+        {
+          "message": "cart",
+          "path": ["count"],
+          "argument": "count",
+          "occurrence": 0,
+          "kind": "missing-exact-selector",
+          "selector": "=0"
+        }
+      ],
+      "expectedUnavailable": []
+    },
+    {
+      "id": "nested-reused-names-reordered-branches-stay-scoped",
+      "locale": "es-ES",
+      "source": [
+        {
+          "id": "notice",
+          "location": { "file": "en.json", "line": 3 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "offset": 1,
+              "branches": [
+                { "selector": "=0", "arguments": [] },
+                {
+                  "selector": "other",
+                  "arguments": [
+                    {
+                      "name": "count",
+                      "kind": "plural",
+                      "offset": 4,
+                      "branches": [
+                        { "selector": "=1", "arguments": [] },
+                        { "selector": "other", "arguments": [] }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "id": "notice",
+          "location": { "file": "es.json", "line": 3 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "offset": 1,
+              "branches": [
+                {
+                  "selector": "other",
+                  "arguments": [
+                    {
+                      "name": "count",
+                      "kind": "plural",
+                      "offset": 5,
+                      "branches": [
+                        { "selector": "other", "arguments": [] },
+                        { "selector": "=1", "arguments": [] }
+                      ]
+                    }
+                  ]
+                },
+                { "selector": "=0", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expectedOffset": [
+        {
+          "message": "notice",
+          "path": ["count", "other", "count"],
+          "argument": "count",
+          "occurrence": 0,
+          "kind": "offset-changed"
+        }
+      ],
+      "expectedExact": [],
+      "expectedUnavailable": []
+    },
+    {
+      "id": "explicit-and-implicit-zero-are-clean",
+      "locale": "it-IT",
+      "source": [
+        {
+          "id": "zero",
+          "location": { "file": "en.json", "line": 4 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "offset": 0,
+              "branches": [
+                { "selector": "=0", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "id": "zero",
+          "location": { "file": "it.json", "line": 4 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "branches": [
+                { "selector": "other", "arguments": [] },
+                { "selector": "=0", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expectedOffset": [],
+      "expectedExact": [],
+      "expectedUnavailable": []
+    },
+    {
+      "id": "unavailable-parser-evidence-is-not-clean",
+      "locale": "ja-JP",
+      "source": [
+        {
+          "id": "unparsed",
+          "location": { "file": "en.json", "line": 5 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "offset": 1,
+              "branches": [
+                { "selector": "=0", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "id": "unparsed",
+          "location": { "file": "ja.json", "line": 5 },
+          "status": "unavailable",
+          "reason": "parser-not-run"
+        }
+      ],
+      "expectedOffset": [],
+      "expectedExact": [],
+      "expectedUnavailable": [
+        { "message": "unparsed", "kind": "syntax-unavailable" },
+        { "message": "unparsed", "kind": "syntax-unavailable" }
+      ]
+    }
+  ]
+}

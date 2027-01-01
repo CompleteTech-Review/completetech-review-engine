@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "backup-exclusion-loss-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline replay of fictional before and after restic inventories. No backup execution, filesystem reads, or recovery claims.",
+  "cases": [
+    {
+      "id": "alternate-disabled-host-a",
+      "description": "Disabling the alternate job exposes a literal exclusion for the required WAL subtree; a sibling sharing its string prefix stays covered.",
+      "input": {
+        "requiredSources": [
+          { "hostId": "host-a", "path": "/srv/data/wal" },
+          { "hostId": "host-a", "path": "/srv/data-wal" },
+          { "hostId": "host-b", "path": "/srv/data/wal" }
+        ],
+        "before": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-a",
+              "jobId": "general",
+              "status": "enabled",
+              "includes": ["/srv"],
+              "excludes": [{ "kind": "literal", "path": "/srv/data/wal" }]
+            },
+            {
+              "hostId": "host-a",
+              "jobId": "alternate",
+              "status": "enabled",
+              "includes": ["/srv/data/wal"],
+              "excludes": []
+            },
+            {
+              "hostId": "host-b",
+              "jobId": "general",
+              "status": "enabled",
+              "includes": ["/srv"],
+              "excludes": [{ "kind": "literal", "path": "/srv/data/wal" }]
+            },
+            {
+              "hostId": "host-b",
+              "jobId": "alternate",
+              "status": "enabled",
+              "includes": ["/srv/data/wal"],
+              "excludes": []
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-a",
+              "jobId": "general",
+              "status": "enabled",
+              "includes": ["/srv"],
+              "excludes": [{ "kind": "literal", "path": "/srv/data/wal" }]
+            },
+            {
+              "hostId": "host-a",
+              "jobId": "alternate",
+              "status": "disabled",
+              "includes": ["/srv/data/wal"],
+              "excludes": []
+            },
+            {
+              "hostId": "host-b",
+              "jobId": "general",
+              "status": "enabled",
+              "includes": ["/srv"],
+              "excludes": [{ "kind": "literal", "path": "/srv/data/wal" }]
+            },
+            {
+              "hostId": "host-b",
+              "jobId": "alternate",
+              "status": "enabled",
+              "includes": ["/srv/data/wal"],
+              "excludes": []
+            }
+          ]
+        }
+      },
+      "expected": {
+        "newlyExcluded": [{ "hostId": "host-a", "path": "/srv/data/wal" }],
+        "preexistingAbsent": [],
+        "unavailable": []
+      }
+    },
+    {
+      "id": "already-absent-control",
+      "description": "A required path absent from both complete inventories is retained as preexisting absence, not a newly excluded transition.",
+      "input": {
+        "requiredSources": [{ "hostId": "host-c", "path": "/srv/legacy" }],
+        "before": { "inventoryComplete": true, "jobs": [] },
+        "after": { "inventoryComplete": true, "jobs": [] }
+      },
+      "expected": {
+        "newlyExcluded": [],
+        "preexistingAbsent": [{ "hostId": "host-c", "path": "/srv/legacy" }],
+        "unavailable": []
+      }
+    },
+    {
+      "id": "partial-inventory-unavailable",
+      "description": "A previously covered path loses its job in a partial after inventory, so exclusion cannot be established.",
+      "input": {
+        "requiredSources": [{ "hostId": "host-d", "path": "/srv/archive" }],
+        "before": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-d",
+              "jobId": "archive",
+              "status": "enabled",
+              "includes": ["/srv/archive"],
+              "excludes": []
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": false,
+          "jobs": [
+            {
+              "hostId": "host-d",
+              "jobId": "archive",
+              "status": "disabled",
+              "includes": ["/srv/archive"],
+              "excludes": []
+            }
+          ]
+        }
+      },
+      "expected": {
+        "newlyExcluded": [],
+        "preexistingAbsent": [],
+        "unavailable": [
+          {
+            "hostId": "host-d",
+            "path": "/srv/archive",
+            "beforeStatus": "covered",
+            "afterStatus": "unknown"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unresolved-pattern-restored-alternate",
+      "description": "An unresolved pattern prevents a before decision; enabling a clean alternate restores declared coverage in the after inventory.",
+      "input": {
+        "requiredSources": [{ "hostId": "host-e", "path": "/srv/db/wal" }],
+        "before": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-e",
+              "jobId": "patterned",
+              "status": "enabled",
+              "includes": ["/srv/db"],
+              "excludes": [{ "kind": "unresolved" }]
+            },
+            {
+              "hostId": "host-e",
+              "jobId": "alternate",
+              "status": "disabled",
+              "includes": ["/srv/db/wal"],
+              "excludes": []
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-e",
+              "jobId": "patterned",
+              "status": "enabled",
+              "includes": ["/srv/db"],
+              "excludes": [{ "kind": "unresolved" }]
+            },
+            {
+              "hostId": "host-e",
+              "jobId": "alternate",
+              "status": "enabled",
+              "includes": ["/srv/db/wal"],
+              "excludes": []
+            }
+          ]
+        }
+      },
+      "expected": {
+        "newlyExcluded": [],
+        "preexistingAbsent": [],
+        "unavailable": [
+          {
+            "hostId": "host-e",
+            "path": "/srv/db/wal",
+            "beforeStatus": "unknown",
+            "afterStatus": "covered"
+          }
+        ]
+      }
+    }
+  ]
+}

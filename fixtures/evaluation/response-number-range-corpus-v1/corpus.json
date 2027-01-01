@@ -1,0 +1,555 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-widened-and-removed-bounds",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/quotes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 10,
+                            "maximum": 100
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 10,
+                            "maximum": 100
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 10,
+                            "maximum": 90
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/invoices": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 10,
+                            "maximum": 100
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/quotes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 5,
+                            "maximum": 100
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 10,
+                            "maximum": 100
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 10,
+                            "maximum": 100
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/invoices": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 10
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-response-number-bound",
+          "path": "/invoices",
+          "method": "get",
+          "status": "200",
+          "property": "amount",
+          "bound": "maximum",
+          "before": {
+            "value": 100,
+            "exclusive": false
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "relaxed-response-number-bound",
+          "path": "/quotes",
+          "method": "get",
+          "status": "200",
+          "property": "amount",
+          "bound": "minimum",
+          "before": {
+            "value": 10,
+            "exclusive": false
+          },
+          "evidenceLevel": "static_tool",
+          "after": {
+            "value": 5,
+            "exclusive": false
+          }
+        },
+        {
+          "code": "relaxed-response-number-bound",
+          "path": "/quotes",
+          "method": "post",
+          "status": "200",
+          "property": "amount",
+          "bound": "maximum",
+          "before": {
+            "value": 90,
+            "exclusive": false
+          },
+          "evidenceLevel": "static_tool",
+          "after": {
+            "value": 100,
+            "exclusive": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "seeded-exclusive-to-inclusive-endpoint",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/limits": {
+            "patch": {
+              "responses": {
+                "202": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "score": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "exclusiveMaximum": 9
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/limits": {
+            "patch": {
+              "responses": {
+                "202": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 9
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "relaxed-response-number-bound",
+          "path": "/limits",
+          "method": "patch",
+          "status": "202",
+          "property": "score",
+          "bound": "minimum",
+          "before": {
+            "value": 0,
+            "exclusive": true
+          },
+          "evidenceLevel": "static_tool",
+          "after": {
+            "value": 0,
+            "exclusive": false
+          }
+        },
+        {
+          "code": "relaxed-response-number-bound",
+          "path": "/limits",
+          "method": "patch",
+          "status": "202",
+          "property": "score",
+          "bound": "maximum",
+          "before": {
+            "value": 9,
+            "exclusive": true
+          },
+          "evidenceLevel": "static_tool",
+          "after": {
+            "value": 9,
+            "exclusive": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "tightened-control",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/limits": {
+            "put": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 10
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/limits": {
+            "put": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "score": {
+                            "type": "number",
+                            "minimum": 2,
+                            "maximum": 8
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "corrected-seeded-revision",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/quotes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 5,
+                            "maximum": 100
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/invoices": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 10
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/quotes": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 10,
+                            "maximum": 100
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/invoices": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 10,
+                            "maximum": 100
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unresolved-retained-response-schema",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/records": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "number",
+                            "minimum": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/records": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "$ref": "#/components/schemas/Amount"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
