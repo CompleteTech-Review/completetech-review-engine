@@ -1,0 +1,517 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "third-owner",
+      "before": [
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.north.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "legacy",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "after": [
+        {
+          "unique_id": "model.north.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "expected": [
+        {
+          "relation": ["warehouse", "sales", "orders"],
+          "models": ["model.east.orders", "model.north.orders"]
+        },
+        {
+          "relation": ["warehouse", "sales", "orders"],
+          "models": ["model.north.orders", "model.west.orders"]
+        }
+      ]
+    },
+    {
+      "id": "both-move",
+      "before": [
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "legacy",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "legacy",
+          "identifier": "orders"
+        }
+      ],
+      "after": [
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "expected": [
+        {
+          "relation": ["warehouse", "sales", "orders"],
+          "models": ["model.east.orders", "model.west.orders"]
+        }
+      ]
+    },
+    {
+      "id": "three-way",
+      "before": [
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.north.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "legacy",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "staging",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "after": [
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.north.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "expected": [
+        {
+          "relation": ["warehouse", "sales", "orders"],
+          "models": ["model.east.orders", "model.north.orders"]
+        },
+        {
+          "relation": ["warehouse", "sales", "orders"],
+          "models": ["model.east.orders", "model.west.orders"]
+        },
+        {
+          "relation": ["warehouse", "sales", "orders"],
+          "models": ["model.north.orders", "model.west.orders"]
+        }
+      ]
+    },
+    {
+      "id": "unchanged-pair",
+      "before": [
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "after": [
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "corrected-split",
+      "before": [
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "after": [
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "legacy",
+          "identifier": "orders"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "disabled",
+      "before": [
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "after": [
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.west.orders",
+          "enabled": false,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "newly-enabled",
+      "before": [
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.west.orders",
+          "enabled": false,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "after": [
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "expected": [
+        {
+          "relation": ["warehouse", "sales", "orders"],
+          "models": ["model.east.orders", "model.west.orders"]
+        }
+      ]
+    },
+    {
+      "id": "ephemeral",
+      "before": [
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "after": [
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "ephemeral",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "unresolved-identifiers",
+      "before": [
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        }
+      ],
+      "after": [
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": null
+        },
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": "orders"
+        },
+        {
+          "unique_id": "model.north.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales",
+          "identifier": null
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "quoted-boundaries",
+      "before": [
+        {
+          "unique_id": "model.north.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales.daily",
+          "identifier": "\"Orders\""
+        },
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse.sales",
+          "schema": "daily",
+          "identifier": "\"Orders\""
+        }
+      ],
+      "after": [
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse.sales",
+          "schema": "daily",
+          "identifier": "\"Orders\""
+        },
+        {
+          "unique_id": "model.south.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales.daily",
+          "identifier": "\"Orders\""
+        },
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse.sales",
+          "schema": "daily",
+          "identifier": "\"Orders\""
+        },
+        {
+          "unique_id": "model.north.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales.daily",
+          "identifier": "\"Orders\""
+        }
+      ],
+      "expected": [
+        {
+          "relation": ["warehouse.sales", "daily", "\"Orders\""],
+          "models": ["model.east.orders", "model.west.orders"]
+        },
+        {
+          "relation": ["warehouse", "sales.daily", "\"Orders\""],
+          "models": ["model.north.orders", "model.south.orders"]
+        }
+      ]
+    },
+    {
+      "id": "quoted-distinct",
+      "before": [],
+      "after": [
+        {
+          "unique_id": "model.east.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "\"sales.daily\"",
+          "identifier": "\"Orders\""
+        },
+        {
+          "unique_id": "model.west.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "\"sales\"",
+          "identifier": "\"daily.Orders\""
+        },
+        {
+          "unique_id": "model.north.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales.daily",
+          "identifier": "\"Orders\""
+        },
+        {
+          "unique_id": "model.south.orders",
+          "enabled": true,
+          "materialization": "table",
+          "database": "warehouse",
+          "schema": "sales.daily",
+          "identifier": "Orders"
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
