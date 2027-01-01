@@ -1,0 +1,620 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "rename-preserves-cardinality",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.inventory.v1.Stock",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "old_code",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": {
+                    "file": "proto/inventory.proto",
+                    "line": 4
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "entries",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated",
+                  "source": {
+                    "file": "proto/inventory.proto",
+                    "line": 5
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.audit.v1.Record",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "event",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.inventory.v1.Stock",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "sku",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": {
+                    "file": "proto/inventory.proto",
+                    "line": 8
+                  }
+                },
+                {
+                  "number": 2,
+                  "name": "entries",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": {
+                    "file": "proto/inventory.proto",
+                    "line": 9
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.audit.v1.Record",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "event",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-field-cardinality",
+          "fullName": "fictional.inventory.v1.Stock",
+          "fieldNumber": 2,
+          "fieldName": "entries",
+          "beforeSyntax": "proto3",
+          "afterSyntax": "proto3",
+          "beforeCardinality": "repeated",
+          "afterCardinality": "singular",
+          "beforeSource": {
+            "file": "proto/inventory.proto",
+            "line": 5
+          },
+          "afterSource": {
+            "file": "proto/inventory.proto",
+            "line": 9
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "proto2-required-to-optional",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.identity.v1.Profile",
+              "fields": [
+                {
+                  "number": 7,
+                  "name": "legacy_id",
+                  "type": "string",
+                  "syntax": "proto2",
+                  "cardinality": "required",
+                  "source": {
+                    "file": "proto/identity.proto",
+                    "line": 12
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.identity.v1.Profile",
+              "fields": [
+                {
+                  "number": 7,
+                  "name": "legacy_id",
+                  "type": "string",
+                  "syntax": "proto2",
+                  "cardinality": "optional",
+                  "source": {
+                    "file": "proto/identity.proto",
+                    "line": 15
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-field-cardinality",
+          "fullName": "fictional.identity.v1.Profile",
+          "fieldNumber": 7,
+          "fieldName": "legacy_id",
+          "beforeSyntax": "proto2",
+          "afterSyntax": "proto2",
+          "beforeCardinality": "required",
+          "afterCardinality": "optional",
+          "beforeSource": {
+            "file": "proto/identity.proto",
+            "line": 12
+          },
+          "afterSource": {
+            "file": "proto/identity.proto",
+            "line": 15
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "same-number-different-qualified-messages",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.orders.v1.Envelope",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "items",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated",
+                  "source": {
+                    "file": "proto/orders.proto",
+                    "line": 3
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.billing.v1.Envelope",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "amount",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": {
+                    "file": "proto/billing.proto",
+                    "line": 3
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Envelope",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "amount",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated",
+                  "source": {
+                    "file": "proto/billing.proto",
+                    "line": 7
+                  }
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.orders.v1.Envelope",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "items",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": {
+                    "file": "proto/orders.proto",
+                    "line": 7
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-field-cardinality",
+          "fullName": "fictional.billing.v1.Envelope",
+          "fieldNumber": 1,
+          "fieldName": "amount",
+          "beforeSyntax": "proto3",
+          "afterSyntax": "proto3",
+          "beforeCardinality": "singular",
+          "afterCardinality": "repeated",
+          "beforeSource": {
+            "file": "proto/billing.proto",
+            "line": 3
+          },
+          "afterSource": {
+            "file": "proto/billing.proto",
+            "line": 7
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-field-cardinality",
+          "fullName": "fictional.orders.v1.Envelope",
+          "fieldNumber": 1,
+          "fieldName": "items",
+          "beforeSyntax": "proto3",
+          "afterSyntax": "proto3",
+          "beforeCardinality": "repeated",
+          "afterCardinality": "singular",
+          "beforeSource": {
+            "file": "proto/orders.proto",
+            "line": 3
+          },
+          "afterSource": {
+            "file": "proto/orders.proto",
+            "line": 7
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "excluded-descriptor-shapes",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.settings.v1.Preferences",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "labels",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "mapEntry": true
+                },
+                {
+                  "number": 2,
+                  "name": "nickname",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "syntheticOptionalOneof": true
+                },
+                {
+                  "number": 3,
+                  "name": "payload",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated",
+                  "ambiguous": true
+                },
+                {
+                  "number": 4,
+                  "name": "visible",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.settings.v1.Preferences",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "labels",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated",
+                  "mapEntry": true
+                },
+                {
+                  "number": 2,
+                  "name": "nickname",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated",
+                  "syntheticOptionalOneof": true
+                },
+                {
+                  "number": 3,
+                  "name": "payload",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "ambiguous": true
+                },
+                {
+                  "number": 4,
+                  "name": "visible",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-field-cardinality",
+          "fullName": "fictional.settings.v1.Preferences",
+          "fieldNumber": 4,
+          "fieldName": "visible",
+          "beforeSyntax": "proto3",
+          "afterSyntax": "proto3",
+          "beforeCardinality": "repeated",
+          "afterCardinality": "singular",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "corrected-head",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.catalog.v1.Item",
+              "fields": [
+                {
+                  "number": 5,
+                  "name": "tags",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.catalog.v1.Item",
+              "fields": [
+                {
+                  "number": 5,
+                  "name": "tags",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-inventory-outside-score",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.jobs.v1.Batch",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "tasks",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "incomplete",
+          "messages": [
+            {
+              "fullName": "fictional.jobs.v1.Batch",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "tasks",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "inventory-incomplete",
+          "side": "after",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-field-cardinality",
+          "fullName": "fictional.jobs.v1.Batch",
+          "fieldNumber": 1,
+          "fieldName": "tasks",
+          "beforeSyntax": "proto3",
+          "afterSyntax": "proto3",
+          "beforeCardinality": "repeated",
+          "afterCardinality": "singular",
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "score": false
+    },
+    {
+      "id": "incomplete-message-outside-score",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.events.v1.Stream",
+              "fields": [
+                {
+                  "number": 2,
+                  "name": "records",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.events.v1.Stream",
+              "fields": [
+                {
+                  "number": 2,
+                  "name": "records",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular"
+                }
+              ],
+              "incomplete": true,
+              "source": {
+                "file": "proto/events.proto",
+                "line": 22
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "incomplete-message",
+          "fullName": "fictional.events.v1.Stream",
+          "side": "after",
+          "source": {
+            "file": "proto/events.proto",
+            "line": 22
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-field-cardinality",
+          "fullName": "fictional.events.v1.Stream",
+          "fieldNumber": 2,
+          "fieldName": "records",
+          "beforeSyntax": "proto3",
+          "afterSyntax": "proto3",
+          "beforeCardinality": "repeated",
+          "afterCardinality": "singular",
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "score": false
+    },
+    {
+      "id": "malformed-duplicate-number",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.invalid.v1.Duplicate",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "first",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular"
+                },
+                {
+                  "number": 1,
+                  "name": "second",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.invalid.v1.Duplicate",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "first",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [],
+      "malformed": true
+    }
+  ]
+}

@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "terraform-change-attribution-corpus-v1",
+  "tool": {
+    "toolName": "tflint",
+    "toolVersion": "0.54.0",
+    "tier": 0
+  },
+  "cases": [
+    {
+      "id": "same-report-diff-a-module-a-changed",
+      "changedFiles": [
+        {
+          "path": "infra/modules/a/main.tf",
+          "lines": [
+            {
+              "start": 12,
+              "end": 12
+            }
+          ]
+        },
+        {
+          "path": "infra/modules/b/main.tf",
+          "lines": [
+            {
+              "start": 30,
+              "end": 30
+            }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "terraform_resource_tags",
+          "message": "Synthetic multiline diagnostic text",
+          "level": "warning",
+          "path": "infra/modules/a/main.tf",
+          "startLine": 10,
+          "endLine": 12
+        },
+        {
+          "ruleId": "terraform_required_providers",
+          "message": "Synthetic second diagnostic text",
+          "level": "error",
+          "path": "infra/modules/a/main.tf",
+          "startLine": 10,
+          "endLine": 12
+        },
+        {
+          "ruleId": "terraform_naming_convention",
+          "message": "Synthetic sibling module diagnostic",
+          "level": "note",
+          "path": "infra/modules/b/main.tf",
+          "startLine": 20,
+          "endLine": 21
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "terraform_resource_tags",
+          "path": "infra/modules/a/main.tf",
+          "startLine": 10,
+          "endLine": 12,
+          "correlation": "changed"
+        },
+        {
+          "ruleId": "terraform_required_providers",
+          "path": "infra/modules/a/main.tf",
+          "startLine": 10,
+          "endLine": 12,
+          "correlation": "changed"
+        },
+        {
+          "ruleId": "terraform_naming_convention",
+          "path": "infra/modules/b/main.tf",
+          "startLine": 20,
+          "endLine": 21,
+          "correlation": "unchanged"
+        }
+      ]
+    },
+    {
+      "id": "same-report-diff-b-module-b-changed",
+      "changedFiles": [
+        {
+          "path": "infra/modules/a/main.tf",
+          "lines": [
+            {
+              "start": 30,
+              "end": 30
+            }
+          ]
+        },
+        {
+          "path": "infra/modules/b/main.tf",
+          "lines": [
+            {
+              "start": 21,
+              "end": 21
+            }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "terraform_resource_tags",
+          "message": "Synthetic multiline diagnostic text",
+          "level": "warning",
+          "path": "infra/modules/a/main.tf",
+          "startLine": 10,
+          "endLine": 12
+        },
+        {
+          "ruleId": "terraform_required_providers",
+          "message": "Synthetic second diagnostic text",
+          "level": "error",
+          "path": "infra/modules/a/main.tf",
+          "startLine": 10,
+          "endLine": 12
+        },
+        {
+          "ruleId": "terraform_naming_convention",
+          "message": "Synthetic sibling module diagnostic",
+          "level": "note",
+          "path": "infra/modules/b/main.tf",
+          "startLine": 20,
+          "endLine": 21
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "terraform_resource_tags",
+          "path": "infra/modules/a/main.tf",
+          "startLine": 10,
+          "endLine": 12,
+          "correlation": "unchanged"
+        },
+        {
+          "ruleId": "terraform_required_providers",
+          "path": "infra/modules/a/main.tf",
+          "startLine": 10,
+          "endLine": 12,
+          "correlation": "unchanged"
+        },
+        {
+          "ruleId": "terraform_naming_convention",
+          "path": "infra/modules/b/main.tf",
+          "startLine": 20,
+          "endLine": 21,
+          "correlation": "changed"
+        }
+      ]
+    },
+    {
+      "id": "omitted-inventory-file-is-uncorrelated",
+      "changedFiles": [
+        {
+          "path": "infra/modules/a/main.tf",
+          "lines": [
+            {
+              "start": 10,
+              "end": 10
+            }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "terraform_backend_config",
+          "message": "Synthetic omitted file diagnostic",
+          "level": "warning",
+          "path": "infra/modules/b/main.tf",
+          "startLine": 20,
+          "endLine": 22
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "terraform_backend_config",
+          "path": "infra/modules/b/main.tf",
+          "startLine": 20,
+          "endLine": 22,
+          "correlation": "uncorrelated"
+        }
+      ]
+    },
+    {
+      "id": "clean-report",
+      "changedFiles": [
+        {
+          "path": "infra/modules/a/main.tf",
+          "lines": [
+            {
+              "start": 10,
+              "end": 12
+            }
+          ]
+        }
+      ],
+      "results": [],
+      "expected": []
+    },
+    {
+      "id": "tflint-errors-run-is-not-clean",
+      "runName": "tflint-errors",
+      "changedFiles": [],
+      "results": [],
+      "expected": [],
+      "unavailable": "Execution diagnostics from tflint-errors reject projection; an empty lint result cannot establish a clean run."
+    }
+  ]
+}
