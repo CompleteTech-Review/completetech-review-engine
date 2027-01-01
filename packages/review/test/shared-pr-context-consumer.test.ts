@@ -563,5 +563,138 @@ describe('trusted shared context consumer', () => {
       );
       expect(exact).toEqual(withRequirements);
     });
+
+    it('rejects a response matching only a mutated replacement request without loading or committing', async () => {
+      const otherId = '00000000-0000-0000-0000-000000000002';
+      const otherHeadSha = 'b'.repeat(40);
+      const otherBinding = {
+        ...binding,
+        tenantId: otherId,
+        runId: otherId,
+        headSha: otherHeadSha,
+      };
+      const otherCapture = {
+        ...admittedCapture,
+        tenantId: otherId,
+        runId: otherId,
+        headSha: otherHeadSha,
+      };
+      let entered!: () => void;
+      let release!: () => void;
+      const reading = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const reader = {
+        read: vi.fn(async () => {
+          entered();
+          await gate;
+          return { binding: otherBinding, capture: otherCapture };
+        }),
+      };
+      const repo = { getOrCreate: vi.fn(repository().getOrCreate) };
+      const loader: TrustedSharedContextRequirementsLoader = {
+        load: vi.fn(async () => completeSection()),
+      };
+      const callerRequest = { ...request };
+
+      const pending = consumeSharedPrContext(reader, repo, callerRequest, undefined, loader);
+      await reading;
+      expect(reader.read).toHaveBeenCalledWith(
+        {
+          tenantId: request.tenantId,
+          runId: request.runId,
+          expectedHeadSha: request.expectedHeadSha,
+        },
+        undefined,
+      );
+      callerRequest.tenantId = otherId;
+      callerRequest.runId = otherId;
+      callerRequest.expectedHeadSha = otherHeadSha;
+      callerRequest.budgetBytes = request.budgetBytes + 1024;
+      release();
+
+      await expect(pending).rejects.toThrow('run binding');
+      expect(loader.load).not.toHaveBeenCalled();
+      expect(repo.getOrCreate).not.toHaveBeenCalled();
+    });
+
+    it('uses the initial request binding and budget when mutated while paused and replays identical bytes', async () => {
+      const otherId = '00000000-0000-0000-0000-000000000002';
+      const otherHeadSha = 'b'.repeat(40);
+      const largeSection = completeSection({
+        items: [{ id: 'REQ-BIG', text: 'r'.repeat(1024) }],
+      });
+      const loader: TrustedSharedContextRequirementsLoader = {
+        load: vi.fn(async () => largeSection),
+      };
+      const baselineReader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
+      const withRequirements = await consumeSharedPrContext(
+        baselineReader,
+        repository(),
+        request,
+        undefined,
+        loader,
+      );
+      loader.load = vi.fn(async () => largeSection);
+
+      let entered!: () => void;
+      let release!: () => void;
+      const reading = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const reader = {
+        read: vi.fn(async () => {
+          entered();
+          await gate;
+          return { binding, capture: admittedCapture };
+        }),
+      };
+      const repo = repository();
+      const callerRequest = {
+        ...request,
+        budgetBytes: withRequirements.byteLength - 1,
+      };
+
+      const pending = consumeSharedPrContext(reader, repo, callerRequest, undefined, loader);
+      await reading;
+      callerRequest.tenantId = otherId;
+      callerRequest.runId = otherId;
+      callerRequest.expectedHeadSha = otherHeadSha;
+      callerRequest.budgetBytes = withRequirements.byteLength + 1024;
+      release();
+
+      await expect(pending).rejects.toMatchObject({ reason: 'budget_exceeded' });
+      expect(reader.read).toHaveBeenCalledTimes(1);
+      expect(loader.load).toHaveBeenCalledTimes(1);
+
+      // Nothing was committed; retrying with the exact budget succeeds and replay skips reloading.
+      const retryReader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
+      const exact = await consumeSharedPrContext(
+        retryReader,
+        repo,
+        { ...request, budgetBytes: withRequirements.byteLength },
+        undefined,
+        loader,
+      );
+      expect(exact).toEqual(withRequirements);
+      expect(loader.load).toHaveBeenCalledTimes(2);
+
+      const replay = await consumeSharedPrContext(
+        retryReader,
+        repo,
+        { ...request, budgetBytes: withRequirements.byteLength },
+        undefined,
+        loader,
+      );
+      expect(replay).toEqual(exact);
+      expect(retryReader.read).toHaveBeenCalledTimes(2);
+      expect(loader.load).toHaveBeenCalledTimes(2);
+    });
   });
 });
