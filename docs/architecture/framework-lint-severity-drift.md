@@ -1,0 +1,7 @@
+# Framework lint severity drift
+
+`compareFrameworkLintSeverityDrift` compares bounded, already-resolved effective ESLint rule maps for corresponding files. It does not load configuration code or invoke ESLint. The caller supplies tool and plugin versions per file and the trusted selection input used by `selectFrameworkLintRules`; the comparator only proceeds when selected rule provenance and execution agree. Fork selection therefore uses the platform inventory and ignores repository supplied settings.
+
+Only selected framework rules are considered. Numeric and textual ESLint severity values, including array-form rule settings, are normalized. An error to warning change is reported as `severity_downgrade`; disabled and absent rules have separate `disabled` and `missing` outcomes. File-specific overrides are preserved, unrelated rules are ignored, and duplicate records, differing tool or plugin versions, mismatched file sets, invalid bounded maps, or unavailable rule-selection provenance prevent conclusions.
+
+Compared outcomes preserve the file path and rule ID and carry `static_tool` evidence. That level describes a static comparison of trusted supplied configurations; it does not claim a lint run or establish that configuration inspection was executed correctly. The caller must attest the effective maps, versions, repository identity, and execution reference. No configuration code is evaluated, no pack is changed, and public exports remain unchanged.
