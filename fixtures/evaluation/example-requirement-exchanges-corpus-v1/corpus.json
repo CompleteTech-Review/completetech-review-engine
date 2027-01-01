@@ -1,0 +1,2140 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "example-requirement-exchanges-corpus-v1",
+  "agentId": "spectrace",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic Gherkin row correspondence and requirement membership",
+  "cases": [
+    {
+      "id": "balanced-exchange",
+      "outcome": "regression",
+      "description": "The islands and hills rows switch rates. Each requirement keeps one row and gains one.",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/shipping.feature",
+              "line": 4,
+              "name": "Estimate delivery",
+              "references": [],
+              "steps": [
+                {
+                  "line": 5,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 10,
+                  "name": "express",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [
+                    { "line": 12, "cells": ["central", "1"] },
+                    { "line": 13, "cells": ["islands", "2"] }
+                  ]
+                },
+                {
+                  "line": 20,
+                  "name": "standard",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [
+                    { "line": 22, "cells": ["coast", "3"] },
+                    { "line": 23, "cells": ["hills", "4"] }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/orders/delivery.feature",
+              "line": 8,
+              "name": "Quote transit time",
+              "references": [],
+              "steps": [
+                {
+                  "line": 9,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 30,
+                  "name": "standard rates",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [
+                    { "line": 32, "cells": ["coast", "3"] },
+                    { "line": 33, "cells": ["islands", "2"] }
+                  ]
+                },
+                {
+                  "line": 40,
+                  "name": "express rates",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [
+                    { "line": 42, "cells": ["central", "1"] },
+                    { "line": 43, "cells": ["hills", "4"] }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "correspondences": [
+          {
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 20,
+              "rowLine": 23
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 40,
+              "rowLine": 43
+            }
+          },
+          {
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 10,
+              "rowLine": 12
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 40,
+              "rowLine": 42
+            }
+          },
+          {
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 20,
+              "rowLine": 22
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 30,
+              "rowLine": 32
+            }
+          },
+          {
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 10,
+              "rowLine": 13
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 30,
+              "rowLine": 33
+            }
+          }
+        ]
+      },
+      "expected": {
+        "beforeCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/shipping.feature",
+                  "line": 12,
+                  "scenario": "Estimate delivery",
+                  "evidenceLevel": "model_inferred"
+                },
+                {
+                  "path": "features/shipping.feature",
+                  "line": 13,
+                  "scenario": "Estimate delivery",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/shipping.feature",
+                  "line": 22,
+                  "scenario": "Estimate delivery",
+                  "evidenceLevel": "model_inferred"
+                },
+                {
+                  "path": "features/shipping.feature",
+                  "line": 23,
+                  "scenario": "Estimate delivery",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "afterCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/orders/delivery.feature",
+                  "line": 42,
+                  "scenario": "Quote transit time",
+                  "evidenceLevel": "model_inferred"
+                },
+                {
+                  "path": "features/orders/delivery.feature",
+                  "line": 43,
+                  "scenario": "Quote transit time",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/orders/delivery.feature",
+                  "line": 32,
+                  "scenario": "Quote transit time",
+                  "evidenceLevel": "model_inferred"
+                },
+                {
+                  "path": "features/orders/delivery.feature",
+                  "line": 33,
+                  "scenario": "Quote transit time",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "lostExampleRequirements": [
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-1",
+            "beforeUsableRowCount": 2,
+            "afterUsableRowCount": 2,
+            "beforeCoverageStatus": "referenced",
+            "afterCoverageStatus": "referenced",
+            "lostExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-1",
+                "before": {
+                  "path": "features/shipping.feature",
+                  "outlineLine": 4,
+                  "examplesLine": 10,
+                  "rowLine": 13,
+                  "scenario": "Estimate delivery",
+                  "examplesName": "express"
+                },
+                "after": {
+                  "path": "features/orders/delivery.feature",
+                  "outlineLine": 8,
+                  "examplesLine": 30,
+                  "rowLine": 33,
+                  "scenario": "Quote transit time",
+                  "examplesName": "standard rates"
+                },
+                "beforeTargetStatus": "resolved",
+                "afterTargetStatus": "resolved",
+                "evidenceLevel": "model_inferred",
+                "beforeOrigin": "examples_block",
+                "afterHasUsableRows": true
+              }
+            ],
+            "gainedExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-1",
+                "before": {
+                  "path": "features/shipping.feature",
+                  "outlineLine": 4,
+                  "examplesLine": 20,
+                  "rowLine": 23,
+                  "scenario": "Estimate delivery",
+                  "examplesName": "standard"
+                },
+                "after": {
+                  "path": "features/orders/delivery.feature",
+                  "outlineLine": 8,
+                  "examplesLine": 40,
+                  "rowLine": 43,
+                  "scenario": "Quote transit time",
+                  "examplesName": "express rates"
+                },
+                "beforeTargetStatus": "resolved",
+                "afterTargetStatus": "resolved",
+                "evidenceLevel": "model_inferred",
+                "afterOrigin": "examples_block",
+                "beforeHasUsableRows": true
+              }
+            ],
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-2",
+            "beforeUsableRowCount": 2,
+            "afterUsableRowCount": 2,
+            "beforeCoverageStatus": "referenced",
+            "afterCoverageStatus": "referenced",
+            "lostExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-2",
+                "before": {
+                  "path": "features/shipping.feature",
+                  "outlineLine": 4,
+                  "examplesLine": 20,
+                  "rowLine": 23,
+                  "scenario": "Estimate delivery",
+                  "examplesName": "standard"
+                },
+                "after": {
+                  "path": "features/orders/delivery.feature",
+                  "outlineLine": 8,
+                  "examplesLine": 40,
+                  "rowLine": 43,
+                  "scenario": "Quote transit time",
+                  "examplesName": "express rates"
+                },
+                "beforeTargetStatus": "resolved",
+                "afterTargetStatus": "resolved",
+                "evidenceLevel": "model_inferred",
+                "beforeOrigin": "examples_block",
+                "afterHasUsableRows": true
+              }
+            ],
+            "gainedExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-2",
+                "before": {
+                  "path": "features/shipping.feature",
+                  "outlineLine": 4,
+                  "examplesLine": 10,
+                  "rowLine": 13,
+                  "scenario": "Estimate delivery",
+                  "examplesName": "express"
+                },
+                "after": {
+                  "path": "features/orders/delivery.feature",
+                  "outlineLine": 8,
+                  "examplesLine": 30,
+                  "rowLine": 33,
+                  "scenario": "Quote transit time",
+                  "examplesName": "standard rates"
+                },
+                "beforeTargetStatus": "resolved",
+                "afterTargetStatus": "resolved",
+                "evidenceLevel": "model_inferred",
+                "afterOrigin": "examples_block",
+                "beforeHasUsableRows": true
+              }
+            ],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "retainedTargets": [
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-1",
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 10,
+              "rowLine": 12,
+              "scenario": "Estimate delivery",
+              "examplesName": "express"
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 40,
+              "rowLine": 42,
+              "scenario": "Quote transit time",
+              "examplesName": "express rates"
+            },
+            "beforeTargetStatus": "resolved",
+            "afterTargetStatus": "resolved",
+            "evidenceLevel": "model_inferred",
+            "beforeOrigin": "examples_block",
+            "afterOrigin": "examples_block",
+            "originChanged": false
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-2",
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 20,
+              "rowLine": 22,
+              "scenario": "Estimate delivery",
+              "examplesName": "standard"
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 30,
+              "rowLine": 32,
+              "scenario": "Quote transit time",
+              "examplesName": "standard rates"
+            },
+            "beforeTargetStatus": "resolved",
+            "afterTargetStatus": "resolved",
+            "evidenceLevel": "model_inferred",
+            "beforeOrigin": "examples_block",
+            "afterOrigin": "examples_block",
+            "originChanged": false
+          }
+        ],
+        "unmatchedCorrespondences": []
+      }
+    },
+    {
+      "id": "block-move",
+      "outcome": "clean",
+      "description": "Both rate blocks move and reverse order with their tags intact.",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/shipping.feature",
+              "line": 4,
+              "name": "Estimate delivery",
+              "references": [],
+              "steps": [
+                {
+                  "line": 5,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 10,
+                  "name": "express",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [
+                    { "line": 12, "cells": ["central", "1"] },
+                    { "line": 13, "cells": ["islands", "2"] }
+                  ]
+                },
+                {
+                  "line": 20,
+                  "name": "standard",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [
+                    { "line": 22, "cells": ["coast", "3"] },
+                    { "line": 23, "cells": ["hills", "4"] }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/orders/delivery.feature",
+              "line": 8,
+              "name": "Quote transit time",
+              "references": [],
+              "steps": [
+                {
+                  "line": 9,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 30,
+                  "name": "standard rates",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [
+                    { "line": 32, "cells": ["coast", "3"] },
+                    { "line": 33, "cells": ["hills", "4"] }
+                  ]
+                },
+                {
+                  "line": 40,
+                  "name": "express rates",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [
+                    { "line": 42, "cells": ["central", "1"] },
+                    { "line": 43, "cells": ["islands", "2"] }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "correspondences": [
+          {
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 10,
+              "rowLine": 12
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 40,
+              "rowLine": 42
+            }
+          },
+          {
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 10,
+              "rowLine": 13
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 40,
+              "rowLine": 43
+            }
+          },
+          {
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 20,
+              "rowLine": 22
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 30,
+              "rowLine": 32
+            }
+          },
+          {
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 20,
+              "rowLine": 23
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 30,
+              "rowLine": 33
+            }
+          }
+        ]
+      },
+      "expected": {
+        "beforeCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/shipping.feature",
+                  "line": 12,
+                  "scenario": "Estimate delivery",
+                  "evidenceLevel": "model_inferred"
+                },
+                {
+                  "path": "features/shipping.feature",
+                  "line": 13,
+                  "scenario": "Estimate delivery",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/shipping.feature",
+                  "line": 22,
+                  "scenario": "Estimate delivery",
+                  "evidenceLevel": "model_inferred"
+                },
+                {
+                  "path": "features/shipping.feature",
+                  "line": 23,
+                  "scenario": "Estimate delivery",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "afterCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/orders/delivery.feature",
+                  "line": 42,
+                  "scenario": "Quote transit time",
+                  "evidenceLevel": "model_inferred"
+                },
+                {
+                  "path": "features/orders/delivery.feature",
+                  "line": 43,
+                  "scenario": "Quote transit time",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/orders/delivery.feature",
+                  "line": 32,
+                  "scenario": "Quote transit time",
+                  "evidenceLevel": "model_inferred"
+                },
+                {
+                  "path": "features/orders/delivery.feature",
+                  "line": 33,
+                  "scenario": "Quote transit time",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "lostExampleRequirements": [],
+        "retainedTargets": [
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-1",
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 10,
+              "rowLine": 12,
+              "scenario": "Estimate delivery",
+              "examplesName": "express"
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 40,
+              "rowLine": 42,
+              "scenario": "Quote transit time",
+              "examplesName": "express rates"
+            },
+            "beforeTargetStatus": "resolved",
+            "afterTargetStatus": "resolved",
+            "evidenceLevel": "model_inferred",
+            "beforeOrigin": "examples_block",
+            "afterOrigin": "examples_block",
+            "originChanged": false
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-1",
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 10,
+              "rowLine": 13,
+              "scenario": "Estimate delivery",
+              "examplesName": "express"
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 40,
+              "rowLine": 43,
+              "scenario": "Quote transit time",
+              "examplesName": "express rates"
+            },
+            "beforeTargetStatus": "resolved",
+            "afterTargetStatus": "resolved",
+            "evidenceLevel": "model_inferred",
+            "beforeOrigin": "examples_block",
+            "afterOrigin": "examples_block",
+            "originChanged": false
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-2",
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 20,
+              "rowLine": 22,
+              "scenario": "Estimate delivery",
+              "examplesName": "standard"
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 30,
+              "rowLine": 32,
+              "scenario": "Quote transit time",
+              "examplesName": "standard rates"
+            },
+            "beforeTargetStatus": "resolved",
+            "afterTargetStatus": "resolved",
+            "evidenceLevel": "model_inferred",
+            "beforeOrigin": "examples_block",
+            "afterOrigin": "examples_block",
+            "originChanged": false
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-2",
+            "before": {
+              "path": "features/shipping.feature",
+              "outlineLine": 4,
+              "examplesLine": 20,
+              "rowLine": 23,
+              "scenario": "Estimate delivery",
+              "examplesName": "standard"
+            },
+            "after": {
+              "path": "features/orders/delivery.feature",
+              "outlineLine": 8,
+              "examplesLine": 30,
+              "rowLine": 33,
+              "scenario": "Quote transit time",
+              "examplesName": "standard rates"
+            },
+            "beforeTargetStatus": "resolved",
+            "afterTargetStatus": "resolved",
+            "evidenceLevel": "model_inferred",
+            "beforeOrigin": "examples_block",
+            "afterOrigin": "examples_block",
+            "originChanged": false
+          }
+        ],
+        "unmatchedCorrespondences": []
+      }
+    },
+    {
+      "id": "identical-exchange",
+      "outcome": "regression",
+      "description": "Identical pickup values move to opposite requirements in separate files.",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/pickup.feature",
+              "line": 5,
+              "name": "Estimate pickup",
+              "references": [
+                { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+              ],
+              "steps": [
+                {
+                  "line": 6,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 10,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 12, "cells": ["central", "1"] }]
+                }
+              ]
+            },
+            {
+              "path": "features/pickup.feature",
+              "line": 15,
+              "name": "Estimate pickup",
+              "references": [],
+              "steps": [
+                {
+                  "line": 16,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 22, "cells": ["central", "1"] }]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/locker.feature",
+              "line": 7,
+              "name": "Estimate pickup",
+              "references": [],
+              "steps": [
+                {
+                  "line": 8,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 14,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 16, "cells": ["central", "1"] }]
+                }
+              ]
+            },
+            {
+              "path": "features/store.feature",
+              "line": 7,
+              "name": "Estimate pickup",
+              "references": [
+                { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+              ],
+              "steps": [
+                {
+                  "line": 8,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 14,
+                  "name": "local",
+                  "references": [],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 16, "cells": ["central", "1"] }]
+                }
+              ]
+            }
+          ]
+        },
+        "correspondences": [
+          {
+            "before": {
+              "path": "features/pickup.feature",
+              "outlineLine": 15,
+              "examplesLine": 20,
+              "rowLine": 22
+            },
+            "after": {
+              "path": "features/store.feature",
+              "outlineLine": 7,
+              "examplesLine": 14,
+              "rowLine": 16
+            }
+          },
+          {
+            "before": {
+              "path": "features/pickup.feature",
+              "outlineLine": 5,
+              "examplesLine": 10,
+              "rowLine": 12
+            },
+            "after": {
+              "path": "features/locker.feature",
+              "outlineLine": 7,
+              "examplesLine": 14,
+              "rowLine": 16
+            }
+          }
+        ]
+      },
+      "expected": {
+        "beforeCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/pickup.feature",
+                  "line": 12,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/pickup.feature",
+                  "line": 22,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "afterCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/store.feature",
+                  "line": 16,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/locker.feature",
+                  "line": 16,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "lostExampleRequirements": [
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-1",
+            "beforeUsableRowCount": 1,
+            "afterUsableRowCount": 1,
+            "beforeCoverageStatus": "referenced",
+            "afterCoverageStatus": "referenced",
+            "lostExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-1",
+                "before": {
+                  "path": "features/pickup.feature",
+                  "outlineLine": 5,
+                  "examplesLine": 10,
+                  "rowLine": 12,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "after": {
+                  "path": "features/locker.feature",
+                  "outlineLine": 7,
+                  "examplesLine": 14,
+                  "rowLine": 16,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "beforeTargetStatus": "resolved",
+                "afterTargetStatus": "resolved",
+                "evidenceLevel": "model_inferred",
+                "beforeOrigin": "both",
+                "afterHasUsableRows": true
+              }
+            ],
+            "gainedExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-1",
+                "before": {
+                  "path": "features/pickup.feature",
+                  "outlineLine": 15,
+                  "examplesLine": 20,
+                  "rowLine": 22,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "after": {
+                  "path": "features/store.feature",
+                  "outlineLine": 7,
+                  "examplesLine": 14,
+                  "rowLine": 16,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "beforeTargetStatus": "resolved",
+                "afterTargetStatus": "resolved",
+                "evidenceLevel": "model_inferred",
+                "afterOrigin": "outline",
+                "beforeHasUsableRows": true
+              }
+            ],
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-2",
+            "beforeUsableRowCount": 1,
+            "afterUsableRowCount": 1,
+            "beforeCoverageStatus": "referenced",
+            "afterCoverageStatus": "referenced",
+            "lostExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-2",
+                "before": {
+                  "path": "features/pickup.feature",
+                  "outlineLine": 15,
+                  "examplesLine": 20,
+                  "rowLine": 22,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "after": {
+                  "path": "features/store.feature",
+                  "outlineLine": 7,
+                  "examplesLine": 14,
+                  "rowLine": 16,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "beforeTargetStatus": "resolved",
+                "afterTargetStatus": "resolved",
+                "evidenceLevel": "model_inferred",
+                "beforeOrigin": "examples_block",
+                "afterHasUsableRows": true
+              }
+            ],
+            "gainedExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-2",
+                "before": {
+                  "path": "features/pickup.feature",
+                  "outlineLine": 5,
+                  "examplesLine": 10,
+                  "rowLine": 12,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "after": {
+                  "path": "features/locker.feature",
+                  "outlineLine": 7,
+                  "examplesLine": 14,
+                  "rowLine": 16,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "beforeTargetStatus": "resolved",
+                "afterTargetStatus": "resolved",
+                "evidenceLevel": "model_inferred",
+                "afterOrigin": "examples_block",
+                "beforeHasUsableRows": true
+              }
+            ],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "retainedTargets": [],
+        "unmatchedCorrespondences": []
+      }
+    },
+    {
+      "id": "identical-move",
+      "outcome": "clean",
+      "description": "The same pickup rows follow their original targets. The store tag now comes only from the outline.",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/pickup.feature",
+              "line": 5,
+              "name": "Estimate pickup",
+              "references": [
+                { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+              ],
+              "steps": [
+                {
+                  "line": 6,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 10,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 12, "cells": ["central", "1"] }]
+                }
+              ]
+            },
+            {
+              "path": "features/pickup.feature",
+              "line": 15,
+              "name": "Estimate pickup",
+              "references": [],
+              "steps": [
+                {
+                  "line": 16,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 22, "cells": ["central", "1"] }]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/locker.feature",
+              "line": 7,
+              "name": "Estimate pickup",
+              "references": [],
+              "steps": [
+                {
+                  "line": 8,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 14,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 16, "cells": ["central", "1"] }]
+                }
+              ]
+            },
+            {
+              "path": "features/store.feature",
+              "line": 7,
+              "name": "Estimate pickup",
+              "references": [
+                { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+              ],
+              "steps": [
+                {
+                  "line": 8,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 14,
+                  "name": "local",
+                  "references": [],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 16, "cells": ["central", "1"] }]
+                }
+              ]
+            }
+          ]
+        },
+        "correspondences": [
+          {
+            "before": {
+              "path": "features/pickup.feature",
+              "outlineLine": 5,
+              "examplesLine": 10,
+              "rowLine": 12
+            },
+            "after": {
+              "path": "features/store.feature",
+              "outlineLine": 7,
+              "examplesLine": 14,
+              "rowLine": 16
+            }
+          },
+          {
+            "before": {
+              "path": "features/pickup.feature",
+              "outlineLine": 15,
+              "examplesLine": 20,
+              "rowLine": 22
+            },
+            "after": {
+              "path": "features/locker.feature",
+              "outlineLine": 7,
+              "examplesLine": 14,
+              "rowLine": 16
+            }
+          }
+        ]
+      },
+      "expected": {
+        "beforeCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/pickup.feature",
+                  "line": 12,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/pickup.feature",
+                  "line": 22,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "afterCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/store.feature",
+                  "line": 16,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/locker.feature",
+                  "line": 16,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "lostExampleRequirements": [],
+        "retainedTargets": [
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-1",
+            "before": {
+              "path": "features/pickup.feature",
+              "outlineLine": 5,
+              "examplesLine": 10,
+              "rowLine": 12,
+              "scenario": "Estimate pickup",
+              "examplesName": "local"
+            },
+            "after": {
+              "path": "features/store.feature",
+              "outlineLine": 7,
+              "examplesLine": 14,
+              "rowLine": 16,
+              "scenario": "Estimate pickup",
+              "examplesName": "local"
+            },
+            "beforeTargetStatus": "resolved",
+            "afterTargetStatus": "resolved",
+            "evidenceLevel": "model_inferred",
+            "beforeOrigin": "both",
+            "afterOrigin": "outline",
+            "originChanged": true
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-2",
+            "before": {
+              "path": "features/pickup.feature",
+              "outlineLine": 15,
+              "examplesLine": 20,
+              "rowLine": 22,
+              "scenario": "Estimate pickup",
+              "examplesName": "local"
+            },
+            "after": {
+              "path": "features/locker.feature",
+              "outlineLine": 7,
+              "examplesLine": 14,
+              "rowLine": 16,
+              "scenario": "Estimate pickup",
+              "examplesName": "local"
+            },
+            "beforeTargetStatus": "resolved",
+            "afterTargetStatus": "resolved",
+            "evidenceLevel": "model_inferred",
+            "beforeOrigin": "examples_block",
+            "afterOrigin": "examples_block",
+            "originChanged": false
+          }
+        ],
+        "unmatchedCorrespondences": []
+      }
+    },
+    {
+      "id": "no-pairings",
+      "outcome": "inconclusive",
+      "description": "Matching titles and cells do not establish correspondence.",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/pickup.feature",
+              "line": 5,
+              "name": "Estimate pickup",
+              "references": [
+                { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+              ],
+              "steps": [
+                {
+                  "line": 6,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 10,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 12, "cells": ["central", "1"] }]
+                }
+              ]
+            },
+            {
+              "path": "features/pickup.feature",
+              "line": 15,
+              "name": "Estimate pickup",
+              "references": [],
+              "steps": [
+                {
+                  "line": 16,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 22, "cells": ["central", "1"] }]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/locker.feature",
+              "line": 7,
+              "name": "Estimate pickup",
+              "references": [],
+              "steps": [
+                {
+                  "line": 8,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 14,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 16, "cells": ["central", "1"] }]
+                }
+              ]
+            },
+            {
+              "path": "features/store.feature",
+              "line": 7,
+              "name": "Estimate pickup",
+              "references": [
+                { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+              ],
+              "steps": [
+                {
+                  "line": 8,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 14,
+                  "name": "local",
+                  "references": [],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 16, "cells": ["central", "1"] }]
+                }
+              ]
+            }
+          ]
+        },
+        "correspondences": []
+      },
+      "expected": {
+        "beforeCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/pickup.feature",
+                  "line": 12,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/pickup.feature",
+                  "line": 22,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "afterCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/store.feature",
+                  "line": 16,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/locker.feature",
+                  "line": 16,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "lostExampleRequirements": [],
+        "retainedTargets": [],
+        "unmatchedCorrespondences": []
+      }
+    },
+    {
+      "id": "unmatched-row",
+      "outcome": "inconclusive",
+      "description": "The supplied locker row is absent. Its neighbor cannot stand in for it.",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/pickup.feature",
+              "line": 5,
+              "name": "Estimate pickup",
+              "references": [
+                { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+              ],
+              "steps": [
+                {
+                  "line": 6,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 10,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 12, "cells": ["central", "1"] }]
+                }
+              ]
+            },
+            {
+              "path": "features/pickup.feature",
+              "line": 15,
+              "name": "Estimate pickup",
+              "references": [],
+              "steps": [
+                {
+                  "line": 16,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 22, "cells": ["central", "1"] }]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "authorizedTargets": [
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" },
+            { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+          ],
+          "outlines": [
+            {
+              "path": "features/locker.feature",
+              "line": 7,
+              "name": "Estimate pickup",
+              "references": [],
+              "steps": [
+                {
+                  "line": 8,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 14,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 16, "cells": ["central", "1"] }]
+                }
+              ]
+            },
+            {
+              "path": "features/store.feature",
+              "line": 7,
+              "name": "Estimate pickup",
+              "references": [
+                { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+              ],
+              "steps": [
+                {
+                  "line": 8,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 14,
+                  "name": "local",
+                  "references": [],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 16, "cells": ["central", "1"] }]
+                }
+              ]
+            }
+          ]
+        },
+        "correspondences": [
+          {
+            "before": {
+              "path": "features/pickup.feature",
+              "outlineLine": 5,
+              "examplesLine": 10,
+              "rowLine": 12
+            },
+            "after": {
+              "path": "features/locker.feature",
+              "outlineLine": 7,
+              "examplesLine": 14,
+              "rowLine": 17
+            }
+          }
+        ]
+      },
+      "expected": {
+        "beforeCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/pickup.feature",
+                  "line": 12,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/pickup.feature",
+                  "line": 22,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "afterCoverage": {
+          "version": "1.0.0",
+          "targets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-1",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/store.feature",
+                  "line": 16,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "parcel/dispatch/REQ-2",
+              "status": "referenced",
+              "scenarios": [
+                {
+                  "path": "features/locker.feature",
+                  "line": 16,
+                  "scenario": "Estimate pickup",
+                  "evidenceLevel": "model_inferred"
+                }
+              ],
+              "gaps": []
+            }
+          ]
+        },
+        "lostExampleRequirements": [],
+        "retainedTargets": [],
+        "unmatchedCorrespondences": [
+          {
+            "before": {
+              "path": "features/pickup.feature",
+              "outlineLine": 5,
+              "examplesLine": 10,
+              "rowLine": 12
+            },
+            "after": {
+              "path": "features/locker.feature",
+              "outlineLine": 7,
+              "examplesLine": 14,
+              "rowLine": 17
+            },
+            "beforeUsable": true,
+            "afterUsable": false,
+            "beforeDiagnosticCodes": [],
+            "afterDiagnosticCodes": [],
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "inventory-unavailable",
+      "outcome": "inconclusive",
+      "description": "The pickup tags change but neither revision supplies an authorized target inventory.",
+      "input": {
+        "before": {
+          "outlines": [
+            {
+              "path": "features/pickup.feature",
+              "line": 5,
+              "name": "Estimate pickup",
+              "references": [
+                { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+              ],
+              "steps": [
+                {
+                  "line": 6,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 10,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 12, "cells": ["central", "1"] }]
+                }
+              ]
+            },
+            {
+              "path": "features/pickup.feature",
+              "line": 15,
+              "name": "Estimate pickup",
+              "references": [],
+              "steps": [
+                {
+                  "line": 16,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 22, "cells": ["central", "1"] }]
+                }
+              ]
+            }
+          ],
+          "inventoryComplete": false,
+          "authorizedTargets": []
+        },
+        "after": {
+          "outlines": [
+            {
+              "path": "features/locker.feature",
+              "line": 7,
+              "name": "Estimate pickup",
+              "references": [],
+              "steps": [
+                {
+                  "line": 8,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 14,
+                  "name": "local",
+                  "references": [
+                    { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-2" }
+                  ],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 16, "cells": ["central", "1"] }]
+                }
+              ]
+            },
+            {
+              "path": "features/store.feature",
+              "line": 7,
+              "name": "Estimate pickup",
+              "references": [
+                { "kind": "project_requirement", "identifier": "parcel/dispatch/REQ-1" }
+              ],
+              "steps": [
+                {
+                  "line": 8,
+                  "text": "Then delivery to <zone> takes <days> days",
+                  "placeholders": ["zone", "days"]
+                }
+              ],
+              "examples": [
+                {
+                  "line": 14,
+                  "name": "local",
+                  "references": [],
+                  "headers": ["zone", "days"],
+                  "rows": [{ "line": 16, "cells": ["central", "1"] }]
+                }
+              ]
+            }
+          ],
+          "inventoryComplete": false,
+          "authorizedTargets": []
+        },
+        "correspondences": [
+          {
+            "before": {
+              "path": "features/pickup.feature",
+              "outlineLine": 15,
+              "examplesLine": 20,
+              "rowLine": 22
+            },
+            "after": {
+              "path": "features/store.feature",
+              "outlineLine": 7,
+              "examplesLine": 14,
+              "rowLine": 16
+            }
+          },
+          {
+            "before": {
+              "path": "features/pickup.feature",
+              "outlineLine": 5,
+              "examplesLine": 10,
+              "rowLine": 12
+            },
+            "after": {
+              "path": "features/locker.feature",
+              "outlineLine": 7,
+              "examplesLine": 14,
+              "rowLine": 16
+            }
+          }
+        ]
+      },
+      "expected": {
+        "beforeCoverage": { "version": "1.0.0", "targets": [] },
+        "afterCoverage": { "version": "1.0.0", "targets": [] },
+        "lostExampleRequirements": [
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-1",
+            "beforeUsableRowCount": 1,
+            "afterUsableRowCount": 1,
+            "beforeCoverageStatus": "unknown",
+            "afterCoverageStatus": "unknown",
+            "lostExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-1",
+                "before": {
+                  "path": "features/pickup.feature",
+                  "outlineLine": 5,
+                  "examplesLine": 10,
+                  "rowLine": 12,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "after": {
+                  "path": "features/locker.feature",
+                  "outlineLine": 7,
+                  "examplesLine": 14,
+                  "rowLine": 16,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "beforeTargetStatus": "unknown",
+                "afterTargetStatus": "unknown",
+                "evidenceLevel": "model_inferred",
+                "beforeOrigin": "both",
+                "afterHasUsableRows": true
+              }
+            ],
+            "gainedExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-1",
+                "before": {
+                  "path": "features/pickup.feature",
+                  "outlineLine": 15,
+                  "examplesLine": 20,
+                  "rowLine": 22,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "after": {
+                  "path": "features/store.feature",
+                  "outlineLine": 7,
+                  "examplesLine": 14,
+                  "rowLine": 16,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "beforeTargetStatus": "unknown",
+                "afterTargetStatus": "unknown",
+                "evidenceLevel": "model_inferred",
+                "afterOrigin": "outline",
+                "beforeHasUsableRows": true
+              }
+            ],
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "parcel/dispatch/REQ-2",
+            "beforeUsableRowCount": 1,
+            "afterUsableRowCount": 1,
+            "beforeCoverageStatus": "unknown",
+            "afterCoverageStatus": "unknown",
+            "lostExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-2",
+                "before": {
+                  "path": "features/pickup.feature",
+                  "outlineLine": 15,
+                  "examplesLine": 20,
+                  "rowLine": 22,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "after": {
+                  "path": "features/store.feature",
+                  "outlineLine": 7,
+                  "examplesLine": 14,
+                  "rowLine": 16,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "beforeTargetStatus": "unknown",
+                "afterTargetStatus": "unknown",
+                "evidenceLevel": "model_inferred",
+                "beforeOrigin": "examples_block",
+                "afterHasUsableRows": true
+              }
+            ],
+            "gainedExamples": [
+              {
+                "kind": "project_requirement",
+                "identifier": "parcel/dispatch/REQ-2",
+                "before": {
+                  "path": "features/pickup.feature",
+                  "outlineLine": 5,
+                  "examplesLine": 10,
+                  "rowLine": 12,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "after": {
+                  "path": "features/locker.feature",
+                  "outlineLine": 7,
+                  "examplesLine": 14,
+                  "rowLine": 16,
+                  "scenario": "Estimate pickup",
+                  "examplesName": "local"
+                },
+                "beforeTargetStatus": "unknown",
+                "afterTargetStatus": "unknown",
+                "evidenceLevel": "model_inferred",
+                "afterOrigin": "examples_block",
+                "beforeHasUsableRows": true
+              }
+            ],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "retainedTargets": [],
+        "unmatchedCorrespondences": []
+      }
+    }
+  ]
+}
