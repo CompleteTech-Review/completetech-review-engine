@@ -5,6 +5,11 @@ import {
   assessRequiredChecksWithHeadRevalidation,
   type ShipReadyHeadRevalidationReaders,
 } from './shipready-head-revalidation.js';
+import {
+  assessRequiredChecksWithRuleRevalidation,
+  type ShipReadyRuleRevalidationReaders,
+} from './shipready-rule-revalidation.js';
+import type { assessRequiredChecks } from './required-checks.js';
 
 const RequiredCheckStatusSchema = z.enum(['ready', 'blocked', 'pending', 'unknown']);
 const RequiredCheckItemStatusSchema = z.enum(['passed', 'failed', 'pending', 'missing', 'unknown']);
@@ -92,6 +97,25 @@ export async function explainShipReadyWithRequiredChecks(
   const validatedSummary = ShipReadySummarySchema.parse(summary);
   const assessment = await assessRequiredChecksWithHeadRevalidation(binding, readers);
 
+  return formatShipReadyCheckExplanation(validatedSummary, assessment);
+}
+
+/** Explain required checks only when the complete ruleset remains stable across collection. */
+export async function explainShipReadyWithRequiredChecksAndRuleRevalidation(
+  summary: ShipReadySummary,
+  binding: ShipReadyCheckBinding,
+  readers: ShipReadyRuleRevalidationReaders,
+): Promise<ShipReadyCheckExplanation> {
+  const validatedSummary = ShipReadySummarySchema.parse(summary);
+  const assessment = await assessRequiredChecksWithRuleRevalidation(binding, readers);
+
+  return formatShipReadyCheckExplanation(validatedSummary, assessment);
+}
+
+function formatShipReadyCheckExplanation(
+  validatedSummary: ShipReadySummary,
+  assessment: ReturnType<typeof assessRequiredChecks>,
+): ShipReadyCheckExplanation {
   const checks: ShipReadyCheckEntry[] = assessment.checks.map((item) => ({
     context: safe(item.requirement.context),
     integrationId: item.requirement.integrationId,
