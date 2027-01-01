@@ -1,0 +1,573 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "ordinary-dangling-mount-with-sibling-pod-volume",
+      "input": {
+        "chart": {
+          "name": "fictional-platform",
+          "version": "1.4.0"
+        },
+        "renderRevision": "fictional-render-r7",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/provider.yaml",
+            "documents": [
+              {
+                "apiVersion": "v1",
+                "kind": "Pod",
+                "metadata": {
+                  "name": "sibling"
+                },
+                "spec": {
+                  "volumes": [
+                    {
+                      "name": "shared",
+                      "emptyDir": {}
+                    }
+                  ],
+                  "containers": [
+                    {
+                      "name": "provider",
+                      "volumeMounts": [
+                        {
+                          "name": "shared",
+                          "mountPath": "/shared"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "metadata": {
+                  "name": "consumer"
+                },
+                "spec": {
+                  "template": {
+                    "spec": {
+                      "volumes": [
+                        {
+                          "name": "other",
+                          "emptyDir": {}
+                        }
+                      ],
+                      "containers": [
+                        {
+                          "name": "reader",
+                          "volumeMounts": [
+                            {
+                              "name": "shared",
+                              "mountPath": "/data"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "status": "available",
+        "findings": [
+          {
+            "code": "dangling-volume-mount",
+            "evidenceLevel": "static_tool",
+            "chart": {
+              "name": "fictional-platform",
+              "version": "1.4.0"
+            },
+            "renderRevision": "fictional-render-r7",
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 0,
+            "resource": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "consumer"
+            },
+            "container": {
+              "group": "containers",
+              "index": 0,
+              "name": "reader"
+            },
+            "mountName": "shared",
+            "mountPath": "/data"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "cronjob-init-container-dangling-mount",
+      "input": {
+        "chart": {
+          "name": "fictional-platform",
+          "version": "1.4.0"
+        },
+        "renderRevision": "fictional-render-r7",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/cron.yaml",
+            "documents": [
+              {
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "metadata": {
+                  "name": "nightly"
+                },
+                "spec": {
+                  "jobTemplate": {
+                    "spec": {
+                      "template": {
+                        "spec": {
+                          "volumes": [
+                            {
+                              "name": "present",
+                              "emptyDir": {}
+                            }
+                          ],
+                          "initContainers": [
+                            {
+                              "name": "bootstrap",
+                              "volumeMounts": [
+                                {
+                                  "name": "missing-init",
+                                  "mountPath": "/init"
+                                }
+                              ]
+                            }
+                          ],
+                          "containers": [
+                            {
+                              "name": "worker",
+                              "volumeMounts": [
+                                {
+                                  "name": "present",
+                                  "mountPath": "/work"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "status": "available",
+        "findings": [
+          {
+            "code": "dangling-volume-mount",
+            "evidenceLevel": "static_tool",
+            "chart": {
+              "name": "fictional-platform",
+              "version": "1.4.0"
+            },
+            "renderRevision": "fictional-render-r7",
+            "templatePath": "templates/cron.yaml",
+            "documentIndex": 0,
+            "resource": {
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "name": "nightly"
+            },
+            "container": {
+              "group": "initContainers",
+              "index": 0,
+              "name": "bootstrap"
+            },
+            "mountName": "missing-init",
+            "mountPath": "/init"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "statefulset-generated-claim-excluded",
+      "input": {
+        "chart": {
+          "name": "fictional-platform",
+          "version": "1.4.0"
+        },
+        "renderRevision": "fictional-render-r7",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/stateful.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "database"
+                },
+                "spec": {
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data"
+                      }
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "status": "available",
+        "findings": [],
+        "diagnostics": [
+          {
+            "code": "statefulset-claim-excluded",
+            "evidenceLevel": "static_tool",
+            "chart": {
+              "name": "fictional-platform",
+              "version": "1.4.0"
+            },
+            "renderRevision": "fictional-render-r7",
+            "templatePath": "templates/stateful.yaml",
+            "documentIndex": 0,
+            "resource": {
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "database"
+            },
+            "container": {
+              "group": "containers",
+              "index": 0,
+              "name": "db"
+            },
+            "mountName": "data"
+          }
+        ]
+      }
+    },
+    {
+      "id": "restored-volume-declaration",
+      "input": {
+        "chart": {
+          "name": "fictional-platform",
+          "version": "1.4.0"
+        },
+        "renderRevision": "fictional-render-r7",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/restored.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "metadata": {
+                  "name": "restored"
+                },
+                "spec": {
+                  "template": {
+                    "spec": {
+                      "volumes": [
+                        {
+                          "name": "settings",
+                          "configMap": {
+                            "name": "settings"
+                          }
+                        }
+                      ],
+                      "containers": [
+                        {
+                          "name": "app",
+                          "volumeMounts": [
+                            {
+                              "name": "settings",
+                              "mountPath": "/etc/app"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "status": "available",
+        "findings": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "duplicate-inventory-suppresses-local-misses",
+      "input": {
+        "chart": {
+          "name": "fictional-platform",
+          "version": "1.4.0"
+        },
+        "renderRevision": "fictional-render-r7",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/mixed.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "metadata": {
+                  "name": "ambiguous"
+                },
+                "spec": {
+                  "template": {
+                    "spec": {
+                      "volumes": [
+                        {
+                          "name": "cache",
+                          "emptyDir": {}
+                        },
+                        {
+                          "name": "cache",
+                          "emptyDir": {}
+                        }
+                      ],
+                      "containers": [
+                        {
+                          "name": "app",
+                          "volumeMounts": [
+                            {
+                              "name": "cache",
+                              "mountPath": "/cache"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "metadata": {
+                  "name": "confirmed-miss"
+                },
+                "spec": {
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "sidecar",
+                          "volumeMounts": [
+                            {
+                              "name": "orphan",
+                              "mountPath": "/orphan"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "status": "available",
+        "findings": [
+          {
+            "code": "dangling-volume-mount",
+            "evidenceLevel": "static_tool",
+            "chart": {
+              "name": "fictional-platform",
+              "version": "1.4.0"
+            },
+            "renderRevision": "fictional-render-r7",
+            "templatePath": "templates/mixed.yaml",
+            "documentIndex": 1,
+            "resource": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "confirmed-miss"
+            },
+            "container": {
+              "group": "containers",
+              "index": 0,
+              "name": "sidecar"
+            },
+            "mountName": "orphan",
+            "mountPath": "/orphan"
+          }
+        ],
+        "diagnostics": [
+          {
+            "code": "duplicate-volume-name",
+            "evidenceLevel": "static_tool",
+            "chart": {
+              "name": "fictional-platform",
+              "version": "1.4.0"
+            },
+            "renderRevision": "fictional-render-r7",
+            "templatePath": "templates/mixed.yaml",
+            "documentIndex": 0,
+            "resource": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "ambiguous"
+            },
+            "volumeName": "cache"
+          }
+        ]
+      }
+    },
+    {
+      "id": "malformed-inventory-is-unavailable",
+      "input": {
+        "chart": {
+          "name": "fictional-platform",
+          "version": "1.4.0"
+        },
+        "renderRevision": "fictional-render-r7",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/malformed.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "metadata": {
+                  "name": "malformed"
+                },
+                "spec": {
+                  "template": {
+                    "spec": {
+                      "volumes": "not-an-array",
+                      "containers": [
+                        {
+                          "name": "app",
+                          "volumeMounts": [
+                            {
+                              "name": "unknown",
+                              "mountPath": "/unknown"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "status": "unavailable",
+        "findings": [],
+        "diagnostics": [
+          {
+            "code": "malformed-pod-spec",
+            "evidenceLevel": "static_tool",
+            "chart": {
+              "name": "fictional-platform",
+              "version": "1.4.0"
+            },
+            "renderRevision": "fictional-render-r7",
+            "templatePath": "templates/malformed.yaml",
+            "documentIndex": 0,
+            "resource": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "malformed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-render-is-unavailable",
+      "input": {
+        "chart": {
+          "name": "fictional-platform",
+          "version": "1.4.0"
+        },
+        "renderRevision": "fictional-render-r7",
+        "completeness": "incomplete",
+        "templates": [
+          {
+            "path": "templates/partial.yaml",
+            "documents": [
+              {
+                "apiVersion": "v1",
+                "kind": "Pod",
+                "metadata": {
+                  "name": "partial"
+                },
+                "spec": {
+                  "containers": [
+                    {
+                      "name": "app",
+                      "volumeMounts": [
+                        {
+                          "name": "unknown",
+                          "mountPath": "/unknown"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "status": "unavailable",
+        "findings": [],
+        "diagnostics": [
+          {
+            "code": "render-incomplete",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    }
+  ]
+}
