@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "corpus": "retry-after-tail-feasibility-v1",
+  "cases": [
+    {
+      "id": "seeded-tail-crossing",
+      "kind": "seeded",
+      "input": {
+        "budget": {
+          "source": { "repository": "shop", "revision": "r1", "path": "src/client.ts", "line": 12 },
+          "attemptsUsed": 1,
+          "totalAttempts": 4,
+          "elapsedMs": 10,
+          "backoffDelayMs": 5,
+          "minRetryDelayMs": 10,
+          "perAttemptMs": 20,
+          "deadlineMs": 100
+        },
+        "retryDelayBoundsMs": [{ "max": 30 }, { "max": 5 }]
+      },
+      "expected": [{ "path": "src/client.ts", "line": 12, "crossingAttempt": 4 }],
+      "uncertainty": []
+    },
+    {
+      "id": "clean-full-schedule-fits",
+      "kind": "clean",
+      "input": {
+        "budget": {
+          "source": {
+            "repository": "shop",
+            "revision": "r2",
+            "path": "src/catalog.ts",
+            "line": 31
+          },
+          "attemptsUsed": 1,
+          "totalAttempts": 4,
+          "elapsedMs": 10,
+          "backoffDelayMs": 5,
+          "minRetryDelayMs": 10,
+          "perAttemptMs": 20,
+          "deadlineMs": 100
+        },
+        "retryDelayBoundsMs": [{ "max": 5 }, { "max": 5 }]
+      },
+      "expected": [],
+      "uncertainty": []
+    },
+    {
+      "id": "seeded-next-attempt-over-deadline",
+      "kind": "seeded",
+      "input": {
+        "budget": {
+          "source": { "repository": "shop", "revision": "r3", "path": "src/search.ts", "line": 44 },
+          "attemptsUsed": 1,
+          "totalAttempts": 3,
+          "elapsedMs": 25,
+          "backoffDelayMs": 15,
+          "minRetryDelayMs": 20,
+          "perAttemptMs": 20,
+          "deadlineMs": 60
+        },
+        "retryDelayBoundsMs": [{ "max": 10 }]
+      },
+      "expected": [{ "path": "src/search.ts", "line": 44, "crossingAttempt": 2 }],
+      "uncertainty": []
+    }
+  ],
+  "externalEvaluationFloor": null,
+  "externalFloorStatus": "open"
+}
