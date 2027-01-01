@@ -239,14 +239,18 @@ export async function executeRouterStage(
         active();
         const raw: unknown = JSON.parse(response.text);
         const parsed = strictAnswer.safeParse(raw);
+        const finishReason = response.finishReason;
+        const usage = response.usage;
+        if (finishReason !== 'stop' || !parsed.success || !usage || typeof usage !== 'object')
+          throw new Error('invalid response');
+        const inputTokens = usage.inputTokens;
+        const outputTokens = usage.outputTokens;
         if (
-          response.finishReason !== 'stop' ||
-          !parsed.success ||
-          !positive(response.usage?.inputTokens, b.maxInputTokens) ||
-          response.usage.inputTokens > tokens ||
-          !Number.isSafeInteger(response.usage?.outputTokens) ||
-          response.usage.outputTokens < 0 ||
-          response.usage.outputTokens > b.maxOutputTokens
+          !positive(inputTokens, b.maxInputTokens) ||
+          inputTokens > tokens ||
+          !Number.isSafeInteger(outputTokens) ||
+          outputTokens < 0 ||
+          outputTokens > b.maxOutputTokens
         )
           throw new Error('invalid response');
         const p = parsed.data;
