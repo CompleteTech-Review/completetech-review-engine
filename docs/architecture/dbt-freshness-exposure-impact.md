@@ -1,0 +1,7 @@
+# dbt freshness exposure impact
+
+`projectDbtFreshnessExposureImpact` composes the effective source freshness comparison with head manifest lineage and caller-resolved exposure dependencies. The caller supplies base and head effective freshness records, head nodes, and exposure IDs with direct model IDs from the same head inventory. Findings are emitted once for each exposure, retained source and weakened field. Each finding carries normalized minute thresholds and a deterministic witness beginning at the exposure ID and ending at the source ID. Package-qualified source IDs remain distinct.
+
+Equivalent units do not produce impacts. Removed error or warning thresholds and increased tolerances do. Sources absent from head, sources no longer reachable from an exposure, and unrelated exposures do not produce impacts. Diamond paths are deduplicated with the lexicographically smallest path retained. Cycles, unresolved nodes, incomplete lineage, and unavailable effective freshness settings are preserved as `model_inferred` diagnostics. A diagnostic by itself does not mark an exposure as affected.
+
+Exposure dependencies are caller-resolved. This offline helper consumes IDs and effective metadata only; it does not parse SQL or dbt project files, resolve inherited settings, run dbt or a freshness query, or infer observed data age. Outputs contain no caller-provided SQL or connection metadata.
