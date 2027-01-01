@@ -1,0 +1,739 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "same-key-equal-length-enum-substitution",
+      "exampleRequest": {
+        "priority": "low"
+      },
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/tasks": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["low", "normal", "high"]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["low", "normal", "high"]
+                      }
+                    }
+                  },
+                  "application/vnd.tasks+json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["low", "normal", "high"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/drafts": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["low", "normal", "high"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/drafts": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["low", "normal", "high"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/tasks": {
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["low", "normal", "high"]
+                      }
+                    }
+                  },
+                  "application/vnd.tasks+json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["normal", "high"]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["top", "normal", "high"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "narrowed-request-map-values",
+            "path": "/tasks",
+            "method": "post",
+            "constraints": [
+              {
+                "name": "enum",
+                "removedValues": ["low"]
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "number-to-integer",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/weights": {
+            "patch": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/weights": {
+            "patch": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "narrowed-request-map-values",
+            "path": "/weights",
+            "method": "patch",
+            "constraints": [
+              {
+                "name": "type",
+                "before": "number",
+                "after": "integer"
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "new-string-bounds",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/aliases": {
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/aliases": {
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 8
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "narrowed-request-map-values",
+            "path": "/aliases",
+            "method": "put",
+            "constraints": [
+              {
+                "name": "minLength",
+                "value": 2
+              },
+              {
+                "name": "maxLength",
+                "value": 8
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "new-boolean-enum",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/flags": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/flags": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "boolean",
+                        "enum": [true]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "narrowed-request-map-values",
+            "path": "/flags",
+            "method": "post",
+            "constraints": [
+              {
+                "name": "enum",
+                "removedValues": []
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "opposite-bound-directions",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/limits": {
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -5,
+                        "maximum": 10
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -5,
+                        "maximum": 10
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/limits": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 12
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -8,
+                        "maximum": 6
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "narrowed-request-map-values",
+            "path": "/limits",
+            "method": "post",
+            "constraints": [
+              {
+                "name": "minimum",
+                "value": 0
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "narrowed-request-map-values",
+            "path": "/limits",
+            "method": "put",
+            "constraints": [
+              {
+                "name": "maximum",
+                "value": 6
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "widening",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/weights": {
+            "patch": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/tasks": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["normal", "high"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/weights": {
+            "patch": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number",
+                        "minimum": -5,
+                        "maximum": 12
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/tasks": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["low", "normal", "high"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "enum-reordering",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/tasks": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["low", "normal", "high"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/tasks": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": ["high", "low", "normal"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unsupported-object-suppresses-narrowing",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/weights": {
+            "patch": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/weights": {
+            "patch": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unsupported-array-before",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/aliases": {
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/aliases": {
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "minLength": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      }
+    }
+  ]
+}
