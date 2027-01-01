@@ -1,0 +1,7 @@
+# Prometheus alert grouping comparison
+
+`comparePrometheusAlertGrouping` compares caller-normalized expressions for retained alert rules. Alert identity is the pair of group and alert name. It reports grouping labels present before and absent after only when both expressions are one supported aggregate with a `by` grouping, the operator and normalized input identity are unchanged, and each identity has one declaration on each side. Label order does not matter; added labels do not produce a finding. Findings include the alert group and name, removed labels, and both rule locations.
+
+Both inventories must be complete. Nested expressions, `without` expressions, unsupported expression forms, changed aggregate operators or input identities, and ambiguous retained identities make the result inconclusive and suppress all changes. Duplicate declarations at the same location, malformed locations, invalid labels and duplicate labels are rejected as invalid normalized input. An empty explicit `by` set is supported. Results are structural and deterministic.
+
+The helper is internal to `@ctr/evidence`. It does not parse arbitrary PromQL, evaluate time series, infer alert delivery, or run promtool. Callers must provide trustworthy normalized expressions and establish inventory completeness and revision binding. `static_tool` provenance is not established by this helper; owner integration must bind extraction to the reviewed revisions. No runtime behavior or alert firing is asserted.
