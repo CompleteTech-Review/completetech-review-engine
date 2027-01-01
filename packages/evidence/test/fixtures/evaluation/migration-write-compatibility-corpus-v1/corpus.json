@@ -1,0 +1,521 @@
+{
+  "version": 1,
+  "target": "migrationWriteCompatibility",
+  "validatorVersions": {
+    "defaultLoss": "1.0.0",
+    "generatedColumns": "1.0.0"
+  },
+  "notes": "Synthetic caller-normalized schema observations only. Labels were authored from the stated before/after schema facts independently of analyzer output. No SQL, migration execution, rows, database or runtime evidence.",
+  "cases": [
+    {
+      "id": "combined-write-impact",
+      "description": "One revision removes a required default and makes another field generated; same named audit field is unchanged.",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "required_code",
+              "nullable": false
+            },
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "computed_total",
+              "nullable": false
+            },
+            {
+              "schema": "audit",
+              "table": "records",
+              "column": "required_code",
+              "nullable": false
+            },
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "retained_default",
+              "nullable": false
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "required_code",
+              "nullable": false
+            },
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "computed_total",
+              "nullable": false
+            },
+            {
+              "schema": "audit",
+              "table": "records",
+              "column": "required_code",
+              "nullable": false
+            },
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "retained_default",
+              "nullable": false
+            }
+          ]
+        },
+        "beforeDefaultObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "required_code"
+            },
+            "defaultState": "present",
+            "generation": "ordinary"
+          },
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "computed_total"
+            },
+            "defaultState": "absent",
+            "generation": "ordinary"
+          },
+          {
+            "column": {
+              "schema": "audit",
+              "table": "records",
+              "column": "required_code"
+            },
+            "defaultState": "present",
+            "generation": "ordinary"
+          },
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "retained_default"
+            },
+            "defaultState": "present",
+            "generation": "ordinary"
+          }
+        ],
+        "afterDefaultObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "required_code"
+            },
+            "defaultState": "absent",
+            "generation": "ordinary"
+          },
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "computed_total"
+            },
+            "defaultState": "absent",
+            "generation": "ordinary"
+          },
+          {
+            "column": {
+              "schema": "audit",
+              "table": "records",
+              "column": "required_code"
+            },
+            "defaultState": "present",
+            "generation": "ordinary"
+          },
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "retained_default"
+            },
+            "defaultState": "present",
+            "generation": "ordinary"
+          }
+        ],
+        "beforeGenerationObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "required_code"
+            },
+            "generation": "none"
+          },
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "computed_total"
+            },
+            "generation": "none"
+          },
+          {
+            "column": {
+              "schema": "audit",
+              "table": "records",
+              "column": "required_code"
+            },
+            "generation": "none"
+          },
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "retained_default"
+            },
+            "generation": "none"
+          }
+        ],
+        "afterGenerationObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "required_code"
+            },
+            "generation": "none"
+          },
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "computed_total"
+            },
+            "generation": "stored"
+          },
+          {
+            "column": {
+              "schema": "audit",
+              "table": "records",
+              "column": "required_code"
+            },
+            "generation": "none"
+          },
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "retained_default"
+            },
+            "generation": "none"
+          }
+        ],
+        "renames": [],
+        "sources": [
+          {
+            "path": "migrations/014_write_compat.sql",
+            "line": 18
+          }
+        ]
+      },
+      "expected": {
+        "defaultLoss": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "required_code"
+            },
+            "code": "default-lost",
+            "before": "present",
+            "after": "absent"
+          }
+        ],
+        "generatedColumns": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "computed_total"
+            },
+            "code": "became-generated",
+            "before": "none",
+            "after": "stored"
+          }
+        ]
+      },
+      "unavailableEvidence": false
+    },
+    {
+      "id": "virtual-to-stored",
+      "description": "A retained virtual generated field changes to stored generation.",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "amount",
+              "nullable": false
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "amount",
+              "nullable": false
+            }
+          ]
+        },
+        "beforeDefaultObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "amount"
+            },
+            "defaultState": "absent",
+            "generation": "ordinary"
+          }
+        ],
+        "afterDefaultObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "amount"
+            },
+            "defaultState": "absent",
+            "generation": "ordinary"
+          }
+        ],
+        "beforeGenerationObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "amount"
+            },
+            "generation": "virtual"
+          }
+        ],
+        "afterGenerationObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "amount"
+            },
+            "generation": "stored"
+          }
+        ],
+        "renames": [],
+        "sources": [
+          {
+            "path": "migrations/014_write_compat.sql",
+            "line": 18
+          }
+        ]
+      },
+      "expected": {
+        "defaultLoss": [],
+        "generatedColumns": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "amount"
+            },
+            "code": "generated-storage-changed",
+            "before": "virtual",
+            "after": "stored"
+          }
+        ]
+      },
+      "unavailableEvidence": false
+    },
+    {
+      "id": "reversal-to-ordinary",
+      "description": "A generated field returns to ordinary mode; the analyzer does not report this reversal.",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "restored_code",
+              "nullable": false
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "restored_code",
+              "nullable": false
+            }
+          ]
+        },
+        "beforeDefaultObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "restored_code"
+            },
+            "defaultState": "absent",
+            "generation": "ordinary"
+          }
+        ],
+        "afterDefaultObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "restored_code"
+            },
+            "defaultState": "absent",
+            "generation": "ordinary"
+          }
+        ],
+        "beforeGenerationObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "restored_code"
+            },
+            "generation": "stored"
+          }
+        ],
+        "afterGenerationObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "restored_code"
+            },
+            "generation": "none"
+          }
+        ],
+        "renames": [],
+        "sources": [
+          {
+            "path": "migrations/014_write_compat.sql",
+            "line": 18
+          }
+        ]
+      },
+      "expected": {
+        "defaultLoss": [],
+        "generatedColumns": []
+      },
+      "unavailableEvidence": false
+    },
+    {
+      "id": "unresolved-default-evidence",
+      "description": "The prior default is known, but the after default observation is unresolved; this is unavailable evidence, outside clean scoring.",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "uncertain_code",
+              "nullable": false
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "public",
+              "table": "records",
+              "column": "uncertain_code",
+              "nullable": false
+            }
+          ]
+        },
+        "beforeDefaultObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "uncertain_code"
+            },
+            "defaultState": "present",
+            "generation": "ordinary"
+          }
+        ],
+        "afterDefaultObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "uncertain_code"
+            },
+            "defaultState": "unknown",
+            "generation": "ordinary"
+          }
+        ],
+        "beforeGenerationObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "uncertain_code"
+            },
+            "generation": "none"
+          }
+        ],
+        "afterGenerationObservations": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "uncertain_code"
+            },
+            "generation": "none"
+          }
+        ],
+        "renames": [],
+        "sources": [
+          {
+            "path": "migrations/014_write_compat.sql",
+            "line": 18
+          }
+        ]
+      },
+      "expected": {
+        "defaultLoss": [
+          {
+            "column": {
+              "schema": "public",
+              "table": "records",
+              "column": "uncertain_code"
+            },
+            "code": "default-loss-inconclusive",
+            "before": "present",
+            "after": "unknown"
+          }
+        ],
+        "generatedColumns": []
+      },
+      "unavailableEvidence": true
+    }
+  ]
+}
