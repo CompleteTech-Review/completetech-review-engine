@@ -1,0 +1,359 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "cycle-location-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic normalized module graphs and caller-resolved import locations; no source parsing or module resolution.",
+  "cases": [
+    {
+      "id": "new-cycle-multiple-sites-and-unrelated-reverse-import",
+      "description": "A new three-module cycle has two source sites for a->b; b->a is an inventory record but is not a witness edge.",
+      "base": [
+        {
+          "module": "a",
+          "imports": ["b"]
+        },
+        {
+          "module": "b",
+          "imports": ["c"]
+        },
+        {
+          "module": "c",
+          "imports": []
+        }
+      ],
+      "head": [
+        {
+          "module": "a",
+          "imports": ["b"]
+        },
+        {
+          "module": "b",
+          "imports": ["c"]
+        },
+        {
+          "module": "c",
+          "imports": ["a"]
+        }
+      ],
+      "headRevision": "cycle-head-1",
+      "inventory": {
+        "revision": "cycle-head-1",
+        "records": [
+          {
+            "importer": "a",
+            "target": "b",
+            "file": "src/a/first.ts",
+            "line": 4,
+            "column": 2
+          },
+          {
+            "importer": "a",
+            "target": "b",
+            "file": "src/a/second.ts",
+            "line": 19
+          },
+          {
+            "importer": "b",
+            "target": "c",
+            "file": "src/b.ts",
+            "line": 8
+          },
+          {
+            "importer": "c",
+            "target": "a",
+            "file": "src/c.ts",
+            "line": 12
+          },
+          {
+            "importer": "b",
+            "target": "a",
+            "file": "src/unrelated-reverse.ts",
+            "line": 99
+          }
+        ]
+      },
+      "expected": {
+        "witnessEdges": [
+          {
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "from": "b",
+            "to": "c"
+          },
+          {
+            "from": "c",
+            "to": "a"
+          }
+        ],
+        "locations": [
+          {
+            "from": "a",
+            "to": "b",
+            "file": "src/a/first.ts",
+            "line": 4,
+            "column": 2
+          },
+          {
+            "from": "a",
+            "to": "b",
+            "file": "src/a/second.ts",
+            "line": 19
+          },
+          {
+            "from": "b",
+            "to": "c",
+            "file": "src/b.ts",
+            "line": 8
+          },
+          {
+            "from": "c",
+            "to": "a",
+            "file": "src/c.ts",
+            "line": 12
+          }
+        ],
+        "unavailable": [],
+        "cycleStatuses": ["new"]
+      }
+    },
+    {
+      "id": "persistent-cycle",
+      "description": "An existing two-module cycle retains both independently labeled source locations.",
+      "base": [
+        {
+          "module": "p",
+          "imports": ["q"]
+        },
+        {
+          "module": "q",
+          "imports": ["p"]
+        }
+      ],
+      "head": [
+        {
+          "module": "p",
+          "imports": ["q"]
+        },
+        {
+          "module": "q",
+          "imports": ["p"]
+        }
+      ],
+      "headRevision": "persistent-head",
+      "inventory": {
+        "revision": "persistent-head",
+        "records": [
+          {
+            "importer": "p",
+            "target": "q",
+            "file": "src/p.ts",
+            "line": 2
+          },
+          {
+            "importer": "q",
+            "target": "p",
+            "file": "src/q.ts",
+            "line": 3
+          }
+        ]
+      },
+      "expected": {
+        "witnessEdges": [
+          {
+            "from": "p",
+            "to": "q"
+          },
+          {
+            "from": "q",
+            "to": "p"
+          }
+        ],
+        "locations": [
+          {
+            "from": "p",
+            "to": "q",
+            "file": "src/p.ts",
+            "line": 2
+          },
+          {
+            "from": "q",
+            "to": "p",
+            "file": "src/q.ts",
+            "line": 3
+          }
+        ],
+        "unavailable": [],
+        "cycleStatuses": ["existing"]
+      }
+    },
+    {
+      "id": "acyclic-head",
+      "description": "Acyclic head has no witness-edge or location observations.",
+      "base": [
+        {
+          "module": "u",
+          "imports": ["v"]
+        },
+        {
+          "module": "v",
+          "imports": []
+        }
+      ],
+      "head": [
+        {
+          "module": "u",
+          "imports": []
+        },
+        {
+          "module": "v",
+          "imports": []
+        }
+      ],
+      "headRevision": "acyclic-head",
+      "inventory": {
+        "revision": "acyclic-head",
+        "records": []
+      },
+      "expected": {
+        "witnessEdges": [],
+        "locations": [],
+        "unavailable": [],
+        "cycleStatuses": []
+      }
+    },
+    {
+      "id": "current-inventory-missing-location",
+      "description": "One edge in a detected cycle has no matching caller-resolved source record.",
+      "base": [
+        {
+          "module": "m",
+          "imports": ["n"]
+        },
+        {
+          "module": "n",
+          "imports": []
+        }
+      ],
+      "head": [
+        {
+          "module": "m",
+          "imports": ["n"]
+        },
+        {
+          "module": "n",
+          "imports": ["m"]
+        }
+      ],
+      "headRevision": "missing-head",
+      "inventory": {
+        "revision": "missing-head",
+        "records": [
+          {
+            "importer": "m",
+            "target": "n",
+            "file": "src/m.ts",
+            "line": 5
+          }
+        ]
+      },
+      "expected": {
+        "witnessEdges": [
+          {
+            "from": "m",
+            "to": "n"
+          },
+          {
+            "from": "n",
+            "to": "m"
+          }
+        ],
+        "locations": [
+          {
+            "from": "m",
+            "to": "n",
+            "file": "src/m.ts",
+            "line": 5
+          }
+        ],
+        "unavailable": [
+          {
+            "from": "n",
+            "to": "m",
+            "reason": "no_matching_site"
+          }
+        ],
+        "cycleStatuses": ["new"]
+      }
+    },
+    {
+      "id": "mismatched-inventory-revision",
+      "description": "Cycle witnesses remain available, while stale inventory makes both source attributions unavailable.",
+      "base": [
+        {
+          "module": "s",
+          "imports": ["t"]
+        },
+        {
+          "module": "t",
+          "imports": []
+        }
+      ],
+      "head": [
+        {
+          "module": "s",
+          "imports": ["t"]
+        },
+        {
+          "module": "t",
+          "imports": ["s"]
+        }
+      ],
+      "headRevision": "stale-head",
+      "inventory": {
+        "revision": "old-inventory",
+        "records": [
+          {
+            "importer": "s",
+            "target": "t",
+            "file": "src/s.ts",
+            "line": 6
+          },
+          {
+            "importer": "t",
+            "target": "s",
+            "file": "src/t.ts",
+            "line": 7
+          }
+        ]
+      },
+      "expected": {
+        "witnessEdges": [
+          {
+            "from": "s",
+            "to": "t"
+          },
+          {
+            "from": "t",
+            "to": "s"
+          }
+        ],
+        "locations": [],
+        "unavailable": [
+          {
+            "from": "s",
+            "to": "t",
+            "reason": "stale_inventory"
+          },
+          {
+            "from": "t",
+            "to": "s",
+            "reason": "stale_inventory"
+          }
+        ],
+        "cycleStatuses": ["new"]
+      }
+    }
+  ]
+}
