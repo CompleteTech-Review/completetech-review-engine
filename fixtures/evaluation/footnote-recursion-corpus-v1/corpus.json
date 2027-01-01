@@ -1,0 +1,760 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "footnote-recursion-corpus-v1",
+  "agentId": "docsmith",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic, complete, caller-extracted Markdown footnote snapshots for offline comparison.",
+  "cases": [
+    {
+      "id": "body-reaches-dormant-cycle",
+      "kind": "seeded",
+      "description": "A new body reference reaches an existing self-reference without changing any definition.",
+      "base": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "aside",
+            "line": 20
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "repeat-aside",
+            "documentPath": "docs/guide.md",
+            "label": "aside",
+            "line": 22,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "aside"
+            }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "aside",
+            "line": 20
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "sidebar",
+            "documentPath": "docs/guide.md",
+            "label": "aside",
+            "line": 7
+          },
+          {
+            "occurrenceId": "repeat-aside",
+            "documentPath": "docs/guide.md",
+            "label": "aside",
+            "line": 22,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "aside"
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-reachable-cycle",
+          "occurrenceId": "sidebar",
+          "documentPath": "docs/guide.md",
+          "line": 7,
+          "witness": [
+            {
+              "label": "aside",
+              "line": 22
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "indirect-cycle-under-valid-reference",
+      "kind": "seeded",
+      "description": "Install now refers back to build below the retained setup reference. Build mentions install twice, so the first mention determines the witness.",
+      "base": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "setup",
+            "line": 10
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "build",
+            "line": 20
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "install",
+            "line": 30
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "quick-start",
+            "documentPath": "docs/guide.md",
+            "label": "setup",
+            "line": 3
+          },
+          {
+            "occurrenceId": "setup-build",
+            "documentPath": "docs/guide.md",
+            "label": "build",
+            "line": 12,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "setup"
+            }
+          },
+          {
+            "occurrenceId": "first-install",
+            "documentPath": "docs/guide.md",
+            "label": "install",
+            "line": 21,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "build"
+            }
+          },
+          {
+            "occurrenceId": "second-install",
+            "documentPath": "docs/guide.md",
+            "label": "install",
+            "line": 24,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "build"
+            }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "setup",
+            "line": 10
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "build",
+            "line": 20
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "install",
+            "line": 30
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "quick-start",
+            "documentPath": "docs/guide.md",
+            "label": "setup",
+            "line": 3
+          },
+          {
+            "occurrenceId": "setup-build",
+            "documentPath": "docs/guide.md",
+            "label": "build",
+            "line": 12,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "setup"
+            }
+          },
+          {
+            "occurrenceId": "first-install",
+            "documentPath": "docs/guide.md",
+            "label": "install",
+            "line": 21,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "build"
+            }
+          },
+          {
+            "occurrenceId": "second-install",
+            "documentPath": "docs/guide.md",
+            "label": "install",
+            "line": 24,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "build"
+            }
+          },
+          {
+            "occurrenceId": "install-build",
+            "documentPath": "docs/guide.md",
+            "label": "build",
+            "line": 31,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "install"
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-reachable-cycle",
+          "occurrenceId": "quick-start",
+          "documentPath": "docs/guide.md",
+          "line": 3,
+          "witness": [
+            {
+              "label": "install",
+              "line": 21
+            },
+            {
+              "label": "build",
+              "line": 31
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "two-roots-one-loop",
+      "kind": "seeded",
+      "description": "The summary and details both cite cost. A new return edge from rate makes the same loop reachable at both body locations.",
+      "base": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "cost",
+            "line": 32
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "rate",
+            "line": 40
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "summary",
+            "documentPath": "docs/guide.md",
+            "label": "cost",
+            "line": 4
+          },
+          {
+            "occurrenceId": "details",
+            "documentPath": "docs/guide.md",
+            "label": "cost",
+            "line": 16
+          },
+          {
+            "occurrenceId": "cost-rate",
+            "documentPath": "docs/guide.md",
+            "label": "rate",
+            "line": 33,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "cost"
+            }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "cost",
+            "line": 32
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "rate",
+            "line": 40
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "summary",
+            "documentPath": "docs/guide.md",
+            "label": "cost",
+            "line": 4
+          },
+          {
+            "occurrenceId": "details",
+            "documentPath": "docs/guide.md",
+            "label": "cost",
+            "line": 16
+          },
+          {
+            "occurrenceId": "cost-rate",
+            "documentPath": "docs/guide.md",
+            "label": "rate",
+            "line": 33,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "cost"
+            }
+          },
+          {
+            "occurrenceId": "rate-cost",
+            "documentPath": "docs/guide.md",
+            "label": "cost",
+            "line": 42,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "rate"
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-reachable-cycle",
+          "occurrenceId": "summary",
+          "documentPath": "docs/guide.md",
+          "line": 4,
+          "witness": [
+            {
+              "label": "rate",
+              "line": 33
+            },
+            {
+              "label": "cost",
+              "line": 42
+            }
+          ]
+        },
+        {
+          "code": "new-reachable-cycle",
+          "occurrenceId": "details",
+          "documentPath": "docs/guide.md",
+          "line": 16,
+          "witness": [
+            {
+              "label": "rate",
+              "line": 33
+            },
+            {
+              "label": "cost",
+              "line": 42
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unused-recursion",
+      "kind": "clean",
+      "description": "A draft note starts citing itself while the body still cites only the independent tip.",
+      "base": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "tip",
+            "line": 10
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "draft",
+            "line": 18
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "intro",
+            "documentPath": "docs/guide.md",
+            "label": "tip",
+            "line": 2
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "tip",
+            "line": 10
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "draft",
+            "line": 18
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "intro",
+            "documentPath": "docs/guide.md",
+            "label": "tip",
+            "line": 2
+          },
+          {
+            "occurrenceId": "repeat-draft",
+            "documentPath": "docs/guide.md",
+            "label": "draft",
+            "line": 19,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "draft"
+            }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "shared-acyclic-tail",
+      "kind": "clean",
+      "description": "The platform note gains a second route to cache via mac. Both branches and a separate mac reference end at storage.",
+      "base": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "platforms",
+            "line": 9
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "linux",
+            "line": 14
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "mac",
+            "line": 21
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "cache",
+            "line": 30
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "storage",
+            "line": 40
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "platform",
+            "documentPath": "docs/guide.md",
+            "label": "platforms",
+            "line": 2
+          },
+          {
+            "occurrenceId": "platform-linux",
+            "documentPath": "docs/guide.md",
+            "label": "linux",
+            "line": 10,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "platforms"
+            }
+          },
+          {
+            "occurrenceId": "linux-cache",
+            "documentPath": "docs/guide.md",
+            "label": "cache",
+            "line": 15,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "linux"
+            }
+          },
+          {
+            "occurrenceId": "cache-storage",
+            "documentPath": "docs/guide.md",
+            "label": "storage",
+            "line": 32,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "cache"
+            }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "platforms",
+            "line": 9
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "linux",
+            "line": 14
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "mac",
+            "line": 21
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "cache",
+            "line": 30
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "storage",
+            "line": 40
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "platform",
+            "documentPath": "docs/guide.md",
+            "label": "platforms",
+            "line": 2
+          },
+          {
+            "occurrenceId": "other-platform",
+            "documentPath": "docs/guide.md",
+            "label": "mac",
+            "line": 7
+          },
+          {
+            "occurrenceId": "platform-linux",
+            "documentPath": "docs/guide.md",
+            "label": "linux",
+            "line": 10,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "platforms"
+            }
+          },
+          {
+            "occurrenceId": "platform-mac",
+            "documentPath": "docs/guide.md",
+            "label": "mac",
+            "line": 11,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "platforms"
+            }
+          },
+          {
+            "occurrenceId": "linux-cache",
+            "documentPath": "docs/guide.md",
+            "label": "cache",
+            "line": 15,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "linux"
+            }
+          },
+          {
+            "occurrenceId": "mac-cache",
+            "documentPath": "docs/guide.md",
+            "label": "cache",
+            "line": 23,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "mac"
+            }
+          },
+          {
+            "occurrenceId": "cache-storage",
+            "documentPath": "docs/guide.md",
+            "label": "storage",
+            "line": 32,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "cache"
+            }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "identical-labels-separate-documents",
+      "kind": "clean",
+      "description": "The guide links start to end. The API page adds the reverse link between its own definitions with the same labels.",
+      "base": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "start",
+            "line": 10
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "end",
+            "line": 20
+          },
+          {
+            "documentPath": "docs/api.md",
+            "label": "start",
+            "line": 12
+          },
+          {
+            "documentPath": "docs/api.md",
+            "label": "end",
+            "line": 22
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "guide-start",
+            "documentPath": "docs/guide.md",
+            "label": "start",
+            "line": 3
+          },
+          {
+            "occurrenceId": "guide-end",
+            "documentPath": "docs/guide.md",
+            "label": "end",
+            "line": 11,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "start"
+            }
+          },
+          {
+            "occurrenceId": "api-end",
+            "documentPath": "docs/api.md",
+            "label": "end",
+            "line": 5
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "start",
+            "line": 10
+          },
+          {
+            "documentPath": "docs/guide.md",
+            "label": "end",
+            "line": 20
+          },
+          {
+            "documentPath": "docs/api.md",
+            "label": "start",
+            "line": 12
+          },
+          {
+            "documentPath": "docs/api.md",
+            "label": "end",
+            "line": 22
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "guide-start",
+            "documentPath": "docs/guide.md",
+            "label": "start",
+            "line": 3
+          },
+          {
+            "occurrenceId": "guide-end",
+            "documentPath": "docs/guide.md",
+            "label": "end",
+            "line": 11,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "start"
+            }
+          },
+          {
+            "occurrenceId": "api-end",
+            "documentPath": "docs/api.md",
+            "label": "end",
+            "line": 5
+          },
+          {
+            "occurrenceId": "api-start",
+            "documentPath": "docs/api.md",
+            "label": "start",
+            "line": 24,
+            "owner": {
+              "documentPath": "docs/api.md",
+              "label": "end"
+            }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "pre-existing-cycle-moved",
+      "kind": "clean",
+      "description": "The same warning still reaches the same recursive note after the body and definition move down three lines.",
+      "base": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "limits",
+            "line": 10
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "warning",
+            "documentPath": "docs/guide.md",
+            "label": "limits",
+            "line": 5
+          },
+          {
+            "occurrenceId": "repeat-limits",
+            "documentPath": "docs/guide.md",
+            "label": "limits",
+            "line": 12,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "limits"
+            }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [
+          {
+            "documentPath": "docs/guide.md",
+            "label": "limits",
+            "line": 13
+          }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "warning",
+            "documentPath": "docs/guide.md",
+            "label": "limits",
+            "line": 8
+          },
+          {
+            "occurrenceId": "repeat-limits",
+            "documentPath": "docs/guide.md",
+            "label": "limits",
+            "line": 15,
+            "owner": {
+              "documentPath": "docs/guide.md",
+              "label": "limits"
+            }
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
