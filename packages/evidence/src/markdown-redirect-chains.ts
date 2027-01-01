@@ -57,6 +57,20 @@ interface ResolvedDestination {
   readonly fragment: string;
   readonly hasFragment: boolean;
 }
+export interface ResolvedMarkdownLink {
+  readonly sourcePath: string;
+  readonly line: number;
+  readonly route: string;
+  readonly fragment: string;
+}
+interface RedirectResolution {
+  readonly diagnostics: readonly {
+    readonly code: MarkdownRedirectDiagnosticCode;
+    readonly sourcePath: string;
+    readonly line: number;
+  }[];
+  readonly successful: readonly (ResolvedMarkdownLink | undefined)[];
+}
 function resolveDestination(
   baseRoute: string,
   destination: string,
@@ -92,21 +106,13 @@ function resolveDestination(
   }
 }
 /** Provenance, authorization and inventory completeness are caller responsibilities. */
-export function resolveMarkdownRedirectChains(input: {
+function resolveRedirects(input: {
   readonly complete: boolean;
   readonly files: readonly DocFile[];
   readonly routes: readonly MarkdownRouteTarget[];
   readonly redirects: readonly MarkdownRedirect[];
   readonly links: readonly MarkdownRouteLink[];
-}): {
-  readonly validatorVersion: typeof MARKDOWN_REDIRECT_CHAINS_VERSION;
-  readonly evidenceLevel: 'static_tool';
-  readonly diagnostics: readonly {
-    readonly code: MarkdownRedirectDiagnosticCode;
-    readonly sourcePath: string;
-    readonly line: number;
-  }[];
-} {
+}): RedirectResolution {
   const invalid = () => {
     throw new Error('invalid normalized input');
   };
@@ -146,12 +152,14 @@ export function resolveMarkdownRedirectChains(input: {
     sourcePath: string;
     line: number;
   }[] = [];
+  const successful: (ResolvedMarkdownLink | undefined)[] = [];
   for (const link of input.links) {
     if (!routePath(link.sourceRoute)) invalid();
     const mappedSource = routes.get(link.sourceRoute);
     if (mappedSource !== undefined && mappedSource !== link.sourcePath) invalid();
     const original = resolveDestination(link.sourceRoute, link.destination);
     if (!original) {
+      successful.push(undefined);
       if (/^(?:[A-Za-z][A-Za-z0-9+.-]*:|\/\/)/.test(link.destination)) continue;
       diagnostics.push({
         code: 'invalid-destination',
@@ -199,10 +207,40 @@ export function resolveMarkdownRedirectChains(input: {
       break;
     }
     if (outcome) diagnostics.push({ code: outcome, sourcePath: link.sourcePath, line: link.line });
+    successful.push(
+      outcome
+        ? undefined
+        : { sourcePath: link.sourcePath, line: link.line, route: current, fragment },
+    );
   }
+  return { diagnostics, successful };
+}
+
+/** Provenance, authorization and inventory completeness are caller responsibilities. */
+export function resolveMarkdownRedirectChains(input: {
+  readonly complete: boolean;
+  readonly files: readonly DocFile[];
+  readonly routes: readonly MarkdownRouteTarget[];
+  readonly redirects: readonly MarkdownRedirect[];
+  readonly links: readonly MarkdownRouteLink[];
+}): {
+  readonly validatorVersion: typeof MARKDOWN_REDIRECT_CHAINS_VERSION;
+  readonly evidenceLevel: 'static_tool';
+  readonly diagnostics: readonly {
+    readonly code: MarkdownRedirectDiagnosticCode;
+    readonly sourcePath: string;
+    readonly line: number;
+  }[];
+} {
+  const result = resolveRedirects(input);
   return {
     validatorVersion: MARKDOWN_REDIRECT_CHAINS_VERSION,
     evidenceLevel: 'static_tool',
-    diagnostics,
+    diagnostics: result.diagnostics,
   };
+}
+
+/** Internal destination details for deterministic comparisons; not re-exported by the package. */
+export function resolveMarkdownRedirectDetails(input: Parameters<typeof resolveMarkdownRedirectChains>[0]) {
+  return resolveRedirects(input);
 }
