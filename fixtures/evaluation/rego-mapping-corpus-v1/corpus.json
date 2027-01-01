@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "corpusId": "rego-mapping-corpus-v1",
+  "description": "Fictional offline cases for bridging normalized Rego decisions into versioned control mapping observations.",
+  "cases": [
+    {
+      "id": "mixed-decision-outcomes",
+      "description": "Covers attributable violations, clear, undefined, failed, conflicting and missing inventory decisions against one explicit bundle revision.",
+      "revisions": {
+        "policyBundle": "fictional-trustkeeper-authz",
+        "policyBundleRevision": "2026.12.1-sim.2",
+        "standard": "fictional-asvs",
+        "standardRevision": "4.0.3-sim"
+      },
+      "inventory": {
+        "policyBundle": "fictional-trustkeeper-authz",
+        "policyBundleRevision": "2026.12.1-sim.2",
+        "ruleIds": [
+          "authz.tenant_scope",
+          "authz.session_timeout",
+          "authz.clear_rule",
+          "authz.undefined_rule",
+          "authz.failed_rule",
+          "authz.conflicting_rule",
+          "authz.missing_rule"
+        ]
+      },
+      "mappings": {
+        "version": "1.0.0-sim",
+        "entries": [
+          {
+            "policyBundle": "fictional-trustkeeper-authz",
+            "policyBundleRevision": "2026.12.1-sim.2",
+            "ruleId": "authz.tenant_scope",
+            "standard": "fictional-asvs",
+            "standardRevision": "4.0.3-sim",
+            "controlIds": ["CTRL-4.1-sim", "CTRL-4.2-sim"]
+          },
+          {
+            "policyBundle": "fictional-trustkeeper-authz",
+            "policyBundleRevision": "2026.12.1-sim.2",
+            "ruleId": "authz.conflicting_rule",
+            "standard": "fictional-asvs",
+            "standardRevision": "4.0.3-sim",
+            "controlIds": ["CTRL-4.3-sim"]
+          }
+        ]
+      },
+      "decisions": [
+        {
+          "ruleId": "authz.tenant_scope",
+          "outcome": "violation",
+          "location": { "path": "src/orders.ts", "line": 12 }
+        },
+        {
+          "ruleId": "authz.session_timeout",
+          "outcome": "violation",
+          "location": { "path": "src/session.ts", "line": 8 }
+        },
+        { "ruleId": "authz.clear_rule", "outcome": "clear" },
+        { "ruleId": "authz.undefined_rule", "outcome": "undefined" },
+        { "ruleId": "authz.failed_rule", "outcome": "failed" },
+        {
+          "ruleId": "authz.conflicting_rule",
+          "outcome": "violation",
+          "location": { "path": "src/admin.ts", "line": 20 }
+        },
+        { "ruleId": "authz.conflicting_rule", "outcome": "clear" }
+      ],
+      "expected": {
+        "coverage": [
+          { "ruleId": "authz.clear_rule", "status": "clear" },
+          { "ruleId": "authz.conflicting_rule", "status": "conflicting" },
+          { "ruleId": "authz.failed_rule", "status": "failed" },
+          { "ruleId": "authz.missing_rule", "status": "missing" },
+          { "ruleId": "authz.session_timeout", "status": "violation" },
+          { "ruleId": "authz.tenant_scope", "status": "violation" },
+          { "ruleId": "authz.undefined_rule", "status": "undefined" }
+        ],
+        "associations": [
+          {
+            "ruleId": "authz.session_timeout",
+            "location": { "path": "src/session.ts", "line": 8 },
+            "status": "unmapped",
+            "controlIds": []
+          },
+          {
+            "ruleId": "authz.tenant_scope",
+            "location": { "path": "src/orders.ts", "line": 12 },
+            "status": "mapped",
+            "controlIds": ["CTRL-4.1-sim", "CTRL-4.2-sim"]
+          }
+        ],
+        "unavailableStatuses": ["conflicting", "failed", "missing", "undefined"]
+      }
+    },
+    {
+      "id": "stale-bundle-mapping",
+      "description": "A mapping for the prior bundle revision does not associate a current revision violation with controls.",
+      "revisions": {
+        "policyBundle": "fictional-trustkeeper-authz",
+        "policyBundleRevision": "2026.12.1-sim.2",
+        "standard": "fictional-asvs",
+        "standardRevision": "4.0.3-sim"
+      },
+      "inventory": {
+        "policyBundle": "fictional-trustkeeper-authz",
+        "policyBundleRevision": "2026.12.1-sim.2",
+        "ruleIds": ["authz.token_audience"]
+      },
+      "mappings": {
+        "version": "1.0.0-sim",
+        "entries": [
+          {
+            "policyBundle": "fictional-trustkeeper-authz",
+            "policyBundleRevision": "2026.12.1-sim.1",
+            "ruleId": "authz.token_audience",
+            "standard": "fictional-asvs",
+            "standardRevision": "4.0.3-sim",
+            "controlIds": ["CTRL-2.1-sim"]
+          }
+        ]
+      },
+      "decisions": [
+        {
+          "ruleId": "authz.token_audience",
+          "outcome": "violation",
+          "location": { "path": "src/token.ts", "line": 31 }
+        }
+      ],
+      "expected": {
+        "coverage": [{ "ruleId": "authz.token_audience", "status": "violation" }],
+        "associations": [
+          {
+            "ruleId": "authz.token_audience",
+            "location": { "path": "src/token.ts", "line": 31 },
+            "status": "unmapped",
+            "controlIds": []
+          }
+        ],
+        "unavailableStatuses": []
+      }
+    },
+    {
+      "id": "corrected-bundle-revision",
+      "description": "The same fictional rule maps when inventory, decision context and mapping entry use the corrected bundle revision.",
+      "revisions": {
+        "policyBundle": "fictional-trustkeeper-authz",
+        "policyBundleRevision": "2026.12.1-sim.2",
+        "standard": "fictional-asvs",
+        "standardRevision": "4.0.3-sim"
+      },
+      "inventory": {
+        "policyBundle": "fictional-trustkeeper-authz",
+        "policyBundleRevision": "2026.12.1-sim.2",
+        "ruleIds": ["authz.token_audience"]
+      },
+      "mappings": {
+        "version": "1.0.0-sim",
+        "entries": [
+          {
+            "policyBundle": "fictional-trustkeeper-authz",
+            "policyBundleRevision": "2026.12.1-sim.2",
+            "ruleId": "authz.token_audience",
+            "standard": "fictional-asvs",
+            "standardRevision": "4.0.3-sim",
+            "controlIds": ["CTRL-2.1-sim"]
+          }
+        ]
+      },
+      "decisions": [
+        {
+          "ruleId": "authz.token_audience",
+          "outcome": "violation",
+          "policyBundleRevision": "2026.12.1-sim.2",
+          "location": { "path": "src/token.ts", "line": 31 }
+        }
+      ],
+      "expected": {
+        "coverage": [{ "ruleId": "authz.token_audience", "status": "violation" }],
+        "associations": [
+          {
+            "ruleId": "authz.token_audience",
+            "location": { "path": "src/token.ts", "line": 31 },
+            "status": "mapped",
+            "controlIds": ["CTRL-2.1-sim"]
+          }
+        ],
+        "unavailableStatuses": []
+      }
+    }
+  ]
+}

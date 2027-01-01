@@ -1,0 +1,262 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "deadline-equality",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "fiction",
+              "revision": "retry-v1",
+              "path": "src/worker.ts",
+              "line": 10
+            },
+            "totalAttempts": 2,
+            "perAttemptMs": 10,
+            "retryDelayBoundsMs": [{ "max": 5 }],
+            "deadlineMs": 25
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "fits",
+          "source": {
+            "repository": "fiction",
+            "revision": "retry-v1",
+            "path": "src/worker.ts",
+            "line": 10
+          },
+          "worstCaseMs": 25,
+          "deadlineMs": 25,
+          "excessMs": 0
+        }
+      ]
+    },
+    {
+      "id": "one-millisecond-overrun",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "fiction",
+              "revision": "retry-v1",
+              "path": "src/worker.ts",
+              "line": 20
+            },
+            "totalAttempts": 2,
+            "perAttemptMs": 10,
+            "retryDelayBoundsMs": [{ "max": 5 }],
+            "deadlineMs": 24
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "exceeds",
+          "source": {
+            "repository": "fiction",
+            "revision": "retry-v1",
+            "path": "src/worker.ts",
+            "line": 20
+          },
+          "worstCaseMs": 25,
+          "deadlineMs": 24,
+          "excessMs": 1
+        }
+      ]
+    },
+    {
+      "id": "single-attempt",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "fiction",
+              "revision": "retry-v1",
+              "path": "src/worker.ts",
+              "line": 30
+            },
+            "totalAttempts": 1,
+            "perAttemptMs": 8,
+            "retryDelayBoundsMs": [],
+            "deadlineMs": 8
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "fits",
+          "source": {
+            "repository": "fiction",
+            "revision": "retry-v1",
+            "path": "src/worker.ts",
+            "line": 30
+          },
+          "worstCaseMs": 8,
+          "deadlineMs": 8,
+          "excessMs": 0
+        }
+      ]
+    },
+    {
+      "id": "corrected-schedule",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "fiction",
+              "revision": "retry-v1",
+              "path": "src/worker.ts",
+              "line": 40
+            },
+            "totalAttempts": 3,
+            "perAttemptMs": 10,
+            "retryDelayBoundsMs": [{ "max": 5 }, { "max": 5 }],
+            "deadlineMs": 40
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "fits",
+          "source": {
+            "repository": "fiction",
+            "revision": "retry-v1",
+            "path": "src/worker.ts",
+            "line": 40
+          },
+          "worstCaseMs": 40,
+          "deadlineMs": 40,
+          "excessMs": 0
+        }
+      ]
+    },
+    {
+      "id": "mismatched-delay-count",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "fiction",
+              "revision": "retry-v1",
+              "path": "src/worker.ts",
+              "line": 50
+            },
+            "totalAttempts": 3,
+            "perAttemptMs": 10,
+            "retryDelayBoundsMs": [{ "max": 5 }],
+            "deadlineMs": 50
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "unknown",
+          "source": {
+            "repository": "fiction",
+            "revision": "retry-v1",
+            "path": "src/worker.ts",
+            "line": 50
+          },
+          "reason": "inconsistent-attempt-count"
+        }
+      ]
+    },
+    {
+      "id": "unsafe-total",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "fiction",
+              "revision": "retry-v1",
+              "path": "src/worker.ts",
+              "line": 60
+            },
+            "totalAttempts": 2,
+            "perAttemptMs": 9007199254740991,
+            "retryDelayBoundsMs": [{ "max": 0 }],
+            "deadlineMs": 9007199254740991
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "unknown",
+          "source": {
+            "repository": "fiction",
+            "revision": "retry-v1",
+            "path": "src/worker.ts",
+            "line": 60
+          },
+          "reason": "unsafe-arithmetic"
+        }
+      ]
+    },
+    {
+      "id": "missing-bound",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "fiction",
+              "revision": "retry-v1",
+              "path": "src/worker.ts",
+              "line": 70
+            },
+            "totalAttempts": 2,
+            "retryDelayBoundsMs": [{ "max": 5 }],
+            "deadlineMs": 25
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "unknown",
+          "source": {
+            "repository": "fiction",
+            "revision": "retry-v1",
+            "path": "src/worker.ts",
+            "line": 70
+          },
+          "reason": "missing-evidence"
+        }
+      ]
+    },
+    {
+      "id": "attempt-count-changes-outcome",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "fiction",
+              "revision": "retry-v1",
+              "path": "src/worker.ts",
+              "line": 80
+            },
+            "totalAttempts": 2,
+            "perAttemptMs": 10,
+            "retryDelayBoundsMs": [{ "max": 5 }],
+            "deadlineMs": 20
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "exceeds",
+          "source": {
+            "repository": "fiction",
+            "revision": "retry-v1",
+            "path": "src/worker.ts",
+            "line": 80
+          },
+          "worstCaseMs": 25,
+          "deadlineMs": 20,
+          "excessMs": 5
+        }
+      ]
+    }
+  ]
+}
