@@ -1,0 +1,500 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "three-way-collision",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": {
+        "version": "set-position-witnesses-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/posinset-unique",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "rule": "aria/posinset-unique",
+      "members": [
+        {
+          "ownerId": "results-list",
+          "memberId": "item-c",
+          "levelId": "root",
+          "position": 2,
+          "complete": true,
+          "location": { "path": "src/components/results.tsx", "line": 31, "column": 5 }
+        },
+        {
+          "ownerId": "results-list",
+          "memberId": "item-a",
+          "levelId": "root",
+          "position": 2,
+          "complete": true,
+          "location": { "path": "src/components/results.tsx", "line": 12, "column": 5 }
+        },
+        {
+          "ownerId": "results-list",
+          "memberId": "item-b",
+          "levelId": "root",
+          "position": 2,
+          "complete": true,
+          "location": { "path": "src/components/results.tsx", "line": 22, "column": 5 }
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "mappingVersion": "set-position-witnesses-v1",
+        "diagnostics": [
+          {
+            "rule": "aria/posinset-unique",
+            "location": { "path": "src/components/results.tsx", "line": 12, "column": 5 },
+            "mapping": "mapped",
+            "findingType": "aria",
+            "wcag": ["1.3.1"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 },
+            "ownerId": "results-list",
+            "levelId": "root",
+            "position": 2,
+            "witnesses": [
+              {
+                "memberId": "item-a",
+                "location": { "path": "src/components/results.tsx", "line": 12, "column": 5 }
+              },
+              {
+                "memberId": "item-b",
+                "location": { "path": "src/components/results.tsx", "line": 22, "column": 5 }
+              },
+              {
+                "memberId": "item-c",
+                "location": { "path": "src/components/results.tsx", "line": 31, "column": 5 }
+              }
+            ]
+          }
+        ],
+        "inconclusive": 0,
+        "incompleteSets": 0
+      }
+    },
+    {
+      "id": "virtualized-gaps-clean",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": {
+        "version": "set-position-witnesses-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/posinset-unique",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "rule": "aria/posinset-unique",
+      "members": [
+        {
+          "ownerId": "virtual-feed",
+          "memberId": "row-1",
+          "levelId": "root",
+          "position": 1,
+          "complete": true,
+          "location": { "path": "src/components/feed.tsx", "line": 10 }
+        },
+        {
+          "ownerId": "virtual-feed",
+          "memberId": "row-4",
+          "levelId": "root",
+          "position": 4,
+          "complete": true,
+          "location": { "path": "src/components/feed.tsx", "line": 18 }
+        },
+        {
+          "ownerId": "virtual-feed",
+          "memberId": "row-10",
+          "levelId": "root",
+          "position": 10,
+          "complete": true,
+          "location": { "path": "src/components/feed.tsx", "line": 26 }
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "mappingVersion": "set-position-witnesses-v1",
+        "diagnostics": [],
+        "inconclusive": 0,
+        "incompleteSets": 0
+      }
+    },
+    {
+      "id": "separate-hierarchy-levels-clean",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": {
+        "version": "set-position-witnesses-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/posinset-unique",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "rule": "aria/posinset-unique",
+      "members": [
+        {
+          "ownerId": "nav-tree",
+          "memberId": "node-root",
+          "levelId": "root",
+          "position": 1,
+          "complete": true,
+          "location": { "path": "src/components/tree.tsx", "line": 8 }
+        },
+        {
+          "ownerId": "nav-tree",
+          "memberId": "node-branch-a",
+          "levelId": "branch-a",
+          "position": 1,
+          "complete": true,
+          "location": { "path": "src/components/tree.tsx", "line": 16 }
+        },
+        {
+          "ownerId": "nav-tree",
+          "memberId": "node-branch-b",
+          "levelId": "branch-b",
+          "position": 1,
+          "complete": true,
+          "location": { "path": "src/components/tree.tsx", "line": 24 }
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "mappingVersion": "set-position-witnesses-v1",
+        "diagnostics": [],
+        "inconclusive": 0,
+        "incompleteSets": 0
+      }
+    },
+    {
+      "id": "sibling-lists-clean",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": {
+        "version": "set-position-witnesses-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/posinset-unique",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "rule": "aria/posinset-unique",
+      "members": [
+        {
+          "ownerId": "list-left",
+          "memberId": "left-1",
+          "levelId": "root",
+          "position": 1,
+          "complete": true,
+          "location": { "path": "src/components/split.tsx", "line": 11 }
+        },
+        {
+          "ownerId": "list-left",
+          "memberId": "left-2",
+          "levelId": "root",
+          "position": 2,
+          "complete": true,
+          "location": { "path": "src/components/split.tsx", "line": 15 }
+        },
+        {
+          "ownerId": "list-right",
+          "memberId": "right-1",
+          "levelId": "root",
+          "position": 1,
+          "complete": true,
+          "location": { "path": "src/components/split.tsx", "line": 21 }
+        },
+        {
+          "ownerId": "list-right",
+          "memberId": "right-2",
+          "levelId": "root",
+          "position": 2,
+          "complete": true,
+          "location": { "path": "src/components/split.tsx", "line": 25 }
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "mappingVersion": "set-position-witnesses-v1",
+        "diagnostics": [],
+        "inconclusive": 0,
+        "incompleteSets": 0
+      }
+    },
+    {
+      "id": "repeated-member-observation-clean",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": {
+        "version": "set-position-witnesses-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/posinset-unique",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "rule": "aria/posinset-unique",
+      "members": [
+        {
+          "ownerId": "inbox-list",
+          "memberId": "row-a",
+          "levelId": "root",
+          "position": 2,
+          "complete": true,
+          "location": { "path": "src/components/inbox.tsx", "line": 14 }
+        },
+        {
+          "ownerId": "inbox-list",
+          "memberId": "row-a",
+          "levelId": "root",
+          "position": 2,
+          "complete": true,
+          "location": { "path": "src/components/inbox.tsx", "line": 9 }
+        },
+        {
+          "ownerId": "inbox-list",
+          "memberId": "row-b",
+          "levelId": "root",
+          "position": 3,
+          "complete": true,
+          "location": { "path": "src/components/inbox.tsx", "line": 21 }
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "mappingVersion": "set-position-witnesses-v1",
+        "diagnostics": [],
+        "inconclusive": 0,
+        "incompleteSets": 0
+      }
+    },
+    {
+      "id": "repeated-member-with-collision",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": {
+        "version": "set-position-witnesses-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/posinset-unique",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "rule": "aria/posinset-unique",
+      "members": [
+        {
+          "ownerId": "inbox-list",
+          "memberId": "row-a",
+          "levelId": "root",
+          "position": 2,
+          "complete": true,
+          "location": { "path": "src/components/inbox.tsx", "line": 14 }
+        },
+        {
+          "ownerId": "inbox-list",
+          "memberId": "row-a",
+          "levelId": "root",
+          "position": 2,
+          "complete": true,
+          "location": { "path": "src/components/inbox.tsx", "line": 9 }
+        },
+        {
+          "ownerId": "inbox-list",
+          "memberId": "row-b",
+          "levelId": "root",
+          "position": 2,
+          "complete": true,
+          "location": { "path": "src/components/inbox.tsx", "line": 21 }
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "mappingVersion": "set-position-witnesses-v1",
+        "diagnostics": [
+          {
+            "rule": "aria/posinset-unique",
+            "location": { "path": "src/components/inbox.tsx", "line": 14 },
+            "mapping": "mapped",
+            "findingType": "aria",
+            "wcag": ["1.3.1"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 },
+            "ownerId": "inbox-list",
+            "levelId": "root",
+            "position": 2,
+            "witnesses": [
+              {
+                "memberId": "row-a",
+                "location": { "path": "src/components/inbox.tsx", "line": 14 }
+              },
+              {
+                "memberId": "row-b",
+                "location": { "path": "src/components/inbox.tsx", "line": 21 }
+              }
+            ]
+          }
+        ],
+        "inconclusive": 0,
+        "incompleteSets": 0
+      }
+    },
+    {
+      "id": "incomplete-set-collision",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": {
+        "version": "set-position-witnesses-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/posinset-unique",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "rule": "aria/posinset-unique",
+      "members": [
+        {
+          "ownerId": null,
+          "memberId": "orphan-1",
+          "levelId": "root",
+          "position": 1,
+          "complete": false,
+          "location": { "path": "src/components/cards.tsx", "line": 4 }
+        },
+        {
+          "ownerId": "card-grid",
+          "memberId": "card-b",
+          "levelId": "root",
+          "position": 1,
+          "complete": false,
+          "location": { "path": "src/components/cards.tsx", "line": 19, "column": 3 }
+        },
+        {
+          "ownerId": "card-grid",
+          "memberId": "card-a",
+          "levelId": "root",
+          "position": 1,
+          "complete": false,
+          "location": { "path": "src/components/cards.tsx", "line": 11, "column": 3 }
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "mappingVersion": "set-position-witnesses-v1",
+        "diagnostics": [
+          {
+            "rule": "aria/posinset-unique",
+            "location": { "path": "src/components/cards.tsx", "line": 11, "column": 3 },
+            "mapping": "mapped",
+            "findingType": "aria",
+            "wcag": ["1.3.1"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 },
+            "ownerId": "card-grid",
+            "levelId": "root",
+            "position": 1,
+            "witnesses": [
+              {
+                "memberId": "card-a",
+                "location": { "path": "src/components/cards.tsx", "line": 11, "column": 3 }
+              },
+              {
+                "memberId": "card-b",
+                "location": { "path": "src/components/cards.tsx", "line": 19, "column": 3 }
+              }
+            ]
+          }
+        ],
+        "inconclusive": 1,
+        "incompleteSets": 1
+      }
+    },
+    {
+      "id": "unmapped-rule-collision",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": {
+        "version": "set-position-witnesses-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/posinset-unique",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "rule": "aria/posinset-duplicate",
+      "members": [
+        {
+          "ownerId": "select-menu",
+          "memberId": "opt-a",
+          "levelId": "root",
+          "position": 3,
+          "complete": true,
+          "location": { "path": "src/components/select.tsx", "line": 15 }
+        },
+        {
+          "ownerId": "select-menu",
+          "memberId": "opt-b",
+          "levelId": "root",
+          "position": 3,
+          "complete": true,
+          "location": { "path": "src/components/select.tsx", "line": 23 }
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "mappingVersion": "set-position-witnesses-v1",
+        "diagnostics": [
+          {
+            "rule": "aria/posinset-duplicate",
+            "location": { "path": "src/components/select.tsx", "line": 15 },
+            "mapping": "unmapped",
+            "wcag": [],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 },
+            "ownerId": "select-menu",
+            "levelId": "root",
+            "position": 3,
+            "witnesses": [
+              {
+                "memberId": "opt-a",
+                "location": { "path": "src/components/select.tsx", "line": 15 }
+              },
+              {
+                "memberId": "opt-b",
+                "location": { "path": "src/components/select.tsx", "line": 23 }
+              }
+            ]
+          }
+        ],
+        "inconclusive": 0,
+        "incompleteSets": 0
+      }
+    }
+  ]
+}
