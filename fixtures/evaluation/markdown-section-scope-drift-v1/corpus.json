@@ -1,0 +1,315 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "markdown-section-scope-drift-v1",
+  "scope": "Offline retained internal fragment links compared against caller supplied ordered heading inventories. External URLs and renderer execution are excluded.",
+  "cases": [
+    {
+      "id": "clean-heading-insertion",
+      "previous": {
+        "files": [
+          { "path": "docs/api.md", "anchors": ["api", "target"] },
+          { "path": "docs/ref.md", "anchors": [] }
+        ],
+        "headings": [
+          {
+            "headingId": "api",
+            "path": "docs/api.md",
+            "anchor": "api",
+            "level": 1,
+            "line": 1,
+            "sectionId": "api-v1"
+          },
+          {
+            "headingId": "target",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 2,
+            "line": 5
+          }
+        ]
+      },
+      "current": {
+        "files": [
+          { "path": "docs/api.md", "anchors": ["api", "extra", "target"] },
+          { "path": "docs/ref.md", "anchors": [] }
+        ],
+        "headings": [
+          {
+            "headingId": "api",
+            "path": "docs/api.md",
+            "anchor": "api",
+            "level": 1,
+            "line": 1,
+            "sectionId": "api-v1"
+          },
+          { "headingId": "extra", "path": "docs/api.md", "anchor": "extra", "level": 2, "line": 3 },
+          {
+            "headingId": "target",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 3,
+            "line": 8
+          }
+        ]
+      },
+      "links": [
+        {
+          "occurrenceId": "clean",
+          "sourcePath": "docs/ref.md",
+          "line": 4,
+          "destination": "api.md#target"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "moved-subsection",
+      "previous": {
+        "files": [
+          { "path": "docs/api.md", "anchors": ["api", "target"] },
+          { "path": "docs/ref.md", "anchors": [] }
+        ],
+        "headings": [
+          {
+            "headingId": "api",
+            "path": "docs/api.md",
+            "anchor": "api",
+            "level": 1,
+            "line": 1,
+            "sectionId": "api-v1"
+          },
+          {
+            "headingId": "target",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 2,
+            "line": 5
+          }
+        ]
+      },
+      "current": {
+        "files": [
+          { "path": "docs/api.md", "anchors": ["api", "v2", "target"] },
+          { "path": "docs/ref.md", "anchors": [] }
+        ],
+        "headings": [
+          {
+            "headingId": "api",
+            "path": "docs/api.md",
+            "anchor": "api",
+            "level": 1,
+            "line": 1,
+            "sectionId": "api-v1"
+          },
+          {
+            "headingId": "v2",
+            "path": "docs/api.md",
+            "anchor": "v2",
+            "level": 2,
+            "line": 4,
+            "sectionId": "api-v2"
+          },
+          {
+            "headingId": "target",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 3,
+            "line": 8
+          }
+        ]
+      },
+      "links": [
+        {
+          "occurrenceId": "moved",
+          "sourcePath": "docs/ref.md",
+          "line": 8,
+          "destination": "api.md#target"
+        }
+      ],
+      "expected": [
+        {
+          "status": "drift",
+          "occurrenceId": "moved",
+          "sourcePath": "docs/ref.md",
+          "sourceLine": 8,
+          "targetPath": "docs/api.md",
+          "targetAnchor": "target",
+          "previousTargetLine": 5,
+          "currentTargetLine": 8,
+          "previousSectionId": "api-v1",
+          "currentSectionId": "api-v2"
+        }
+      ]
+    },
+    {
+      "id": "repeated-heading-anchor",
+      "previous": {
+        "files": [
+          { "path": "docs/api.md", "anchors": ["target"] },
+          { "path": "docs/ref.md", "anchors": [] }
+        ],
+        "headings": [
+          {
+            "headingId": "first",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 1,
+            "line": 1,
+            "sectionId": "one"
+          },
+          {
+            "headingId": "second",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 1,
+            "line": 7,
+            "sectionId": "two"
+          }
+        ]
+      },
+      "current": {
+        "files": [
+          { "path": "docs/api.md", "anchors": ["target"] },
+          { "path": "docs/ref.md", "anchors": [] }
+        ],
+        "headings": [
+          {
+            "headingId": "first",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 1,
+            "line": 1,
+            "sectionId": "one"
+          },
+          {
+            "headingId": "second",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 1,
+            "line": 7,
+            "sectionId": "two"
+          }
+        ]
+      },
+      "links": [
+        {
+          "occurrenceId": "repeated",
+          "sourcePath": "docs/ref.md",
+          "line": 11,
+          "destination": "api.md#target"
+        }
+      ],
+      "expected": [
+        {
+          "status": "unknown",
+          "occurrenceId": "repeated",
+          "sourcePath": "docs/ref.md",
+          "sourceLine": 11,
+          "targetPath": "docs/api.md",
+          "targetAnchor": "target",
+          "reason": "ambiguous-target"
+        }
+      ]
+    },
+    {
+      "id": "relative-cross-document-clean",
+      "previous": {
+        "files": [
+          { "path": "docs/api.md", "anchors": ["target"] },
+          { "path": "docs/guides/ref.md", "anchors": [] }
+        ],
+        "headings": [
+          {
+            "headingId": "target",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 1,
+            "line": 9,
+            "sectionId": "stable-api"
+          }
+        ]
+      },
+      "current": {
+        "files": [
+          { "path": "docs/api.md", "anchors": ["target"] },
+          { "path": "docs/guides/ref.md", "anchors": [] }
+        ],
+        "headings": [
+          {
+            "headingId": "target",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 1,
+            "line": 12,
+            "sectionId": "stable-api"
+          }
+        ]
+      },
+      "links": [
+        {
+          "occurrenceId": "cross-doc",
+          "sourcePath": "docs/guides/ref.md",
+          "line": 2,
+          "destination": "../api.md#target"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "incomplete-heading-inventory",
+      "previousComplete": false,
+      "previous": {
+        "files": [
+          { "path": "docs/api.md", "anchors": ["target"] },
+          { "path": "docs/ref.md", "anchors": [] }
+        ],
+        "headings": [
+          {
+            "headingId": "target",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 1,
+            "line": 2,
+            "sectionId": "stable-api"
+          }
+        ]
+      },
+      "current": {
+        "files": [
+          { "path": "docs/api.md", "anchors": ["target"] },
+          { "path": "docs/ref.md", "anchors": [] }
+        ],
+        "headings": [
+          {
+            "headingId": "target",
+            "path": "docs/api.md",
+            "anchor": "target",
+            "level": 1,
+            "line": 2,
+            "sectionId": "stable-api"
+          }
+        ]
+      },
+      "links": [
+        {
+          "occurrenceId": "incomplete",
+          "sourcePath": "docs/ref.md",
+          "line": 6,
+          "destination": "api.md#target"
+        }
+      ],
+      "expected": [
+        {
+          "status": "unknown",
+          "occurrenceId": "incomplete",
+          "sourcePath": "docs/ref.md",
+          "sourceLine": 6,
+          "targetPath": "docs/api.md",
+          "targetAnchor": "target",
+          "reason": "incomplete-inventory"
+        }
+      ]
+    }
+  ],
+  "unknownLabels": ["repeated-heading-anchor", "incomplete-heading-inventory"]
+}
