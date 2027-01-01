@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "description": "Offline cache-read rate impact cases with independent labels and exact diagnostic witnesses.",
+  "cases": [
+    {
+      "id": "clean-priced-explicit-cache",
+      "label": "clean",
+      "rates": [
+        {
+          "model": "m",
+          "revision": "r1",
+          "currency": "USD",
+          "tokensPerRate": "7",
+          "inputMinor": "11",
+          "cacheReadMinor": "2",
+          "outputMinor": "5"
+        }
+      ],
+      "projections": [
+        {
+          "id": "clean",
+          "model": "m",
+          "revision": "r1",
+          "before": { "input": "100", "cachedInput": "10", "output": "20" },
+          "after": { "input": "100", "cachedInput": "30", "output": "20" }
+        }
+      ],
+      "witness": null
+    },
+    {
+      "id": "defect-missing-cache-price",
+      "label": "defect",
+      "rates": [
+        {
+          "model": "m",
+          "revision": "r1",
+          "currency": "USD",
+          "tokensPerRate": "7",
+          "inputMinor": "11",
+          "outputMinor": "5"
+        }
+      ],
+      "projections": [
+        {
+          "id": "missing-cache",
+          "model": "m",
+          "revision": "r1",
+          "before": { "input": "10", "cachedInput": "0", "output": "0" },
+          "after": { "input": "10", "cachedInput": "2", "output": "0" }
+        }
+      ],
+      "witness": "missing-cache:missing-cache-price"
+    },
+    {
+      "id": "defect-revision-mismatch",
+      "label": "defect",
+      "rates": [
+        {
+          "model": "m",
+          "revision": "r2",
+          "currency": "USD",
+          "tokensPerRate": "7",
+          "inputMinor": "11",
+          "cacheReadMinor": "2",
+          "outputMinor": "5"
+        }
+      ],
+      "projections": [
+        {
+          "id": "wrong-revision",
+          "model": "m",
+          "revision": "r1",
+          "before": { "input": "10", "cachedInput": "1", "output": "0" },
+          "after": { "input": "10", "cachedInput": "2", "output": "0" }
+        }
+      ],
+      "witness": "wrong-revision:revision-mismatch"
+    },
+    {
+      "id": "unknown-no-prices",
+      "label": "unknown",
+      "rates": [],
+      "projections": [
+        {
+          "id": "unknown",
+          "model": "m",
+          "revision": "r1",
+          "before": { "input": "0", "cachedInput": "0", "output": "0" },
+          "after": { "input": "0", "cachedInput": "0", "output": "0" }
+        }
+      ],
+      "witness": "unknown:missing-price"
+    }
+  ]
+}
