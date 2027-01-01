@@ -1,0 +1,377 @@
+{
+  "version": 1,
+  "revisions": {
+    "original": {
+      "openapi": "3.0.3",
+      "info": { "title": "Parcel service", "version": "1.0.0" },
+      "paths": {
+        "/parcels": {
+          "post": {
+            "requestBody": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "code": { "type": "string" },
+                      "zone": { "type": "string", "pattern": "^[A-Z]+$" }
+                    }
+                  }
+                }
+              }
+            },
+            "responses": {
+              "201": {
+                "description": "Created",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "code": { "type": "string", "pattern": "^P[0-9]+$" },
+                        "zone": { "type": "string", "pattern": "^[A-Z]+$" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "put": {
+            "requestBody": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": { "code": { "type": "string", "pattern": "^[0-9]+$" } }
+                  }
+                }
+              }
+            },
+            "responses": {
+              "200": {
+                "description": "Updated",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "code": { "type": "string", "pattern": "^[0-9]+$" } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "edited": {
+      "openapi": "3.0.3",
+      "info": { "title": "Parcel service", "version": "1.0.0" },
+      "paths": {
+        "/parcels": {
+          "post": {
+            "requestBody": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "code": { "type": "string", "pattern": "^P[0-9]+$" },
+                      "zone": { "type": "string", "pattern": "^[A-Z]+$" }
+                    }
+                  }
+                }
+              }
+            },
+            "responses": {
+              "201": {
+                "description": "Created",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "code": { "type": "string" },
+                        "zone": { "type": "string", "pattern": "^[A-Z]+$" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "put": {
+            "requestBody": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": { "code": { "type": "string", "pattern": "^[0-9]+$" } }
+                  }
+                }
+              }
+            },
+            "responses": {
+              "200": {
+                "description": "Updated",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "code": { "type": "string", "pattern": "^[0-9]+$" } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "replaced": {
+      "openapi": "3.0.3",
+      "info": { "title": "Parcel service", "version": "1.0.0" },
+      "paths": {
+        "/parcels": {
+          "post": {
+            "requestBody": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "code": { "type": "string", "pattern": "^P[0-9]+$" },
+                      "zone": { "type": "string", "pattern": "^[A-Z]{2}$" }
+                    }
+                  }
+                }
+              }
+            },
+            "responses": {
+              "201": {
+                "description": "Created",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "code": { "type": "string" },
+                        "zone": { "type": "string", "pattern": "^[A-Z]{2}$" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "put": {
+            "requestBody": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": { "code": { "type": "string", "pattern": "[unclosed" } }
+                  }
+                }
+              }
+            },
+            "responses": {
+              "200": {
+                "description": "Updated",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "code": { "type": "string", "pattern": "[unclosed" } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "empty": {
+      "openapi": "3.0.3",
+      "info": { "title": "Parcel service", "version": "1.0.0" },
+      "paths": {
+        "/parcels": {
+          "post": {
+            "requestBody": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "code": { "type": "string", "pattern": "" },
+                      "zone": { "type": "string", "pattern": "^[A-Z]+$" }
+                    }
+                  }
+                }
+              }
+            },
+            "responses": {
+              "201": {
+                "description": "Created",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "code": { "type": "string", "pattern": "" },
+                        "zone": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "put": {
+            "requestBody": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": { "code": { "type": "string", "pattern": "^[0-9]+$" } }
+                  }
+                }
+              }
+            },
+            "responses": {
+              "200": {
+                "description": "Updated",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "code": { "type": "string", "pattern": "^[0-9]+$" } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "restrict-request-lose-response",
+      "before": "original",
+      "after": "edited",
+      "expected": {
+        "request": [
+          {
+            "code": "new-request-string-pattern",
+            "path": "/parcels",
+            "method": "post",
+            "mediaType": "application/json",
+            "property": "code",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "response": [
+          {
+            "code": "removed-response-pattern",
+            "path": "/parcels",
+            "method": "post",
+            "status": "201",
+            "mediaType": "application/json",
+            "property": "code",
+            "beforePattern": "^P[0-9]+$",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reverse-both-edits",
+      "before": "edited",
+      "after": "original",
+      "expected": { "request": [], "response": [] }
+    },
+    {
+      "id": "replace-pattern-text",
+      "before": "edited",
+      "after": "replaced",
+      "expected": {
+        "request": [
+          {
+            "code": "changed-request-string-pattern",
+            "path": "/parcels",
+            "method": "put",
+            "mediaType": "application/json",
+            "property": "code",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "changed-request-string-pattern",
+            "path": "/parcels",
+            "method": "post",
+            "mediaType": "application/json",
+            "property": "zone",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "response": [
+          {
+            "code": "changed-response-pattern",
+            "path": "/parcels",
+            "method": "put",
+            "status": "200",
+            "mediaType": "application/json",
+            "property": "code",
+            "beforePattern": "^[0-9]+$",
+            "afterPattern": "[unclosed",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "changed-response-pattern",
+            "path": "/parcels",
+            "method": "post",
+            "status": "201",
+            "mediaType": "application/json",
+            "property": "zone",
+            "beforePattern": "^[A-Z]+$",
+            "afterPattern": "^[A-Z]{2}$",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty-declarations",
+      "before": "original",
+      "after": "empty",
+      "expected": { "request": [], "response": "inconclusive" }
+    },
+    {
+      "id": "restrict-empty-request",
+      "before": "empty",
+      "after": "edited",
+      "expected": {
+        "request": [
+          {
+            "code": "new-request-string-pattern",
+            "path": "/parcels",
+            "method": "post",
+            "mediaType": "application/json",
+            "property": "code",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "response": "inconclusive"
+      }
+    },
+    {
+      "id": "unchanged",
+      "before": "original",
+      "after": "original",
+      "expected": { "request": [], "response": [] }
+    }
+  ]
+}
