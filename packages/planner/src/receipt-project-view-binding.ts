@@ -39,8 +39,19 @@ function sameBinding(a: ReceiptBinding | undefined, b: ReceiptBinding): boolean 
   );
 }
 
+function valid(value: unknown): value is string {
+  return (
+    typeof value === 'string' && value.length > 0 && value.length <= 256 && value.trim() === value
+  );
+}
+
 function validText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.trim() === value;
+}
+
+function list(value: unknown, max: number): asserts value is readonly unknown[] {
+  if (!Array.isArray(value) || value.length > max || Array.from(value).some((v) => v === undefined))
+    throw new Error('invalid or oversized list');
 }
 
 function oneUrl(values: readonly string[], message: string): string {
@@ -55,28 +66,50 @@ export function renderReceiptProjectViewBindingComment(
 ): string {
   if (
     !input ||
-    !validText(input.expectedProjectId) ||
-    !validText(input.approvedFirstViewName) ||
+    !valid(input.expectedProjectId) ||
+    !valid(input.approvedFirstViewName) ||
     !input.approvedBinding ||
     !sameBinding(input.binding, input.approvedBinding)
   )
     throw new Error('approved receipt binding mismatch');
 
   const { inventory } = input;
-  if (
-    !inventory ||
-    inventory.complete !== true ||
-    inventory.projectId !== input.expectedProjectId ||
-    !Array.isArray(inventory.views)
-  )
+  if (!inventory || inventory.complete !== true || inventory.projectId !== input.expectedProjectId)
     throw new Error('incomplete or mismatched Project inventory');
 
-  const matchingViews = inventory.views.filter(
-    (view) => view?.name === input.approvedFirstViewName,
-  );
-  if (matchingViews.length !== 1 || !validText(matchingViews[0]?.id))
-    throw new Error('approved first view is absent or ambiguous');
-  const viewId = matchingViews[0]!.id;
+  list(inventory.fields, 500);
+  list(inventory.views, 500);
+
+  const ids = new Set<string>([inventory.projectId]);
+  const addId = (id: unknown) => {
+    if (!valid(id) || ids.has(id)) throw new Error('invalid or duplicate inventory ID');
+    ids.add(id);
+  };
+  const observedFields = new Set<string>();
+  for (const field of inventory.fields) {
+    if (!field || !valid(field.name) || !valid(field.type) || observedFields.has(field.name))
+      throw new Error('invalid or duplicate inventory field');
+    addId(field.id);
+    list(field.options, 500);
+    const optionNames = new Set<string>();
+    for (const option of field.options) {
+      if (!option || !valid(option.name) || optionNames.has(option.name))
+        throw new Error('invalid or duplicate inventory option');
+      addId(option.id);
+      optionNames.add(option.name);
+    }
+    observedFields.add(field.name);
+  }
+  const views = new Map<string, string>();
+  for (const view of inventory.views) {
+    if (!view || !valid(view.name) || views.has(view.name))
+      throw new Error('invalid or duplicate inventory view');
+    addId(view.id);
+    views.set(view.name, view.id);
+  }
+
+  const viewId = views.get(input.approvedFirstViewName);
+  if (!viewId) throw new Error('approved first view is absent or ambiguous');
 
   if (!Array.isArray(input.projectReadbacks) || !input.projectReadbacks.length)
     throw new Error('missing Project URL readback');
