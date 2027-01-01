@@ -1,0 +1,279 @@
+{
+  "version": 1,
+  "revisions": {
+    "policyBundle": "license-bundle",
+    "policyBundleRevision": "r1",
+    "standard": "license-standard",
+    "standardRevision": "r1"
+  },
+  "policyProvenance": {
+    "origin": "executed",
+    "tool": "opa",
+    "version": "0.70.0",
+    "independentlyAttributed": true
+  },
+  "cases": [
+    {
+      "id": "seeded-version-isolated-conflict",
+      "label": "defect",
+      "reviewedPackages": [
+        { "name": "widget", "version": "1.0.0" },
+        { "name": "widget", "version": "2.0.0" },
+        { "name": "widget-plus", "version": "1.0.0" }
+      ],
+      "outcomes": [
+        {
+          "packageName": "widget",
+          "packageVersion": "1.0.0",
+          "ruleId": "license.allow",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "widget",
+          "packageVersion": "1.0.0",
+          "ruleId": "license.allow",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "widget",
+          "packageVersion": "1.0.0",
+          "ruleId": "license.allow",
+          "outcome": "unmatched"
+        },
+        {
+          "packageName": "widget",
+          "packageVersion": "1.0.0",
+          "ruleId": "license.allow",
+          "outcome": "undefined"
+        },
+        {
+          "packageName": "widget",
+          "packageVersion": "1.0.0",
+          "ruleId": "license.notice",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "widget",
+          "packageVersion": "1.0.0",
+          "ruleId": "license.notice",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "widget",
+          "packageVersion": "2.0.0",
+          "ruleId": "license.allow",
+          "outcome": "unmatched"
+        },
+        {
+          "packageName": "widget-plus",
+          "packageVersion": "1.0.0",
+          "ruleId": "license.allow",
+          "outcome": "unmatched"
+        },
+        {
+          "packageName": "widget",
+          "packageVersion": "1.0.0",
+          "ruleId": "license.allow-extra",
+          "outcome": "matched"
+        }
+      ],
+      "expected": {
+        "analyzerVersion": "1.0.0",
+        "scan": {
+          "evidenceLevel": "static_tool",
+          "provenance": { "origin": "executed", "tool": "scancode-toolkit", "version": "32.2.1" }
+        },
+        "policy": {
+          "revisions": {
+            "policyBundle": "license-bundle",
+            "policyBundleRevision": "r1",
+            "standard": "license-standard",
+            "standardRevision": "r1"
+          },
+          "provenance": {
+            "origin": "executed",
+            "tool": "opa",
+            "version": "0.70.0",
+            "independentlyAttributed": true
+          },
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        "conflicts": [
+          {
+            "packageName": "widget",
+            "packageVersion": "1.0.0",
+            "controlId": "LIC-1",
+            "ruleId": "license.allow",
+            "revisions": {
+              "policyBundle": "license-bundle",
+              "policyBundleRevision": "r1",
+              "standard": "license-standard",
+              "standardRevision": "r1"
+            },
+            "matchedCount": 2,
+            "unmatchedCount": 1,
+            "unknownCount": 1
+          }
+        ],
+        "unmappedOutcomes": [
+          {
+            "packageName": "widget",
+            "packageVersion": "1.0.0",
+            "ruleId": "license.allow-extra",
+            "outcome": "matched",
+            "occurrenceCount": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-consistent-repeats-and-unknown",
+      "label": "clean",
+      "reviewedPackages": [
+        { "name": "library", "version": "3.1.0" },
+        { "name": "utility", "version": "1.2.0" }
+      ],
+      "outcomes": [
+        {
+          "packageName": "library",
+          "packageVersion": "3.1.0",
+          "ruleId": "license.allow",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "library",
+          "packageVersion": "3.1.0",
+          "ruleId": "license.allow",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "library",
+          "packageVersion": "3.1.0",
+          "ruleId": "license.notice",
+          "outcome": "undefined"
+        },
+        {
+          "packageName": "utility",
+          "packageVersion": "1.2.0",
+          "ruleId": "license.allow",
+          "outcome": "unmatched"
+        },
+        {
+          "packageName": "library",
+          "packageVersion": "3.1.0",
+          "ruleId": "license.unknown",
+          "outcome": "unmatched"
+        }
+      ],
+      "expected": {
+        "analyzerVersion": "1.0.0",
+        "scan": {
+          "evidenceLevel": "static_tool",
+          "provenance": { "origin": "executed", "tool": "scancode-toolkit", "version": "32.2.1" }
+        },
+        "policy": {
+          "revisions": {
+            "policyBundle": "license-bundle",
+            "policyBundleRevision": "r1",
+            "standard": "license-standard",
+            "standardRevision": "r1"
+          },
+          "provenance": {
+            "origin": "executed",
+            "tool": "opa",
+            "version": "0.70.0",
+            "independentlyAttributed": true
+          },
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        "conflicts": [],
+        "unmappedOutcomes": [
+          {
+            "packageName": "library",
+            "packageVersion": "3.1.0",
+            "ruleId": "license.unknown",
+            "outcome": "unmatched",
+            "occurrenceCount": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "seeded-second-conflict-clean-neighbor",
+      "label": "defect",
+      "reviewedPackages": [
+        { "name": "adapter", "version": "4.0.0" },
+        { "name": "adapter", "version": "4.1.0" }
+      ],
+      "outcomes": [
+        {
+          "packageName": "adapter",
+          "packageVersion": "4.0.0",
+          "ruleId": "license.notice",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "adapter",
+          "packageVersion": "4.0.0",
+          "ruleId": "license.notice",
+          "outcome": "unmatched"
+        },
+        {
+          "packageName": "adapter",
+          "packageVersion": "4.1.0",
+          "ruleId": "license.notice",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "adapter",
+          "packageVersion": "4.1.0",
+          "ruleId": "license.notice",
+          "outcome": "matched"
+        }
+      ],
+      "expected": {
+        "analyzerVersion": "1.0.0",
+        "scan": {
+          "evidenceLevel": "static_tool",
+          "provenance": { "origin": "executed", "tool": "scancode-toolkit", "version": "32.2.1" }
+        },
+        "policy": {
+          "revisions": {
+            "policyBundle": "license-bundle",
+            "policyBundleRevision": "r1",
+            "standard": "license-standard",
+            "standardRevision": "r1"
+          },
+          "provenance": {
+            "origin": "executed",
+            "tool": "opa",
+            "version": "0.70.0",
+            "independentlyAttributed": true
+          },
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        "conflicts": [
+          {
+            "packageName": "adapter",
+            "packageVersion": "4.0.0",
+            "controlId": "LIC-2",
+            "ruleId": "license.notice",
+            "revisions": {
+              "policyBundle": "license-bundle",
+              "policyBundleRevision": "r1",
+              "standard": "license-standard",
+              "standardRevision": "r1"
+            },
+            "matchedCount": 1,
+            "unmatchedCount": 1,
+            "unknownCount": 0
+          }
+        ],
+        "unmappedOutcomes": []
+      }
+    }
+  ]
+}
