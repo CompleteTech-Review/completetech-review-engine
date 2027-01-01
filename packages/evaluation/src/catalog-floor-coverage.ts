@@ -81,6 +81,20 @@ function validCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0;
 }
 
+// Interpret a caller-supplied target by its shortest decimal representation, including exponents.
+function decimalRatio(value: number): [bigint, bigint] {
+  const [mantissa, exponent = '0'] = value.toString().split('e');
+  const [whole, fraction = ''] = mantissa!.split('.');
+  const digits = BigInt(whole! + fraction);
+  const scale = fraction.length - Number(exponent);
+  return scale >= 0 ? [digits, 10n ** BigInt(scale)] : [digits * 10n ** BigInt(-scale), 1n];
+}
+
+function meetsTarget(numerator: number, denominator: number, target: number): boolean {
+  const [targetNumerator, targetDenominator] = decimalRatio(target);
+  return BigInt(numerator) * targetDenominator >= targetNumerator * BigInt(denominator);
+}
+
 /** Summarize caller-supplied floors and counts against the canonical catalog, without enabling a gate. */
 export function reportCatalogFloorCoverage(
   floors: readonly CatalogFloor[],
@@ -181,8 +195,16 @@ export function reportCatalogFloorCoverage(
         minimumRecall: floor.minimumRecall,
       };
 
-    const meetsPrecision = precision >= floor.minimumPrecision;
-    const meetsRecall = recall >= floor.minimumRecall;
+    const meetsPrecision = meetsTarget(
+      measurement.truePositives,
+      precisionDenominator,
+      floor.minimumPrecision,
+    );
+    const meetsRecall = meetsTarget(
+      measurement.truePositives,
+      recallDenominator,
+      floor.minimumRecall,
+    );
     return {
       agentKey: key,
       floorRevision: floor.floorRevision,

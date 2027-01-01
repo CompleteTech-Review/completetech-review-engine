@@ -4,7 +4,10 @@
 definitions and measured TP, FP and FN counts against the canonical
 `AGENT_CATALOG`. It returns one row per catalog key in catalog order. Precision
 is TP/(TP+FP), and recall is TP/(TP+FN); both denominators must be positive.
-Targets are inclusive, so a score exactly on both targets is a success.
+Targets are inclusive and compared exactly against their shortest decimal
+representation, so a score exactly on both targets is a success even when
+floating point division would round the displayed ratio. Display ratios remain
+ordinary JavaScript numbers.
 
 Each floor carries its own `floorRevision`, `corpusRevision` and
 `specialistRevision`. A measurement carries the corpus and specialist revisions
