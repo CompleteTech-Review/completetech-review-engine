@@ -11,10 +11,15 @@ Diagnostics identify a field with `path`, an array of field-name segments.
 This keeps a literal name such as `a.b` distinct from nested fields `a` then
 `b`. A required field removed from the new contract is reported once at its
 own path, and its descendants are not traversed. Required-to-optional changes
-and primitive-to-primitive type changes are reported. Reordering declarations
-does not change results; diagnostics are sorted by event and path segments.
-The original contract versions are returned as `beforeVersion` and
-`afterVersion`.
+and primitive-to-primitive type changes are reported. A field that changes
+between a primitive and an object produces `changed-container-type` at that
+field's exact segment path, including both declared types and both source
+contract versions. Its children are not compared, avoiding removal diagnostics
+caused only by the container replacement. A required-to-optional diagnostic
+can still accompany a container change. Reordering declarations does not
+change results; diagnostics are sorted by event and path segments. The original
+contract versions are returned as `beforeVersion` and `afterVersion` and are
+also attached to container-change diagnostics.
 
 ## Input bounds
 
