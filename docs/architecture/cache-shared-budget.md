@@ -1,0 +1,7 @@
+# Offline shared cache budget review
+
+`reviewCacheSharedBudget` compares caller-normalized cache memberships grouped by environment and caller-declared pool identity. Each pool supplies its complete member list and an explicit byte budget; every member has a resource identity, a source location and a maximum in bytes. Known values must be nonnegative safe integers. `unset` and `unknown` limits do not count as zero. The sum is compared with the pool budget, with equality reported as exact and a larger sum reported as overcommitted. Reusing a resource assignment in one environment is reported as a duplicate, and missing member limits make membership incomplete. A total that is unknown or exceeds safe integer arithmetic is not compared.
+
+Inputs are bounded to 1,000 pools, 1,000 members per pool, 128 characters per identity, 1,024 characters per source file, and safe integer byte values and line numbers. The helper retains all member source locations and returns deterministic pool and member ordering. It consumes normalized input only: it does not parse configuration files or authenticate pool membership, source coordinates, declared limits or budgets.
+
+Results carry the `model_inferred` evidence ceiling. They describe configured capacity only; they do not forecast utilization, choose eviction behavior, inspect live metrics, establish that a tool ran, or prove that configured limits are enforced.
