@@ -1,0 +1,440 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "near-empty-groups",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "catalog",
+              "siteIdentity": "products",
+              "functionName": "loadCatalog",
+              "file": "src/catalog.ts",
+              "line": 18,
+              "batchSize": 10,
+              "partitions": [20]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "catalog",
+              "siteIdentity": "products",
+              "functionName": "loadCatalog",
+              "file": "src/catalog/items.ts",
+              "line": 31,
+              "batchSize": 10,
+              "partitions": [1, 1, 1, 1, 16]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "partition-batch-calls-increased",
+            "functionIdentity": "catalog",
+            "siteIdentity": "products",
+            "functionName": "loadCatalog",
+            "before": {
+              "file": "src/catalog.ts",
+              "line": 18,
+              "totalItems": 20,
+              "calls": 2
+            },
+            "after": {
+              "file": "src/catalog/items.ts",
+              "line": 31,
+              "totalItems": 20,
+              "calls": 6
+            },
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "two-split-sites",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "billing",
+              "siteIdentity": "taxes",
+              "functionName": "loadInvoice",
+              "file": "src/invoice.ts",
+              "line": 44,
+              "batchSize": 5,
+              "partitions": [15, 5]
+            },
+            {
+              "functionIdentity": "billing",
+              "siteIdentity": "items",
+              "functionName": "loadInvoice",
+              "file": "src/invoice.ts",
+              "line": 28,
+              "batchSize": 8,
+              "partitions": [24]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "billing",
+              "siteIdentity": "items",
+              "functionName": "loadInvoice",
+              "file": "src/billing/invoice.ts",
+              "line": 39,
+              "batchSize": 8,
+              "partitions": [8, 9, 7, 0]
+            },
+            {
+              "functionIdentity": "billing",
+              "siteIdentity": "taxes",
+              "functionName": "loadInvoice",
+              "file": "src/billing/invoice.ts",
+              "line": 52,
+              "batchSize": 5,
+              "partitions": [6, 6, 6, 2]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "partition-batch-calls-increased",
+            "functionIdentity": "billing",
+            "siteIdentity": "items",
+            "functionName": "loadInvoice",
+            "before": {
+              "file": "src/invoice.ts",
+              "line": 28,
+              "totalItems": 24,
+              "calls": 3
+            },
+            "after": {
+              "file": "src/billing/invoice.ts",
+              "line": 39,
+              "totalItems": 24,
+              "calls": 4
+            },
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "code": "partition-batch-calls-increased",
+            "functionIdentity": "billing",
+            "siteIdentity": "taxes",
+            "functionName": "loadInvoice",
+            "before": {
+              "file": "src/invoice.ts",
+              "line": 44,
+              "totalItems": 20,
+              "calls": 4
+            },
+            "after": {
+              "file": "src/billing/invoice.ts",
+              "line": 52,
+              "totalItems": 20,
+              "calls": 7
+            },
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unchanged-pr-total",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "open-orders",
+              "siteIdentity": "lookup",
+              "functionName": "loadOrders",
+              "file": "src/open.ts",
+              "line": 11,
+              "batchSize": 6,
+              "partitions": [12]
+            },
+            {
+              "functionIdentity": "past-orders",
+              "siteIdentity": "lookup",
+              "functionName": "loadOrders",
+              "file": "src/history.ts",
+              "line": 34,
+              "batchSize": 6,
+              "partitions": [6, 6, 6]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "past-orders",
+              "siteIdentity": "lookup",
+              "functionName": "loadOrders",
+              "file": "src/history.ts",
+              "line": 30,
+              "batchSize": 9,
+              "partitions": [18]
+            },
+            {
+              "functionIdentity": "open-orders",
+              "siteIdentity": "lookup",
+              "functionName": "loadOrders",
+              "file": "src/open.ts",
+              "line": 19,
+              "batchSize": 6,
+              "partitions": [1, 11]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "partition-batch-calls-increased",
+            "functionIdentity": "open-orders",
+            "siteIdentity": "lookup",
+            "functionName": "loadOrders",
+            "before": {
+              "file": "src/open.ts",
+              "line": 11,
+              "totalItems": 12,
+              "calls": 2
+            },
+            "after": {
+              "file": "src/open.ts",
+              "line": 19,
+              "totalItems": 12,
+              "calls": 3
+            },
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "exact-multiples",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "stock",
+              "siteIdentity": "units",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 23,
+              "batchSize": 10,
+              "partitions": [30]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "stock",
+              "siteIdentity": "units",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 28,
+              "batchSize": 10,
+              "partitions": [0, 20, 10]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "larger-batch-offsets-split",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "shipping",
+              "siteIdentity": "rates",
+              "functionName": "loadRates",
+              "file": "src/shipping.ts",
+              "line": 14,
+              "batchSize": 6,
+              "partitions": [24]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "shipping",
+              "siteIdentity": "rates",
+              "functionName": "loadRates",
+              "file": "src/shipping.ts",
+              "line": 17,
+              "batchSize": 10,
+              "partitions": [9, 8, 7]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unchanged-site-calls",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "customers",
+              "siteIdentity": "names",
+              "functionName": "loadNames",
+              "file": "src/customers.ts",
+              "line": 25,
+              "batchSize": 10,
+              "partitions": [17]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "customers",
+              "siteIdentity": "names",
+              "functionName": "loadNames",
+              "file": "src/customers.ts",
+              "line": 27,
+              "batchSize": 10,
+              "partitions": [8, 9]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unequal-demand",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "catalog",
+              "siteIdentity": "products",
+              "functionName": "loadCatalog",
+              "file": "src/catalog.ts",
+              "line": 18,
+              "batchSize": 10,
+              "partitions": [20]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "catalog",
+              "siteIdentity": "products",
+              "functionName": "loadCatalog",
+              "file": "src/catalog/items.ts",
+              "line": 31,
+              "batchSize": 10,
+              "partitions": [1, 20]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-partition",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "catalog",
+              "siteIdentity": "products",
+              "functionName": "loadCatalog",
+              "file": "src/catalog.ts",
+              "line": 18,
+              "batchSize": 10,
+              "partitions": [20]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "catalog",
+              "siteIdentity": "products",
+              "functionName": "loadCatalog",
+              "file": "src/catalog/items.ts",
+              "line": 31,
+              "batchSize": 10,
+              "partitions": [1, 19, null]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      }
+    }
+  ]
+}
