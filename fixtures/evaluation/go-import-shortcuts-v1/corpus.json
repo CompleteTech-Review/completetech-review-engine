@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "profile": {
+    "targetOS": "linux",
+    "architecture": "amd64",
+    "buildTags": [],
+    "importScope": "production"
+  },
+  "cases": [
+    {
+      "id": "new-direct-bypass",
+      "kind": "defect",
+      "base": {
+        "inventory": {
+          "complete": true,
+          "packages": [
+            { "importPath": "example/app", "imports": ["example/service"] },
+            { "importPath": "example/service", "imports": ["example/client"] },
+            { "importPath": "example/client", "imports": [] }
+          ]
+        },
+        "inScope": ["example/app", "example/service", "example/client"],
+        "externalDependencies": []
+      },
+      "head": {
+        "inventory": {
+          "complete": true,
+          "packages": [
+            { "importPath": "example/app", "imports": ["example/client", "example/service"] },
+            { "importPath": "example/service", "imports": ["example/client"] },
+            { "importPath": "example/client", "imports": [] }
+          ]
+        },
+        "inScope": ["example/app", "example/service", "example/client"],
+        "externalDependencies": []
+      },
+      "expected": {
+        "status": "complete",
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "profile": {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": [],
+          "importScope": "production"
+        },
+        "shortenings": [
+          {
+            "edge": { "from": "example/app", "to": "example/client" },
+            "priorWitness": ["example/app", "example/service", "example/client"],
+            "hopCount": 2,
+            "intermediates": ["example/service"]
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "id": "diamond-equal-shortest-routes",
+      "kind": "defect",
+      "base": {
+        "inventory": {
+          "complete": true,
+          "packages": [
+            { "importPath": "example/app", "imports": ["example/left", "example/right"] },
+            { "importPath": "example/left", "imports": ["example/store"] },
+            { "importPath": "example/right", "imports": ["example/store"] },
+            { "importPath": "example/store", "imports": [] }
+          ]
+        },
+        "inScope": ["example/app", "example/left", "example/right", "example/store"],
+        "externalDependencies": []
+      },
+      "head": {
+        "inventory": {
+          "complete": true,
+          "packages": [
+            {
+              "importPath": "example/app",
+              "imports": ["example/store", "example/right", "example/left"]
+            },
+            { "importPath": "example/left", "imports": ["example/store"] },
+            { "importPath": "example/right", "imports": ["example/store"] },
+            { "importPath": "example/store", "imports": [] }
+          ]
+        },
+        "inScope": ["example/app", "example/left", "example/right", "example/store"],
+        "externalDependencies": []
+      },
+      "expected": {
+        "status": "complete",
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "profile": {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": [],
+          "importScope": "production"
+        },
+        "shortenings": [
+          {
+            "edge": { "from": "example/app", "to": "example/store" },
+            "priorWitness": ["example/app", "example/left", "example/store"],
+            "hopCount": 2,
+            "intermediates": ["example/left"]
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "id": "new-reachability-is-not-shortening",
+      "kind": "clean",
+      "base": {
+        "inventory": {
+          "complete": true,
+          "packages": [
+            { "importPath": "example/app", "imports": [] },
+            { "importPath": "example/new", "imports": [] }
+          ]
+        },
+        "inScope": ["example/app", "example/new"],
+        "externalDependencies": []
+      },
+      "head": {
+        "inventory": {
+          "complete": true,
+          "packages": [
+            { "importPath": "example/app", "imports": ["example/new"] },
+            { "importPath": "example/new", "imports": [] }
+          ]
+        },
+        "inScope": ["example/app", "example/new"],
+        "externalDependencies": []
+      },
+      "expected": {
+        "status": "complete",
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "profile": {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": [],
+          "importScope": "production"
+        },
+        "shortenings": [],
+        "truncated": false
+      }
+    },
+    {
+      "id": "unchanged-distance-with-equal-alternatives",
+      "kind": "clean",
+      "base": {
+        "inventory": {
+          "complete": true,
+          "packages": [
+            {
+              "importPath": "example/app",
+              "imports": ["example/left", "example/right", "example/store"]
+            },
+            { "importPath": "example/left", "imports": ["example/store"] },
+            { "importPath": "example/right", "imports": ["example/store"] },
+            { "importPath": "example/store", "imports": [] }
+          ]
+        },
+        "inScope": ["example/app", "example/left", "example/right", "example/store"],
+        "externalDependencies": []
+      },
+      "head": {
+        "inventory": {
+          "complete": true,
+          "packages": [
+            {
+              "importPath": "example/app",
+              "imports": ["example/store", "example/right", "example/left"]
+            },
+            { "importPath": "example/left", "imports": ["example/store"] },
+            { "importPath": "example/right", "imports": ["example/store"] },
+            { "importPath": "example/store", "imports": [] }
+          ]
+        },
+        "inScope": ["example/app", "example/left", "example/right", "example/store"],
+        "externalDependencies": []
+      },
+      "expected": {
+        "status": "complete",
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "profile": {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": [],
+          "importScope": "production"
+        },
+        "shortenings": [],
+        "truncated": false
+      }
+    }
+  ]
+}
