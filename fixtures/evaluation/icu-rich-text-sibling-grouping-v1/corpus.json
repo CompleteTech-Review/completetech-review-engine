@@ -1,0 +1,952 @@
+{
+  "version": 1,
+  "evidenceLevel": "static_tool",
+  "description": "Synthetic offline structural observations for ICU rich text sibling grouping. Contains no translated text or HTML. External completetech-review-evals floors remain open.",
+  "cases": [
+    {
+      "id": "seeded-merge-two-links",
+      "category": "seeded",
+      "description": "Two separate link siblings each holding one argument merged into one link holding both and an empty sibling.",
+      "input": {
+        "source": [
+          {
+            "messageId": "docs-links",
+            "location": { "file": "en.json", "line": 10, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "location": { "file": "en.json", "line": 10, "column": 4 },
+                "children": [{ "kind": "argument", "name": "first" }]
+              },
+              {
+                "kind": "tag",
+                "id": "link",
+                "location": { "file": "en.json", "line": 10, "column": 20 },
+                "children": [{ "kind": "argument", "name": "second" }]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "docs-links",
+            "location": { "file": "fr.json", "line": 12, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "location": { "file": "fr.json", "line": 12, "column": 4 },
+                "children": [
+                  { "kind": "argument", "name": "first" },
+                  { "kind": "argument", "name": "second" }
+                ]
+              },
+              {
+                "kind": "tag",
+                "id": "link",
+                "location": { "file": "fr.json", "line": 12, "column": 30 },
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "docs-links",
+          "selectorPath": [],
+          "outcome": "mismatch"
+        }
+      ]
+    },
+    {
+      "id": "seeded-split-into-two-links",
+      "category": "seeded",
+      "description": "One link holding two arguments and an empty sibling split into two links each holding one argument.",
+      "input": {
+        "source": [
+          {
+            "messageId": "split-links",
+            "location": { "file": "en.json", "line": 14, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [
+                  { "kind": "argument", "name": "first" },
+                  { "kind": "argument", "name": "second" }
+                ]
+              },
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": []
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "split-links",
+            "location": { "file": "de.json", "line": 14, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "first" }]
+              },
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "second" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "split-links",
+          "selectorPath": [],
+          "outcome": "mismatch"
+        }
+      ]
+    },
+    {
+      "id": "seeded-repeated-identical-arg-merge",
+      "category": "seeded",
+      "description": "Repeated identical argument redistributed from one per sibling link into two in one link and zero in the other.",
+      "input": {
+        "source": [
+          {
+            "messageId": "repeat-arg",
+            "location": { "file": "en.json", "line": 20, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "count" }]
+              },
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "count" }]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "repeat-arg",
+            "location": { "file": "es.json", "line": 20, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [
+                  { "kind": "argument", "name": "count" },
+                  { "kind": "argument", "name": "count" }
+                ]
+              },
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "repeat-arg",
+          "selectorPath": [],
+          "outcome": "mismatch"
+        }
+      ]
+    },
+    {
+      "id": "seeded-nested-branch-merge-clean-sibling",
+      "category": "seeded",
+      "description": "Nested select and plural branches where one branch merges repeated links and another branch stays clean.",
+      "input": {
+        "source": [
+          {
+            "messageId": "nested-items",
+            "location": { "file": "en.json", "line": 30, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "select",
+                "name": "role",
+                "branches": [
+                  {
+                    "selector": "admin",
+                    "children": [
+                      {
+                        "kind": "plural",
+                        "name": "count",
+                        "branches": [
+                          {
+                            "selector": "one",
+                            "children": [
+                              {
+                                "kind": "tag",
+                                "id": "link",
+                                "children": [{ "kind": "argument", "name": "name" }]
+                              },
+                              {
+                                "kind": "tag",
+                                "id": "link",
+                                "children": [{ "kind": "argument", "name": "item" }]
+                              }
+                            ]
+                          },
+                          {
+                            "selector": "other",
+                            "children": [
+                              {
+                                "kind": "tag",
+                                "id": "link",
+                                "children": [{ "kind": "argument", "name": "name" }]
+                              },
+                              {
+                                "kind": "tag",
+                                "id": "link",
+                                "children": [{ "kind": "argument", "name": "item" }]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "nested-items",
+            "location": { "file": "fr.json", "line": 30, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "select",
+                "name": "role",
+                "branches": [
+                  {
+                    "selector": "admin",
+                    "children": [
+                      {
+                        "kind": "plural",
+                        "name": "count",
+                        "branches": [
+                          {
+                            "selector": "one",
+                            "children": [
+                              {
+                                "kind": "tag",
+                                "id": "link",
+                                "children": [{ "kind": "argument", "name": "item" }]
+                              },
+                              {
+                                "kind": "tag",
+                                "id": "link",
+                                "children": [{ "kind": "argument", "name": "name" }]
+                              }
+                            ]
+                          },
+                          {
+                            "selector": "other",
+                            "children": [
+                              {
+                                "kind": "tag",
+                                "id": "link",
+                                "children": [
+                                  { "kind": "argument", "name": "name" },
+                                  { "kind": "argument", "name": "item" }
+                                ]
+                              },
+                              {
+                                "kind": "tag",
+                                "id": "link",
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "nested-items",
+          "selectorPath": ["select:role=admin", "plural:count=one"],
+          "outcome": "clean"
+        },
+        {
+          "messageId": "nested-items",
+          "selectorPath": ["select:role=admin", "plural:count=other"],
+          "outcome": "mismatch"
+        }
+      ]
+    },
+    {
+      "id": "seeded-inside-unique-parent-tag",
+      "category": "seeded",
+      "description": "Repeated sibling links merged inside a single unambiguous outer parent tag.",
+      "input": {
+        "source": [
+          {
+            "messageId": "outer-merge",
+            "location": { "file": "en.json", "line": 40, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "outer",
+                "children": [
+                  {
+                    "kind": "tag",
+                    "id": "link",
+                    "children": [{ "kind": "argument", "name": "a" }]
+                  },
+                  {
+                    "kind": "tag",
+                    "id": "link",
+                    "children": [{ "kind": "argument", "name": "b" }]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "outer-merge",
+            "location": { "file": "it.json", "line": 40, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "outer",
+                "children": [
+                  {
+                    "kind": "tag",
+                    "id": "link",
+                    "children": [
+                      { "kind": "argument", "name": "a" },
+                      { "kind": "argument", "name": "b" }
+                    ]
+                  },
+                  {
+                    "kind": "tag",
+                    "id": "link",
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "outer-merge",
+          "selectorPath": [],
+          "outcome": "mismatch"
+        }
+      ]
+    },
+    {
+      "id": "seeded-selector-inside-unique-parent",
+      "category": "seeded",
+      "description": "Repeated sibling em tags merged inside a plural branch enclosed by a unique link parent.",
+      "input": {
+        "source": [
+          {
+            "messageId": "parent-selector-merge",
+            "location": { "file": "en.json", "line": 45, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [
+                  {
+                    "kind": "plural",
+                    "name": "n",
+                    "branches": [
+                      {
+                        "selector": "one",
+                        "children": [
+                          {
+                            "kind": "tag",
+                            "id": "em",
+                            "children": [{ "kind": "argument", "name": "a" }]
+                          },
+                          {
+                            "kind": "tag",
+                            "id": "em",
+                            "children": [{ "kind": "argument", "name": "b" }]
+                          }
+                        ]
+                      },
+                      {
+                        "selector": "other",
+                        "children": [
+                          {
+                            "kind": "tag",
+                            "id": "em",
+                            "children": [{ "kind": "argument", "name": "a" }]
+                          },
+                          {
+                            "kind": "tag",
+                            "id": "em",
+                            "children": [{ "kind": "argument", "name": "b" }]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "parent-selector-merge",
+            "location": { "file": "pt.json", "line": 45, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [
+                  {
+                    "kind": "plural",
+                    "name": "n",
+                    "branches": [
+                      {
+                        "selector": "one",
+                        "children": [
+                          {
+                            "kind": "tag",
+                            "id": "em",
+                            "children": [
+                              { "kind": "argument", "name": "a" },
+                              { "kind": "argument", "name": "b" }
+                            ]
+                          },
+                          {
+                            "kind": "tag",
+                            "id": "em",
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "selector": "other",
+                        "children": [
+                          {
+                            "kind": "tag",
+                            "id": "em",
+                            "children": [{ "kind": "argument", "name": "b" }]
+                          },
+                          {
+                            "kind": "tag",
+                            "id": "em",
+                            "children": [{ "kind": "argument", "name": "a" }]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "parent-selector-merge",
+          "selectorPath": ["plural:n=one"],
+          "outcome": "mismatch"
+        },
+        {
+          "messageId": "parent-selector-merge",
+          "selectorPath": ["plural:n=other"],
+          "outcome": "clean"
+        }
+      ]
+    },
+    {
+      "id": "clean-swapped-intact-links",
+      "category": "clean",
+      "description": "Two intact sibling links swapped in order without changing either link's argument signature.",
+      "input": {
+        "source": [
+          {
+            "messageId": "swapped-links",
+            "location": { "file": "en.json", "line": 50, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "first" }]
+              },
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "second" }]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "swapped-links",
+            "location": { "file": "ja.json", "line": 50, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "second" }]
+              },
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "first" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "swapped-links",
+          "selectorPath": [],
+          "outcome": "clean"
+        }
+      ]
+    },
+    {
+      "id": "clean-reordered-args-within-link",
+      "category": "clean",
+      "description": "Arguments reordered inside one link while preserving the multiset of sibling signatures.",
+      "input": {
+        "source": [
+          {
+            "messageId": "reordered-inner",
+            "location": { "file": "en.json", "line": 55, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [
+                  { "kind": "argument", "name": "a" },
+                  { "kind": "argument", "name": "b" }
+                ]
+              },
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "c" }]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "reordered-inner",
+            "location": { "file": "ko.json", "line": 55, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "c" }]
+              },
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [
+                  { "kind": "argument", "name": "b" },
+                  { "kind": "argument", "name": "a" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "reordered-inner",
+          "selectorPath": [],
+          "outcome": "clean"
+        }
+      ]
+    },
+    {
+      "id": "clean-distinct-sibling-tags",
+      "category": "clean",
+      "description": "Unique sibling tags with different identifiers each keeping their own arguments.",
+      "input": {
+        "source": [
+          {
+            "messageId": "distinct-tags",
+            "location": { "file": "en.json", "line": 60, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "firstLink",
+                "children": [{ "kind": "argument", "name": "a" }]
+              },
+              {
+                "kind": "tag",
+                "id": "secondLink",
+                "children": [{ "kind": "argument", "name": "b" }]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "distinct-tags",
+            "location": { "file": "nl.json", "line": 60, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "secondLink",
+                "children": [{ "kind": "argument", "name": "b" }]
+              },
+              {
+                "kind": "tag",
+                "id": "firstLink",
+                "children": [{ "kind": "argument", "name": "a" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "distinct-tags",
+          "selectorPath": [],
+          "outcome": "clean"
+        }
+      ]
+    },
+    {
+      "id": "inconclusive-ambiguous-parent",
+      "category": "inconclusive",
+      "description": "Repeated sibling card tags contain nested link tags, making parent identity ambiguous.",
+      "input": {
+        "source": [
+          {
+            "messageId": "ambiguous-cards",
+            "location": { "file": "en.json", "line": 70, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "card",
+                "children": [
+                  {
+                    "kind": "tag",
+                    "id": "link",
+                    "children": [{ "kind": "argument", "name": "a" }]
+                  }
+                ]
+              },
+              {
+                "kind": "tag",
+                "id": "card",
+                "children": [
+                  {
+                    "kind": "tag",
+                    "id": "link",
+                    "children": [{ "kind": "argument", "name": "b" }]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "ambiguous-cards",
+            "location": { "file": "fr.json", "line": 70, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "card",
+                "children": [
+                  {
+                    "kind": "tag",
+                    "id": "link",
+                    "children": [
+                      { "kind": "argument", "name": "a" },
+                      { "kind": "argument", "name": "b" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "tag",
+                "id": "card",
+                "children": [
+                  {
+                    "kind": "tag",
+                    "id": "link",
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "ambiguous-cards",
+          "selectorPath": [],
+          "outcome": "inconclusive"
+        }
+      ]
+    },
+    {
+      "id": "inconclusive-unavailable-target",
+      "category": "inconclusive",
+      "description": "Target parse coverage is unavailable.",
+      "input": {
+        "source": [
+          {
+            "messageId": "unavailable-msg",
+            "location": { "file": "en.json", "line": 80, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "a" }]
+              },
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "b" }]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "unavailable-msg",
+            "location": { "file": "fr.json", "line": 80, "column": 2 },
+            "status": "unavailable"
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "unavailable-msg",
+          "selectorPath": [],
+          "outcome": "inconclusive"
+        }
+      ]
+    },
+    {
+      "id": "inconclusive-unmatched-branch",
+      "category": "inconclusive",
+      "description": "Target introduces an unmatched plural branch while another matched branch has a clean swap.",
+      "input": {
+        "source": [
+          {
+            "messageId": "unmatched-plural",
+            "location": { "file": "en.json", "line": 90, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "plural",
+                "name": "count",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "children": [
+                      {
+                        "kind": "tag",
+                        "id": "link",
+                        "children": [{ "kind": "argument", "name": "a" }]
+                      },
+                      {
+                        "kind": "tag",
+                        "id": "link",
+                        "children": [{ "kind": "argument", "name": "b" }]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "unmatched-plural",
+            "location": { "file": "pl.json", "line": 90, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "plural",
+                "name": "count",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "children": [
+                      {
+                        "kind": "tag",
+                        "id": "link",
+                        "children": [{ "kind": "argument", "name": "b" }]
+                      },
+                      {
+                        "kind": "tag",
+                        "id": "link",
+                        "children": [{ "kind": "argument", "name": "a" }]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "few",
+                    "children": [
+                      {
+                        "kind": "tag",
+                        "id": "link",
+                        "children": [{ "kind": "argument", "name": "a" }]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "unmatched-plural",
+          "selectorPath": ["plural:count"],
+          "outcome": "inconclusive"
+        },
+        {
+          "messageId": "unmatched-plural",
+          "selectorPath": ["plural:count=one"],
+          "outcome": "clean"
+        }
+      ]
+    },
+    {
+      "id": "inconclusive-ambiguous-selector",
+      "category": "inconclusive",
+      "description": "Repeated selector nodes with the same kind and name in one scope make branch pairing ambiguous.",
+      "input": {
+        "source": [
+          {
+            "messageId": "dup-selector",
+            "location": { "file": "en.json", "line": 100, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "select",
+                "name": "kind",
+                "branches": [{ "selector": "a", "children": [] }]
+              },
+              {
+                "kind": "select",
+                "name": "kind",
+                "branches": [{ "selector": "b", "children": [] }]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "dup-selector",
+            "location": { "file": "fr.json", "line": 100, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "select",
+                "name": "kind",
+                "branches": [{ "selector": "b", "children": [] }]
+              },
+              {
+                "kind": "select",
+                "name": "kind",
+                "branches": [{ "selector": "a", "children": [] }]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedLabels": [
+        {
+          "messageId": "dup-selector",
+          "selectorPath": ["select:kind"],
+          "outcome": "inconclusive"
+        }
+      ]
+    },
+    {
+      "id": "inconclusive-missing-message",
+      "category": "inconclusive",
+      "description": "Message exists in source but is missing from target inventory.",
+      "input": {
+        "source": [
+          {
+            "messageId": "missing-target",
+            "location": { "file": "en.json", "line": 110, "column": 2 },
+            "status": "parsed",
+            "nodes": [
+              {
+                "kind": "tag",
+                "id": "link",
+                "children": [{ "kind": "argument", "name": "a" }]
+              }
+            ]
+          }
+        ],
+        "target": []
+      },
+      "expectedLabels": [
+        {
+          "messageId": "missing-target",
+          "selectorPath": [],
+          "outcome": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
