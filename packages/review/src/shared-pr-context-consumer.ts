@@ -145,25 +145,19 @@ export async function consumeSharedPrContext(
   requirementsLoader?: TrustedSharedContextRequirementsLoader,
 ) {
   signal?.throwIfAborted();
-  const admitted = await reader.read(
-    {
-      tenantId: request.tenantId,
-      runId: request.runId,
-      expectedHeadSha: request.expectedHeadSha,
-    },
-    signal,
-  );
+  const { tenantId, runId, expectedHeadSha, budgetBytes } = request;
+  const admitted = await reader.read({ tenantId, runId, expectedHeadSha }, signal);
   signal?.throwIfAborted();
   if (
-    admitted.binding.tenantId !== request.tenantId ||
-    admitted.binding.runId !== request.runId ||
-    admitted.binding.headSha !== request.expectedHeadSha
+    admitted.binding.tenantId !== tenantId ||
+    admitted.binding.runId !== runId ||
+    admitted.binding.headSha !== expectedHeadSha
   )
     throw new Error('Shared context run binding rejected');
   const { binding, capture } = admitted;
   const artifact = await resolveSharedPrContextArtifact(
     repository,
-    { binding, budgetBytes: request.budgetBytes },
+    { binding, budgetBytes },
     async () => {
       signal?.throwIfAborted();
       const document = JSON.parse(capture.document) as {
