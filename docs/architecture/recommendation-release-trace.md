@@ -1,0 +1,9 @@
+# Recommendation release trace
+
+`buildRecommendationReleaseTrace` builds a read-only release index on top of `buildRecommendationHierarchyBinding`. It validates the versioned draft selection before reporting, so stale digests or versions fail without returning a partial trace.
+
+The index groups accepted recommendation tasks by the supplied milestone keys (never by milestone titles, so distinct release keys with equal titles remain separate groups). Supplied releases with no matching accepted tasks stay present with an empty `entries` list. Each entry records the accepted `recommendationId`, `requirementKey`, coverage `taskKey`, hierarchy `issueKey`, the exact `milestoneIssueKey` and `milestoneLevel` naming the milestone, and whether the association is `direct` (on the task issue itself) or `ancestor` (on an enclosing feature, epic, or Program issue). Repeated milestones attached at multiple levels along the parent chain remain distinct entries; no inheritance is invented when a task or its ancestors carry no milestone.
+
+Tasks linked to accepted recommendations with no milestone on their parent chain are reported separately under `unreleasedTasks` with their full task-to-Program parent chain. Uncovered accepted decisions remain visible under `uncoveredDecisions`. Unticked proposals stay outside the accepted index, and `programIssueKey` preserves the scope issue as the Program root.
+
+Output ordering is deterministic across input reordering: releases follow milestone key order, entries sort by recommendation, requirement, task, issue, and parent-chain distance (direct before ancestor), and unreleased tasks sort by recommendation, requirement, task, and issue. The helper does not choose releases, create issues, persist state, mutate inputs, or change coverage rules. Live confirmation of decided releases and any GitHub issue or milestone writes remain for planner integration and its owner.
