@@ -63,10 +63,10 @@ function sameBinding(a: ReceiptBinding, b: ReceiptBinding): boolean {
 export async function decidePlannerApproval(
   input: PlannerApprovalInput,
 ): Promise<PlannerApprovalDecision> {
-  const actorId = validText(input?.actorId) ? input.actorId : '';
+  const actorValue = input?.actorId;
+  const actorId = validText(actorValue) ? actorValue : '';
   const requested = input?.requestedBinding;
   const current = input?.currentBinding;
-  const permission = input?.permission;
   const requestedSnapshot = requested
     ? Object.freeze({
         repository: requested.repository,
@@ -75,41 +75,57 @@ export async function decidePlannerApproval(
         digest: requested.digest,
       })
     : null;
+  const currentSnapshot = current
+    ? Object.freeze({
+        repository: current.repository,
+        session: current.session,
+        version: current.version,
+        digest: current.digest,
+      })
+    : null;
+  const permission = input?.permission;
+  const permissionStatus = permission?.status;
+  const permissionActorId = permissionStatus === 'available' ? permission.actorId : null;
+  const permissionRepository = permissionStatus === 'available' ? permission.repository : null;
+  const permissionValue = permissionStatus === 'available' ? permission.permission : null;
+  const permissionObservedAtMs = permissionStatus === 'available' ? permission.observedAtMs : null;
+  const validObservedAt =
+    typeof permissionObservedAtMs === 'number' &&
+    Number.isSafeInteger(permissionObservedAtMs) &&
+    permissionObservedAtMs >= 0;
   const permissionAvailable =
-    permission?.status === 'available' &&
-    validText(permission.actorId) &&
-    permission.actorId === actorId &&
-    validText(permission.repository) &&
+    permissionStatus === 'available' &&
+    validText(permissionActorId) &&
+    permissionActorId === actorId &&
+    validText(permissionRepository) &&
     requestedSnapshot !== null &&
     validBinding(requestedSnapshot) &&
-    permission.repository === requestedSnapshot.repository &&
-    Number.isSafeInteger(permission.observedAtMs) &&
-    permission.observedAtMs >= 0 &&
-    isLiveWritePermission(permission.permission);
+    permissionRepository === requestedSnapshot.repository &&
+    validObservedAt &&
+    isLiveWritePermission(permissionValue);
   const bindingMatches =
     requestedSnapshot !== null &&
     validBinding(requestedSnapshot) &&
-    validBinding(current) &&
-    sameBinding(requestedSnapshot, current);
+    currentSnapshot !== null &&
+    validBinding(currentSnapshot) &&
+    sameBinding(requestedSnapshot, currentSnapshot);
   const outcome = actorId && bindingMatches && permissionAvailable ? 'approved' : 'denied';
   const snapshot = Object.freeze({
-    status: permission?.status === 'available' ? ('available' as const) : ('unavailable' as const),
+    status: permissionStatus === 'available' ? ('available' as const) : ('unavailable' as const),
     actorId:
-      permission?.status === 'available' && validText(permission.actorId)
-        ? permission.actorId
-        : null,
+      permissionStatus === 'available' && validText(permissionActorId) ? permissionActorId : null,
     repository:
-      permission?.status === 'available' && validText(permission.repository)
-        ? permission.repository
+      permissionStatus === 'available' && validText(permissionRepository)
+        ? permissionRepository
         : null,
     permission:
-      permission?.status === 'available' && typeof permission.permission === 'string'
-        ? permission.permission
+      permissionStatus === 'available' &&
+      typeof permissionValue === 'string' &&
+      permissionValue.length <= 256
+        ? permissionValue
         : null,
     observedAtMs:
-      permission?.status === 'available' && Number.isSafeInteger(permission.observedAtMs)
-        ? permission.observedAtMs
-        : null,
+      permissionStatus === 'available' && validObservedAt ? permissionObservedAtMs : null,
   });
   const auditRecord: PlannerApprovalAuditRecord = Object.freeze({
     actorId: actorId || 'unknown',
