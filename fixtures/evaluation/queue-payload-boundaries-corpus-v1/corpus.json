@@ -1,0 +1,464 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "converted-equality",
+      "classification": "clean",
+      "input": {
+        "headSha": "1111111111111111111111111111111111111111",
+        "producer": {
+          "revision": "orders-v1",
+          "location": { "file": "orders/publish.ts", "line": 37 },
+          "maximum": { "value": 1, "unit": "MiB" },
+          "representation": "json"
+        },
+        "queues": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "location": { "file": "config/queues.yaml", "line": 12 },
+            "maximum": { "value": 1024, "unit": "KiB" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v1"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "consumer": { "group": "fulfillment", "name": "dispatch" },
+            "location": { "file": "config/consumers.yaml", "line": 24 },
+            "maximum": { "value": 1048576, "unit": "bytes" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v1"
+          }
+        ]
+      },
+      "expectedObservations": []
+    },
+    {
+      "id": "broker-one-byte-over",
+      "classification": "regression",
+      "input": {
+        "headSha": "2222222222222222222222222222222222222222",
+        "producer": {
+          "revision": "orders-v2",
+          "location": { "file": "orders/publish.ts", "line": 37 },
+          "maximum": { "value": 1, "unit": "MiB" },
+          "representation": "json"
+        },
+        "queues": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "location": { "file": "config/queues.yaml", "line": 12 },
+            "maximum": { "value": 1048575, "unit": "bytes" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v2"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "consumer": { "group": "fulfillment", "name": "dispatch" },
+            "location": { "file": "config/consumers.yaml", "line": 24 },
+            "maximum": { "value": 1048576, "unit": "bytes" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v2"
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "producerFile": "orders/publish.ts",
+          "producerLine": 37,
+          "evidenceLevel": "model_inferred",
+          "stage": "queue",
+          "queue": { "scope": "east", "name": "orders" },
+          "file": "config/queues.yaml",
+          "line": 12,
+          "revision": "orders-v2",
+          "headSha": "2222222222222222222222222222222222222222",
+          "code": "producer-size-exceeds-limit",
+          "explanation": "The caller supplied producer maximum plus known encoding overhead exceeds this downstream declared maximum.",
+          "producerMaximum": { "value": 1, "unit": "MiB" },
+          "maximum": { "value": 1048575, "unit": "bytes" }
+        }
+      ]
+    },
+    {
+      "id": "consumer-one-byte-over",
+      "classification": "regression",
+      "input": {
+        "headSha": "3333333333333333333333333333333333333333",
+        "producer": {
+          "revision": "orders-v3",
+          "location": { "file": "orders/publish.ts", "line": 37 },
+          "maximum": { "value": 1, "unit": "MiB" },
+          "representation": "json"
+        },
+        "queues": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "location": { "file": "config/queues.yaml", "line": 12 },
+            "maximum": { "value": 1024, "unit": "KiB" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v3"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "consumer": { "group": "fulfillment", "name": "dispatch" },
+            "location": { "file": "config/consumers.yaml", "line": 24 },
+            "maximum": { "value": 1048575, "unit": "bytes" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v3"
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "producerFile": "orders/publish.ts",
+          "producerLine": 37,
+          "evidenceLevel": "model_inferred",
+          "stage": "consumer",
+          "queue": { "scope": "east", "name": "orders" },
+          "consumer": { "group": "fulfillment", "name": "dispatch" },
+          "file": "config/consumers.yaml",
+          "line": 24,
+          "revision": "orders-v3",
+          "headSha": "3333333333333333333333333333333333333333",
+          "code": "producer-size-exceeds-limit",
+          "explanation": "The caller supplied producer maximum plus known encoding overhead exceeds this downstream declared maximum.",
+          "producerMaximum": { "value": 1, "unit": "MiB" },
+          "maximum": { "value": 1048575, "unit": "bytes" }
+        }
+      ]
+    },
+    {
+      "id": "overhead-equality",
+      "classification": "clean",
+      "input": {
+        "headSha": "4444444444444444444444444444444444444444",
+        "producer": {
+          "revision": "orders-v4",
+          "location": { "file": "orders/publish.ts", "line": 37 },
+          "maximum": { "value": 1023, "unit": "KiB" },
+          "representation": "json"
+        },
+        "queues": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "location": { "file": "config/queues.yaml", "line": 12 },
+            "maximum": { "value": 1, "unit": "MiB" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 1, "unit": "KiB" },
+            "revision": "orders-v4"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "consumer": { "group": "fulfillment", "name": "dispatch" },
+            "location": { "file": "config/consumers.yaml", "line": 24 },
+            "maximum": { "value": 1048576, "unit": "bytes" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 1024, "unit": "bytes" },
+            "revision": "orders-v4"
+          }
+        ]
+      },
+      "expectedObservations": []
+    },
+    {
+      "id": "independent-consumers",
+      "classification": "regression",
+      "input": {
+        "headSha": "5555555555555555555555555555555555555555",
+        "producer": {
+          "revision": "orders-v5",
+          "location": { "file": "orders/publish.ts", "line": 37 },
+          "maximum": { "value": 1023, "unit": "KiB" },
+          "representation": "json"
+        },
+        "queues": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "location": { "file": "config/queues.yaml", "line": 12 },
+            "maximum": { "value": 1, "unit": "MiB" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 1, "unit": "KiB" },
+            "revision": "orders-v5"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "consumer": { "group": "fulfillment", "name": "dispatch" },
+            "location": { "file": "config/consumers.yaml", "line": 24 },
+            "maximum": { "value": 1, "unit": "MiB" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 1025, "unit": "bytes" },
+            "revision": "orders-v5"
+          },
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "consumer": { "group": "fulfillment", "name": "pack" },
+            "location": { "file": "config/consumers.yaml", "line": 33 },
+            "maximum": { "value": 1, "unit": "MiB" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 1024, "unit": "bytes" },
+            "revision": "orders-v5"
+          },
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "consumer": { "group": "analytics", "name": "dispatch" },
+            "location": { "file": "config/consumers.yaml", "line": 44 },
+            "maximum": { "value": 1023, "unit": "KiB" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 1, "unit": "bytes" },
+            "revision": "orders-v5"
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "producerFile": "orders/publish.ts",
+          "producerLine": 37,
+          "evidenceLevel": "model_inferred",
+          "stage": "consumer",
+          "queue": { "scope": "east", "name": "orders" },
+          "consumer": { "group": "analytics", "name": "dispatch" },
+          "file": "config/consumers.yaml",
+          "line": 44,
+          "revision": "orders-v5",
+          "headSha": "5555555555555555555555555555555555555555",
+          "code": "producer-size-exceeds-limit",
+          "explanation": "The caller supplied producer maximum plus known encoding overhead exceeds this downstream declared maximum.",
+          "producerMaximum": { "value": 1023, "unit": "KiB" },
+          "maximum": { "value": 1023, "unit": "KiB" }
+        },
+        {
+          "producerFile": "orders/publish.ts",
+          "producerLine": 37,
+          "evidenceLevel": "model_inferred",
+          "stage": "consumer",
+          "queue": { "scope": "east", "name": "orders" },
+          "consumer": { "group": "fulfillment", "name": "dispatch" },
+          "file": "config/consumers.yaml",
+          "line": 24,
+          "revision": "orders-v5",
+          "headSha": "5555555555555555555555555555555555555555",
+          "code": "producer-size-exceeds-limit",
+          "explanation": "The caller supplied producer maximum plus known encoding overhead exceeds this downstream declared maximum.",
+          "producerMaximum": { "value": 1023, "unit": "KiB" },
+          "maximum": { "value": 1, "unit": "MiB" }
+        }
+      ]
+    },
+    {
+      "id": "same-name-other-scope",
+      "classification": "regression",
+      "input": {
+        "headSha": "6666666666666666666666666666666666666666",
+        "producer": {
+          "revision": "orders-v6",
+          "location": { "file": "orders/publish.ts", "line": 37 },
+          "maximum": { "value": 1024, "unit": "KiB" },
+          "representation": "json"
+        },
+        "queues": [
+          {
+            "queue": { "scope": "west", "name": "orders" },
+            "location": { "file": "config/queues.yaml", "line": 18 },
+            "maximum": { "value": 1048575, "unit": "bytes" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v6"
+          },
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "location": { "file": "config/queues.yaml", "line": 12 },
+            "maximum": { "value": 1, "unit": "MiB" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v6"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": { "scope": "west", "name": "orders" },
+            "consumer": { "group": "fulfillment", "name": "dispatch" },
+            "location": { "file": "config/consumers.yaml", "line": 30 },
+            "maximum": { "value": 1, "unit": "MiB" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 1, "unit": "bytes" },
+            "revision": "orders-v6"
+          },
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "consumer": { "group": "fulfillment", "name": "dispatch" },
+            "location": { "file": "config/consumers.yaml", "line": 24 },
+            "maximum": { "value": 2, "unit": "MiB" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v6"
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "producerFile": "orders/publish.ts",
+          "producerLine": 37,
+          "evidenceLevel": "model_inferred",
+          "stage": "queue",
+          "queue": { "scope": "west", "name": "orders" },
+          "file": "config/queues.yaml",
+          "line": 18,
+          "revision": "orders-v6",
+          "headSha": "6666666666666666666666666666666666666666",
+          "code": "producer-size-exceeds-limit",
+          "explanation": "The caller supplied producer maximum plus known encoding overhead exceeds this downstream declared maximum.",
+          "producerMaximum": { "value": 1024, "unit": "KiB" },
+          "maximum": { "value": 1048575, "unit": "bytes" }
+        },
+        {
+          "producerFile": "orders/publish.ts",
+          "producerLine": 37,
+          "evidenceLevel": "model_inferred",
+          "stage": "consumer",
+          "queue": { "scope": "west", "name": "orders" },
+          "consumer": { "group": "fulfillment", "name": "dispatch" },
+          "file": "config/consumers.yaml",
+          "line": 30,
+          "revision": "orders-v6",
+          "headSha": "6666666666666666666666666666666666666666",
+          "code": "producer-size-exceeds-limit",
+          "explanation": "The caller supplied producer maximum plus known encoding overhead exceeds this downstream declared maximum.",
+          "producerMaximum": { "value": 1024, "unit": "KiB" },
+          "maximum": { "value": 1, "unit": "MiB" }
+        }
+      ]
+    },
+    {
+      "id": "different-representation",
+      "classification": "uncertain",
+      "input": {
+        "headSha": "7777777777777777777777777777777777777777",
+        "producer": {
+          "revision": "orders-v7",
+          "location": { "file": "orders/publish.ts", "line": 37 },
+          "maximum": { "value": 1, "unit": "MiB" },
+          "representation": "json"
+        },
+        "queues": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "location": { "file": "config/queues.yaml", "line": 12 },
+            "maximum": { "value": 2, "unit": "MiB" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v7"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "consumer": { "group": "fulfillment", "name": "dispatch" },
+            "location": { "file": "config/consumers.yaml", "line": 24 },
+            "maximum": { "value": 1048575, "unit": "bytes" },
+            "representation": "protobuf",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v7"
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "producerFile": "orders/publish.ts",
+          "producerLine": 37,
+          "evidenceLevel": "model_inferred",
+          "stage": "consumer",
+          "queue": { "scope": "east", "name": "orders" },
+          "consumer": { "group": "fulfillment", "name": "dispatch" },
+          "file": "config/consumers.yaml",
+          "line": 24,
+          "revision": "orders-v7",
+          "headSha": "7777777777777777777777777777777777777777",
+          "code": "unresolved",
+          "explanation": "Declared size compatibility is unresolved because a required setting, encoding overhead, or payload representation is unknown or differs.",
+          "reason": "different-representation"
+        }
+      ]
+    },
+    {
+      "id": "unknown-declarations",
+      "classification": "uncertain",
+      "input": {
+        "headSha": "8888888888888888888888888888888888888888",
+        "producer": {
+          "revision": "orders-v8",
+          "location": { "file": "orders/publish.ts", "line": 37 },
+          "maximum": { "value": 1, "unit": "MiB" },
+          "representation": "json"
+        },
+        "queues": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "location": { "file": "config/queues.yaml", "line": 12 },
+            "maximum": { "kind": "unknown" },
+            "representation": "json",
+            "overhead": { "kind": "known", "value": 0, "unit": "bytes" },
+            "revision": "orders-v8"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": { "scope": "east", "name": "orders" },
+            "consumer": { "group": "fulfillment", "name": "dispatch" },
+            "location": { "file": "config/consumers.yaml", "line": 24 },
+            "maximum": { "value": 512, "unit": "KiB" },
+            "representation": "json",
+            "overhead": { "kind": "unknown" },
+            "revision": "orders-v8"
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "producerFile": "orders/publish.ts",
+          "producerLine": 37,
+          "evidenceLevel": "model_inferred",
+          "stage": "queue",
+          "queue": { "scope": "east", "name": "orders" },
+          "file": "config/queues.yaml",
+          "line": 12,
+          "revision": "orders-v8",
+          "headSha": "8888888888888888888888888888888888888888",
+          "code": "unresolved",
+          "explanation": "Declared size compatibility is unresolved because a required setting, encoding overhead, or payload representation is unknown or differs.",
+          "reason": "unknown-setting"
+        },
+        {
+          "producerFile": "orders/publish.ts",
+          "producerLine": 37,
+          "evidenceLevel": "model_inferred",
+          "stage": "consumer",
+          "queue": { "scope": "east", "name": "orders" },
+          "consumer": { "group": "fulfillment", "name": "dispatch" },
+          "file": "config/consumers.yaml",
+          "line": 24,
+          "revision": "orders-v8",
+          "headSha": "8888888888888888888888888888888888888888",
+          "code": "unresolved",
+          "explanation": "Declared size compatibility is unresolved because a required setting, encoding overhead, or payload representation is unknown or differs.",
+          "reason": "unknown-overhead"
+        }
+      ]
+    }
+  ]
+}
