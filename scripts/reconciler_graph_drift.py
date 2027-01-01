@@ -42,10 +42,30 @@ def _expected_repository(manifest: dict[str, Any], capture: dict[str, Any]) -> s
     return None
 
 
-def _page_has_next(info: Any) -> bool:
+def _page_has_next(info: Any, label: str) -> bool:
+    """Validate supported page-info spellings and return their continuation state."""
     if not isinstance(info, dict):
+        raise ValueError(f"{label} must be an object")
+    values = [info[key] for key in ("hasNextPage", "has_next_page") if key in info]
+    if any(type(value) is not bool for value in values):
+        raise ValueError(f"{label} has-next markers must be booleans")
+    if len(values) == 2 and values[0] != values[1]:
+        raise ValueError(f"{label} has contradictory has-next markers")
+    return any(values)
+
+
+def _optional_page_has_next(record: dict[str, Any], field: str, label: str) -> bool:
+    if field not in record:
         return False
-    return info.get("hasNextPage") is True or info.get("has_next_page") is True
+    return _page_has_next(record[field], label)
+
+
+def _optional_complete(record: dict[str, Any], field: str, label: str) -> bool | None:
+    if field not in record or record[field] is None:
+        return None
+    if type(record[field]) is not bool:
+        raise ValueError(f"{label} must be a boolean")
+    return record[field]
 
 
 def _validate_manifest(
@@ -175,7 +195,11 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
                 "key": None,
             }
         )
-    if _page_has_next(capture.get("page_info")) or _page_has_next(capture.get("pagination")):
+    inventory_has_next = _optional_page_has_next(capture, "page_info", "capture page_info")
+    inventory_has_next = _optional_page_has_next(
+        capture, "pagination", "capture pagination"
+    ) or inventory_has_next
+    if inventory_has_next:
         capture_incomplete = True
         incomplete_reads.append(
             {
@@ -381,18 +405,22 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
 
         # Hierarchy (parent)
         parent_complete = True
+        parent_marker = _optional_complete(
+            issue, "parent_complete", f"issue #{number}: parent_complete"
+        )
+        parent_has_next = _optional_page_has_next(
+            issue, "parent_page_info", f"issue #{number}: parent_page_info"
+        )
         if "parent" not in issue:
             parent_complete = False
             incomplete_reads.append(
                 {"scope": "parent", "reason": "field_omitted", "issue": number, "key": key}
             )
-        elif issue.get("parent_complete") is False or _page_has_next(issue.get("parent_page_info")):
+        elif parent_marker is False or parent_has_next:
             parent_complete = False
             incomplete_reads.append(
                 {"scope": "parent", "reason": "incomplete_read", "issue": number, "key": key}
             )
-        elif issue.get("parent_complete") is not None and type(issue.get("parent_complete")) is not bool:
-            raise ValueError(f"issue #{number}: parent_complete must be a boolean")
         parent_complete_for_key[key] = parent_complete
 
         if "parent" in issue and issue["parent"] is not None:
@@ -402,6 +430,14 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
 
         # Dependencies (blocked_by)
         blocked_complete = True
+        blocked_marker = _optional_complete(
+            issue, "blocked_by_complete", f"issue #{number}: blocked_by_complete"
+        )
+        blocked_has_next = _optional_page_has_next(
+            issue,
+            "blocked_by_page_info",
+            f"issue #{number}: blocked_by_page_info",
+        )
         if "blocked_by" not in issue:
             blocked_complete = False
             incomplete_reads.append(
@@ -410,9 +446,7 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
         else:
             if not isinstance(issue["blocked_by"], list):
                 raise ValueError(f"issue #{number}: blocked_by must be a list")
-            if issue.get("blocked_by_complete") is False or _page_has_next(
-                issue.get("blocked_by_page_info")
-            ):
+            if blocked_marker is False or blocked_has_next:
                 blocked_complete = False
                 incomplete_reads.append(
                     {
@@ -422,11 +456,6 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
                         "key": key,
                     }
                 )
-            elif (
-                issue.get("blocked_by_complete") is not None
-                and type(issue.get("blocked_by_complete")) is not bool
-            ):
-                raise ValueError(f"issue #{number}: blocked_by_complete must be a boolean")
             for raw_blocker in issue["blocked_by"]:
                 target_key = _resolve_target("blocked_by", key, number, raw_blocker)
                 if target_key is not None:
