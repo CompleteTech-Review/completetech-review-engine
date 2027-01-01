@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-mixed",
+      "missingPrices": [],
+      "currencies": [
+        {
+          "currency": "USD",
+          "classification": "guaranteed",
+          "lower": { "added": "61/30", "reduced": "29/15", "net": "1/10" },
+          "upper": { "added": "14/5", "reduced": "7/5", "net": "7/5" }
+        }
+      ]
+    },
+    {
+      "id": "corrected-mixed",
+      "missingPrices": [],
+      "currencies": [
+        {
+          "currency": "USD",
+          "classification": "non-increase",
+          "lower": { "added": "6/5", "reduced": "13/5", "net": "-7/5" },
+          "upper": { "added": "3/10", "reduced": "11/15", "net": "-13/30" }
+        }
+      ]
+    },
+    {
+      "id": "possible-crossing",
+      "missingPrices": [],
+      "currencies": [
+        {
+          "currency": "USD",
+          "classification": "possible",
+          "lower": { "added": "79/30", "reduced": "41/15", "net": "-1/10" },
+          "upper": { "added": "14/5", "reduced": "7/5", "net": "7/5" }
+        }
+      ]
+    },
+    {
+      "id": "possible-zero-lower",
+      "missingPrices": [],
+      "currencies": [
+        {
+          "currency": "USD",
+          "classification": "possible",
+          "lower": { "added": "0/1", "reduced": "0/1", "net": "0/1" },
+          "upper": { "added": "2/3", "reduced": "0/1", "net": "2/3" }
+        }
+      ]
+    },
+    {
+      "id": "seeded-split",
+      "missingPrices": [],
+      "currencies": [
+        {
+          "currency": "EUR",
+          "classification": "guaranteed",
+          "lower": { "added": "3/7", "reduced": "2/7", "net": "1/7" },
+          "upper": { "added": "9/7", "reduced": "6/7", "net": "3/7" }
+        },
+        {
+          "currency": "USD",
+          "classification": "non-increase",
+          "lower": { "added": "0/1", "reduced": "5/3", "net": "-5/3" },
+          "upper": { "added": "0/1", "reduced": "5/6", "net": "-5/6" }
+        }
+      ]
+    },
+    {
+      "id": "corrected-split",
+      "missingPrices": [],
+      "currencies": [
+        {
+          "currency": "EUR",
+          "classification": "non-increase",
+          "lower": { "added": "3/7", "reduced": "3/7", "net": "0/1" },
+          "upper": { "added": "9/7", "reduced": "9/7", "net": "0/1" }
+        },
+        {
+          "currency": "USD",
+          "classification": "non-increase",
+          "lower": { "added": "0/1", "reduced": "5/3", "net": "-5/3" },
+          "upper": { "added": "0/1", "reduced": "5/6", "net": "-5/6" }
+        }
+      ]
+    },
+    {
+      "id": "clean-fixed-cancellation",
+      "missingPrices": [],
+      "currencies": [
+        {
+          "currency": "USD",
+          "classification": "non-increase",
+          "lower": { "added": "1/1", "reduced": "1/1", "net": "0/1" },
+          "upper": { "added": "1/1", "reduced": "1/1", "net": "0/1" }
+        }
+      ]
+    },
+    {
+      "id": "clean-upper-zero",
+      "missingPrices": [],
+      "currencies": [
+        {
+          "currency": "USD",
+          "classification": "non-increase",
+          "lower": { "added": "7/3", "reduced": "13/3", "net": "-2/1" },
+          "upper": { "added": "17/5", "reduced": "17/5", "net": "0/1" }
+        }
+      ]
+    },
+    {
+      "id": "seeded-fixed",
+      "missingPrices": [],
+      "currencies": [
+        {
+          "currency": "EUR",
+          "classification": "guaranteed",
+          "lower": { "added": "9/7", "reduced": "0/1", "net": "9/7" },
+          "upper": { "added": "9/7", "reduced": "0/1", "net": "9/7" }
+        },
+        {
+          "currency": "USD",
+          "classification": "guaranteed",
+          "lower": {
+            "added": "36028797018963969/5",
+            "reduced": "36028797018963968/5",
+            "net": "1/5"
+          },
+          "upper": {
+            "added": "36028797018963969/5",
+            "reduced": "36028797018963968/5",
+            "net": "1/5"
+          }
+        }
+      ]
+    },
+    {
+      "id": "partial-subset",
+      "missingPrices": [
+        {
+          "model": "synthetic-index",
+          "revision": "v2"
+        }
+      ],
+      "currencies": [
+        {
+          "currency": "USD",
+          "classification": "incomplete",
+          "lower": { "added": "3/10", "reduced": "0/1", "net": "3/10" },
+          "upper": { "added": "3/5", "reduced": "0/1", "net": "3/5" }
+        }
+      ]
+    },
+    {
+      "id": "missing-only",
+      "missingPrices": [
+        {
+          "model": "synthetic-index",
+          "revision": "v2"
+        }
+      ],
+      "currencies": []
+    }
+  ]
+}

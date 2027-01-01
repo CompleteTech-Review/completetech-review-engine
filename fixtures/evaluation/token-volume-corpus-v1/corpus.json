@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "rates": [
+    {
+      "model": "synthetic-draft",
+      "revision": "v1",
+      "currency": "USD",
+      "tokensPerRate": "6",
+      "inputMinor": "2",
+      "outputMinor": "5"
+    },
+    {
+      "model": "synthetic-index",
+      "revision": "v1",
+      "currency": "USD",
+      "tokensPerRate": "10",
+      "inputMinor": "3",
+      "outputMinor": "4"
+    },
+    {
+      "model": "synthetic-check",
+      "revision": "v1",
+      "currency": "EUR",
+      "tokensPerRate": "7",
+      "inputMinor": "1",
+      "outputMinor": "3"
+    }
+  ],
+  "cases": [
+    {
+      "id": "seeded-mixed",
+      "kind": "seeded",
+      "summary": "Replies gain an output token while lookups trade an output token for an input token.",
+      "items": [
+        {
+          "itemId": "reply",
+          "model": "synthetic-draft",
+          "revision": "v1",
+          "before": { "input": "10", "output": "4" },
+          "after": { "input": "9", "output": "5" },
+          "calls": { "min": "1", "max": "3" }
+        },
+        {
+          "itemId": "lookup",
+          "model": "synthetic-index",
+          "revision": "v1",
+          "before": { "input": "8", "output": "3" },
+          "after": { "input": "9", "output": "2" },
+          "calls": { "min": "1", "max": "4" }
+        }
+      ]
+    },
+    {
+      "id": "corrected-mixed",
+      "kind": "corrected",
+      "summary": "Remove the extra reply token from seeded-mixed and keep the lookup change.",
+      "items": [
+        {
+          "itemId": "reply",
+          "model": "synthetic-draft",
+          "revision": "v1",
+          "before": { "input": "10", "output": "4" },
+          "after": { "input": "9", "output": "4" },
+          "calls": { "min": "1", "max": "3" }
+        },
+        {
+          "itemId": "lookup",
+          "model": "synthetic-index",
+          "revision": "v1",
+          "before": { "input": "8", "output": "3" },
+          "after": { "input": "9", "output": "2" },
+          "calls": { "min": "1", "max": "4" }
+        }
+      ]
+    },
+    {
+      "id": "possible-crossing",
+      "kind": "control",
+      "summary": "Allow up to six lookups for the same reply change.",
+      "items": [
+        {
+          "itemId": "reply",
+          "model": "synthetic-draft",
+          "revision": "v1",
+          "before": { "input": "10", "output": "4" },
+          "after": { "input": "9", "output": "5" },
+          "calls": { "min": "1", "max": "3" }
+        },
+        {
+          "itemId": "lookup",
+          "model": "synthetic-index",
+          "revision": "v1",
+          "before": { "input": "8", "output": "3" },
+          "after": { "input": "9", "output": "2" },
+          "calls": { "min": "1", "max": "6" }
+        }
+      ]
+    },
+    {
+      "id": "possible-zero-lower",
+      "kind": "control",
+      "summary": "An optional draft step adds one input token each time it runs.",
+      "items": [
+        {
+          "itemId": "optional",
+          "model": "synthetic-draft",
+          "revision": "v1",
+          "before": { "input": "3", "output": "2" },
+          "after": { "input": "4", "output": "2" },
+          "calls": { "min": "0", "max": "2" }
+        }
+      ]
+    },
+    {
+      "id": "seeded-split",
+      "kind": "seeded",
+      "summary": "Summaries shrink while checks gain output and lose two input tokens.",
+      "items": [
+        {
+          "itemId": "summary",
+          "model": "synthetic-draft",
+          "revision": "v1",
+          "before": { "input": "8", "output": "2" },
+          "after": { "input": "8", "output": "1" },
+          "calls": { "min": "1", "max": "2" }
+        },
+        {
+          "itemId": "review",
+          "model": "synthetic-check",
+          "revision": "v1",
+          "before": { "input": "7", "output": "1" },
+          "after": { "input": "5", "output": "2" },
+          "calls": { "min": "1", "max": "3" }
+        }
+      ]
+    },
+    {
+      "id": "corrected-split",
+      "kind": "corrected",
+      "summary": "Remove one more check input token from seeded-split.",
+      "items": [
+        {
+          "itemId": "summary",
+          "model": "synthetic-draft",
+          "revision": "v1",
+          "before": { "input": "8", "output": "2" },
+          "after": { "input": "8", "output": "1" },
+          "calls": { "min": "1", "max": "2" }
+        },
+        {
+          "itemId": "review",
+          "model": "synthetic-check",
+          "revision": "v1",
+          "before": { "input": "7", "output": "1" },
+          "after": { "input": "4", "output": "2" },
+          "calls": { "min": "1", "max": "3" }
+        }
+      ]
+    },
+    {
+      "id": "clean-fixed-cancellation",
+      "kind": "clean",
+      "summary": "Three drafts gain one input token each and a single merge loses three.",
+      "items": [
+        {
+          "itemId": "drafts",
+          "model": "synthetic-draft",
+          "revision": "v1",
+          "before": { "input": "3", "output": "1" },
+          "after": { "input": "4", "output": "1" },
+          "calls": { "min": "3", "max": "3" }
+        },
+        {
+          "itemId": "merge",
+          "model": "synthetic-draft",
+          "revision": "v1",
+          "before": { "input": "5", "output": "1" },
+          "after": { "input": "2", "output": "1" },
+          "calls": { "min": "1", "max": "1" }
+        }
+      ]
+    },
+    {
+      "id": "clean-upper-zero",
+      "kind": "clean",
+      "summary": "Even at peak reply volume, lookup reductions cover every extra reply token.",
+      "items": [
+        {
+          "itemId": "reply",
+          "model": "synthetic-draft",
+          "revision": "v1",
+          "before": { "input": "10", "output": "4" },
+          "after": { "input": "9", "output": "5" },
+          "calls": { "min": "1", "max": "3" }
+        },
+        {
+          "itemId": "lookup",
+          "model": "synthetic-index",
+          "revision": "v1",
+          "before": { "input": "8", "output": "3" },
+          "after": { "input": "9", "output": "1" },
+          "calls": { "min": "3", "max": "5" }
+        }
+      ]
+    },
+    {
+      "id": "seeded-fixed",
+      "kind": "seeded",
+      "summary": "Fixed batches shift lookup output to input at large synthetic counts and add one check output token.",
+      "items": [
+        {
+          "itemId": "batch",
+          "model": "synthetic-index",
+          "revision": "v1",
+          "before": { "input": "0", "output": "9007199254740992" },
+          "after": { "input": "12009599006321323", "output": "0" },
+          "calls": { "min": "2", "max": "2" }
+        },
+        {
+          "itemId": "review",
+          "model": "synthetic-check",
+          "revision": "v1",
+          "before": { "input": "4", "output": "2" },
+          "after": { "input": "4", "output": "3" },
+          "calls": { "min": "3", "max": "3" }
+        }
+      ]
+    },
+    {
+      "id": "partial-subset",
+      "kind": "incomplete",
+      "summary": "The archive changes revision while current lookups gain one input token.",
+      "items": [
+        {
+          "itemId": "lookup",
+          "model": "synthetic-index",
+          "revision": "v1",
+          "before": { "input": "3", "output": "1" },
+          "after": { "input": "4", "output": "1" },
+          "calls": { "min": "1", "max": "2" }
+        },
+        {
+          "itemId": "archive",
+          "model": "synthetic-index",
+          "revision": "v2",
+          "before": { "input": "5", "output": "4" },
+          "after": { "input": "5", "output": "2" },
+          "calls": { "min": "1", "max": "3" }
+        }
+      ]
+    },
+    {
+      "id": "missing-only",
+      "kind": "incomplete",
+      "summary": "Only the archive workload uses the new revision.",
+      "items": [
+        {
+          "itemId": "archive",
+          "model": "synthetic-index",
+          "revision": "v2",
+          "before": { "input": "5", "output": "4" },
+          "after": { "input": "5", "output": "2" },
+          "calls": { "min": "1", "max": "3" }
+        }
+      ]
+    }
+  ]
+}
