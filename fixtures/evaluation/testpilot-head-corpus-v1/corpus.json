@@ -1,0 +1,356 @@
+{
+  "version": 1,
+  "baselineCorpus": "fixtures/evaluation/test-pilot-baseline-v1/corpus.json",
+  "cases": [
+    {
+      "id": "seeded-overlap-mixed",
+      "baselineCaseId": "seeded-overlap",
+      "binding": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "repository": "synthetic/test-pilot",
+        "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "checks": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runs": [
+          {
+            "id": 1001,
+            "appId": 500,
+            "name": "ci/test-suite",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "id": 1002,
+            "appId": 500,
+            "name": "ci/lint",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "checks": {
+          "status": "available",
+          "runs": [
+            {
+              "id": 1001,
+              "appId": 500,
+              "name": "ci/test-suite",
+              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "status": "completed",
+              "conclusion": "failure"
+            },
+            {
+              "id": 1002,
+              "appId": 500,
+              "name": "ci/lint",
+              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ]
+        },
+        "coverage": {
+          "status": "available",
+          "summary": { "changedLines": 5, "coveredLines": 3 },
+          "files": [
+            {
+              "path": "src/absent.ts",
+              "ranges": [{ "start": 2, "end": 2, "kind": "unknown", "testIds": [] }]
+            },
+            {
+              "path": "src/checkout.ts",
+              "ranges": [
+                { "start": 10, "end": 10, "kind": "covered", "testIds": ["checkout-total"] },
+                {
+                  "start": 11,
+                  "end": 11,
+                  "kind": "covered",
+                  "testIds": ["checkout-button", "checkout-total"]
+                },
+                { "start": 12, "end": 12, "kind": "covered", "testIds": ["checkout-button"] },
+                { "start": 13, "end": 13, "kind": "unknown", "testIds": [] }
+              ]
+            }
+          ]
+        },
+        "evidenceLevel": "model_inferred",
+        "countsAsClean": false
+      }
+    },
+    {
+      "id": "seeded-overlap-uninstrumented",
+      "baselineCaseId": "seeded-overlap",
+      "changedFilesOverride": [
+        { "path": "src/checkout.ts", "lines": [{ "start": 10, "end": 14 }] }
+      ],
+      "binding": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "repository": "synthetic/test-pilot",
+        "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "checks": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runs": [
+          {
+            "id": 1003,
+            "appId": 500,
+            "name": "ci/test-suite",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "checks": {
+          "status": "available",
+          "runs": [
+            {
+              "id": 1003,
+              "appId": 500,
+              "name": "ci/test-suite",
+              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ]
+        },
+        "coverage": {
+          "status": "available",
+          "summary": { "changedLines": 5, "coveredLines": 3 },
+          "files": [
+            {
+              "path": "src/checkout.ts",
+              "ranges": [
+                { "start": 10, "end": 10, "kind": "covered", "testIds": ["checkout-total"] },
+                {
+                  "start": 11,
+                  "end": 11,
+                  "kind": "covered",
+                  "testIds": ["checkout-button", "checkout-total"]
+                },
+                { "start": 12, "end": 12, "kind": "covered", "testIds": ["checkout-button"] },
+                { "start": 13, "end": 13, "kind": "unknown", "testIds": [] },
+                { "start": 14, "end": 14, "kind": "not_instrumented", "testIds": [] }
+              ]
+            }
+          ]
+        },
+        "evidenceLevel": "model_inferred",
+        "countsAsClean": false
+      }
+    },
+    {
+      "id": "corrected-clean-head-pass",
+      "baselineCaseId": "corrected-clean-head",
+      "binding": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "repository": "synthetic/test-pilot",
+        "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "checks": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "runs": [
+          {
+            "id": 1004,
+            "appId": 500,
+            "name": "ci/test-suite",
+            "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "checks": {
+          "status": "available",
+          "runs": [
+            {
+              "id": 1004,
+              "appId": 500,
+              "name": "ci/test-suite",
+              "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ]
+        },
+        "coverage": {
+          "status": "available",
+          "summary": { "changedLines": 2, "coveredLines": 2 },
+          "files": [
+            {
+              "path": "src/checkout.ts",
+              "ranges": [
+                { "start": 20, "end": 21, "kind": "covered", "testIds": ["checkout-regression"] }
+              ]
+            }
+          ]
+        },
+        "evidenceLevel": "model_inferred",
+        "countsAsClean": true
+      }
+    },
+    {
+      "id": "clean-no-reports-empty",
+      "baselineCaseId": "clean-no-reports",
+      "binding": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "repository": "synthetic/test-pilot",
+        "head": "cccccccccccccccccccccccccccccccccccccccc"
+      },
+      "checks": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+        "runs": [
+          {
+            "id": 1005,
+            "appId": 500,
+            "name": "ci/docs",
+            "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "checks": {
+          "status": "available",
+          "runs": [
+            {
+              "id": 1005,
+              "appId": 500,
+              "name": "ci/docs",
+              "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ]
+        },
+        "coverage": {
+          "status": "available",
+          "summary": { "changedLines": 1, "coveredLines": 0 },
+          "files": [
+            {
+              "path": "src/docs.ts",
+              "ranges": [{ "start": 7, "end": 7, "kind": "unknown", "testIds": [] }]
+            }
+          ]
+        },
+        "evidenceLevel": "model_inferred",
+        "countsAsClean": false
+      }
+    },
+    {
+      "id": "stale-check-valid-coverage",
+      "baselineCaseId": "corrected-clean-head",
+      "binding": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "repository": "synthetic/test-pilot",
+        "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "checks": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "runs": [
+          {
+            "id": 1006,
+            "appId": 500,
+            "name": "ci/test-suite",
+            "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "checks": {
+          "status": "unavailable",
+          "reason": "binding_mismatch"
+        },
+        "coverage": {
+          "status": "available",
+          "summary": { "changedLines": 2, "coveredLines": 2 },
+          "files": [
+            {
+              "path": "src/checkout.ts",
+              "ranges": [
+                { "start": 20, "end": 21, "kind": "covered", "testIds": ["checkout-regression"] }
+              ]
+            }
+          ]
+        },
+        "evidenceLevel": "model_inferred",
+        "countsAsClean": false
+      }
+    },
+    {
+      "id": "foreign-report-valid-checks",
+      "baselineCaseId": "seeded-overlap",
+      "binding": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "repository": "synthetic/test-pilot",
+        "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "reportBindingOverrides": {
+        "checkout-button": {
+          "repository": "other-org/foreign-repo"
+        }
+      },
+      "checks": {
+        "installationId": 101,
+        "repositoryId": 202,
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runs": [
+          {
+            "id": 1007,
+            "appId": 500,
+            "name": "ci/test-suite",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "checks": {
+          "status": "available",
+          "runs": [
+            {
+              "id": 1007,
+              "appId": 500,
+              "name": "ci/test-suite",
+              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ]
+        },
+        "coverage": {
+          "status": "unavailable",
+          "reason": "binding_mismatch"
+        },
+        "evidenceLevel": "model_inferred",
+        "countsAsClean": false
+      }
+    }
+  ]
+}
