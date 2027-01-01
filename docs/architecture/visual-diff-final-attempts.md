@@ -1,0 +1,9 @@
+# Visual diff final attempt selection
+
+`assessVisualDiffFinalAttempts` is a private, offline boundary that selects the final retry attempt for each expected story, viewport, theme and browser variant before delegating the selected observations to `assessVisualDiffArtifactPairs` and `assessVisualSnapshotMatrix`.
+
+Each expected variant must have one trusted `attemptInventories` entry naming `attemptCount` (1 to 100) and `finalAttemptId`. The attempt observations for that variant must be unique by both `attemptId` and `attemptNumber`, cover every integer from `1` to `attemptCount`, and include `finalAttemptId` at `attemptNumber === attemptCount`. Array order does not affect selection. If a variant's inventory is missing, incomplete or inconsistent with `finalAttemptId`, that variant is recorded in `incompleteVariants`, no observation is delegated for it, and the matrix leaves it `missing` with `complete: false`.
+
+Only the selected final attempt's baseline artifact ID, candidate artifact ID, status and finding fingerprints are delegated to `assessVisualDiffArtifactPairs`. Earlier failures never supply fingerprints or fallback coverage for a later pass, skipped comparison, replaced baseline, stale candidate or missing final candidate artifact. `selectedAttempts` retains the selected attempt identity along with its baseline and candidate artifact IDs for each complete variant inventory.
+
+The caller remains responsible for authorizing the repository and reviewed head, supplying trusted per-variant attempt inventories and baseline selections, validating artifact provenance and CI origin, and establishing finding correlations. This module does not inspect image bytes, store screenshots, approve baselines, contact external or network services, or create live VisualGuard integrations. Customer CI ingestion, live integrations and baseline approval remain open for their maintainers.
