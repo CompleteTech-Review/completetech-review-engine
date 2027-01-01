@@ -1,0 +1,493 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "same-named-packages",
+      "input": {
+        "before": {
+          "tests": [
+            {
+              "unique_id": "test.east.order_customer",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "east/models/orders.yml", "line": 12 }
+            },
+            {
+              "unique_id": "test.west.order_customer",
+              "attached_node": "model.west.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.west.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "west/models/orders.yml", "line": 14 }
+            }
+          ]
+        },
+        "after": {
+          "tests": [
+            {
+              "unique_id": "test.west.order_customer",
+              "attached_node": "model.west.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.west.customers",
+              "target_field": "external_id",
+              "enabled": true,
+              "source_location": { "path": "west/models/sales.yml", "line": 29 }
+            },
+            {
+              "unique_id": "test.east.order_customer",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.accounts",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "east/models/sales.yml", "line": 23 }
+            }
+          ]
+        },
+        "correspondence": [
+          {
+            "before_test_id": "test.west.order_customer",
+            "after_test_id": "test.west.order_customer"
+          },
+          {
+            "before_test_id": "test.east.order_customer",
+            "after_test_id": "test.east.order_customer"
+          }
+        ]
+      },
+      "expected": {
+        "changes": [
+          {
+            "before_test_id": "test.east.order_customer",
+            "after_test_id": "test.east.order_customer",
+            "attached_node": "model.east.orders",
+            "child_column": "customer_id",
+            "previous": {
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "source_location": { "path": "east/models/orders.yml", "line": 12 }
+            },
+            "current": {
+              "target_unique_id": "model.east.accounts",
+              "target_field": "id",
+              "source_location": { "path": "east/models/sales.yml", "line": 23 }
+            },
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "before_test_id": "test.west.order_customer",
+            "after_test_id": "test.west.order_customer",
+            "attached_node": "model.west.orders",
+            "child_column": "customer_id",
+            "previous": {
+              "target_unique_id": "model.west.customers",
+              "target_field": "id",
+              "source_location": { "path": "west/models/orders.yml", "line": 14 }
+            },
+            "current": {
+              "target_unique_id": "model.west.customers",
+              "target_field": "external_id",
+              "source_location": { "path": "west/models/sales.yml", "line": 29 }
+            },
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "cross-package-swap",
+      "input": {
+        "before": {
+          "tests": [
+            {
+              "unique_id": "test.east.order_customer",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "east/models/orders.yml", "line": 12 }
+            },
+            {
+              "unique_id": "test.west.order_customer",
+              "attached_node": "model.west.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.west.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "west/models/orders.yml", "line": 14 }
+            }
+          ]
+        },
+        "after": {
+          "tests": [
+            {
+              "unique_id": "test.east.order_customer",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.west.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "east/models/orders.yml", "line": 16 }
+            },
+            {
+              "unique_id": "test.west.order_customer",
+              "attached_node": "model.west.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "west/models/orders.yml", "line": 19 }
+            }
+          ]
+        },
+        "correspondence": [
+          {
+            "before_test_id": "test.east.order_customer",
+            "after_test_id": "test.east.order_customer"
+          },
+          {
+            "before_test_id": "test.west.order_customer",
+            "after_test_id": "test.west.order_customer"
+          }
+        ]
+      },
+      "expected": {
+        "changes": [
+          {
+            "before_test_id": "test.east.order_customer",
+            "after_test_id": "test.east.order_customer",
+            "attached_node": "model.east.orders",
+            "child_column": "customer_id",
+            "previous": {
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "source_location": { "path": "east/models/orders.yml", "line": 12 }
+            },
+            "current": {
+              "target_unique_id": "model.west.customers",
+              "target_field": "id",
+              "source_location": { "path": "east/models/orders.yml", "line": 16 }
+            },
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "before_test_id": "test.west.order_customer",
+            "after_test_id": "test.west.order_customer",
+            "attached_node": "model.west.orders",
+            "child_column": "customer_id",
+            "previous": {
+              "target_unique_id": "model.west.customers",
+              "target_field": "id",
+              "source_location": { "path": "west/models/orders.yml", "line": 14 }
+            },
+            "current": {
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "source_location": { "path": "west/models/orders.yml", "line": 19 }
+            },
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "parallel-swap",
+      "input": {
+        "before": {
+          "tests": [
+            {
+              "unique_id": "test.east.primary_customer",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "east/models/orders.yml", "line": 12 }
+            },
+            {
+              "unique_id": "test.east.legacy_customer",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.accounts",
+              "target_field": "legacy_id",
+              "enabled": true,
+              "source_location": { "path": "east/models/orders.yml", "line": 18 }
+            }
+          ]
+        },
+        "after": {
+          "tests": [
+            {
+              "unique_id": "test.east.legacy_customer_v2",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "east/models/sales.yml", "line": 31 }
+            },
+            {
+              "unique_id": "test.east.primary_customer_v2",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.accounts",
+              "target_field": "legacy_id",
+              "enabled": true,
+              "source_location": { "path": "east/models/sales.yml", "line": 39 }
+            }
+          ]
+        },
+        "correspondence": [
+          {
+            "before_test_id": "test.east.primary_customer",
+            "after_test_id": "test.east.primary_customer_v2"
+          },
+          {
+            "before_test_id": "test.east.legacy_customer",
+            "after_test_id": "test.east.legacy_customer_v2"
+          }
+        ]
+      },
+      "expected": {
+        "changes": [
+          {
+            "before_test_id": "test.east.primary_customer",
+            "after_test_id": "test.east.primary_customer_v2",
+            "attached_node": "model.east.orders",
+            "child_column": "customer_id",
+            "previous": {
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "source_location": { "path": "east/models/orders.yml", "line": 12 }
+            },
+            "current": {
+              "target_unique_id": "model.east.accounts",
+              "target_field": "legacy_id",
+              "source_location": { "path": "east/models/sales.yml", "line": 39 }
+            },
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "before_test_id": "test.east.legacy_customer",
+            "after_test_id": "test.east.legacy_customer_v2",
+            "attached_node": "model.east.orders",
+            "child_column": "customer_id",
+            "previous": {
+              "target_unique_id": "model.east.accounts",
+              "target_field": "legacy_id",
+              "source_location": { "path": "east/models/orders.yml", "line": 18 }
+            },
+            "current": {
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "source_location": { "path": "east/models/sales.yml", "line": 31 }
+            },
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "rename-only",
+      "input": {
+        "before": {
+          "tests": [
+            {
+              "unique_id": "test.east.order_customer",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "east/models/orders.yml", "line": 12 }
+            },
+            {
+              "unique_id": "test.west.order_customer",
+              "attached_node": "model.west.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.west.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "west/models/orders.yml", "line": 14 }
+            }
+          ]
+        },
+        "after": {
+          "tests": [
+            {
+              "unique_id": "test.east.order_customer_v2",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "east/models/sales.yml", "line": 23 }
+            },
+            {
+              "unique_id": "test.west.order_customer_v2",
+              "attached_node": "model.west.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.west.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "west/models/sales.yml", "line": 29 }
+            }
+          ]
+        },
+        "correspondence": [
+          {
+            "before_test_id": "test.east.order_customer",
+            "after_test_id": "test.east.order_customer_v2"
+          },
+          {
+            "before_test_id": "test.west.order_customer",
+            "after_test_id": "test.west.order_customer_v2"
+          }
+        ]
+      },
+      "expected": { "changes": [], "diagnostics": [] }
+    },
+    {
+      "id": "disabled-on-either-side",
+      "input": {
+        "before": {
+          "tests": [
+            {
+              "unique_id": "test.east.order_customer",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.customers",
+              "target_field": "id",
+              "enabled": false,
+              "source_location": { "path": "east/models/orders.yml", "line": 12 }
+            },
+            {
+              "unique_id": "test.west.order_customer",
+              "attached_node": "model.west.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.west.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "west/models/orders.yml", "line": 14 }
+            }
+          ]
+        },
+        "after": {
+          "tests": [
+            {
+              "unique_id": "test.east.order_customer",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.accounts",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "east/models/orders.yml", "line": 15 }
+            },
+            {
+              "unique_id": "test.west.order_customer",
+              "attached_node": "model.west.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.west.customers",
+              "target_field": "external_id",
+              "enabled": false,
+              "source_location": { "path": "west/models/orders.yml", "line": 17 }
+            }
+          ]
+        },
+        "correspondence": [
+          {
+            "before_test_id": "test.east.order_customer",
+            "after_test_id": "test.east.order_customer"
+          },
+          {
+            "before_test_id": "test.west.order_customer",
+            "after_test_id": "test.west.order_customer"
+          }
+        ]
+      },
+      "expected": { "changes": [], "diagnostics": [] }
+    },
+    {
+      "id": "unresolved-targets",
+      "input": {
+        "before": {
+          "tests": [
+            {
+              "unique_id": "test.east.order_customer",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": null,
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "east/models/orders.yml", "line": 12 }
+            },
+            {
+              "unique_id": "test.west.order_customer",
+              "attached_node": "model.west.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.west.customers",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "west/models/orders.yml", "line": 14 }
+            }
+          ]
+        },
+        "after": {
+          "tests": [
+            {
+              "unique_id": "test.east.order_customer",
+              "attached_node": "model.east.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.east.accounts",
+              "target_field": "id",
+              "enabled": true,
+              "source_location": { "path": "east/models/orders.yml", "line": 15 }
+            },
+            {
+              "unique_id": "test.west.order_customer",
+              "attached_node": "model.west.orders",
+              "column_name": "customer_id",
+              "target_unique_id": "model.west.customers",
+              "target_field": null,
+              "enabled": true,
+              "source_location": { "path": "west/models/orders.yml", "line": 17 }
+            }
+          ]
+        },
+        "correspondence": [
+          {
+            "before_test_id": "test.east.order_customer",
+            "after_test_id": "test.east.order_customer"
+          },
+          {
+            "before_test_id": "test.west.order_customer",
+            "after_test_id": "test.west.order_customer"
+          }
+        ]
+      },
+      "expected": {
+        "changes": [],
+        "diagnostics": [
+          {
+            "code": "unresolved-reference",
+            "side": "after",
+            "test_id": "test.west.order_customer"
+          },
+          {
+            "code": "unresolved-reference",
+            "side": "before",
+            "test_id": "test.east.order_customer"
+          }
+        ]
+      }
+    }
+  ]
+}
