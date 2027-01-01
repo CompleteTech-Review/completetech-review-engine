@@ -1,0 +1,529 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "view-origin-exchanges-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic complete direct view column origin snapshots. Scored labels identify the exact retained view output and its before and after stable source identities. The incomplete inventory case is rejected and excluded from scoring.",
+  "cases": [
+    {
+      "id": "same-typed-output-exchange",
+      "description": "Two same-typed direct sources exchange output bindings while output names and ordinals remain fixed.",
+      "before": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "app",
+            "view": "customer_export",
+            "complete": true,
+            "source": { "path": "migrations/201_create_view.sql", "line": 8 },
+            "columns": [
+              {
+                "name": "billing_ref",
+                "ordinal": 1,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "rel-billing",
+                      "kind": "table",
+                      "schema": "app",
+                      "name": "customers"
+                    },
+                    "columnId": "col-billing-ref",
+                    "column": "billing_ref"
+                  }
+                }
+              },
+              {
+                "name": "shipping_ref",
+                "ordinal": 2,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "rel-shipping",
+                      "kind": "table",
+                      "schema": "app",
+                      "name": "customers"
+                    },
+                    "columnId": "col-shipping-ref",
+                    "column": "shipping_ref"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "app",
+            "view": "customer_export",
+            "complete": true,
+            "source": { "path": "migrations/202_exchange_sources.sql", "line": 14 },
+            "columns": [
+              {
+                "name": "billing_ref",
+                "ordinal": 1,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "rel-shipping",
+                      "kind": "table",
+                      "schema": "app",
+                      "name": "customers"
+                    },
+                    "columnId": "col-shipping-ref",
+                    "column": "shipping_ref"
+                  }
+                }
+              },
+              {
+                "name": "shipping_ref",
+                "ordinal": 2,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "rel-billing",
+                      "kind": "table",
+                      "schema": "app",
+                      "name": "customers"
+                    },
+                    "columnId": "col-billing-ref",
+                    "column": "billing_ref"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "rewired-view-output",
+          "view": { "schema": "app", "view": "customer_export" },
+          "output": "billing_ref",
+          "ordinal": 1,
+          "previousOrigin": {
+            "relation": {
+              "id": "rel-billing",
+              "kind": "table",
+              "schema": "app",
+              "name": "customers"
+            },
+            "columnId": "col-billing-ref",
+            "column": "billing_ref"
+          },
+          "nextOrigin": {
+            "relation": {
+              "id": "rel-shipping",
+              "kind": "table",
+              "schema": "app",
+              "name": "customers"
+            },
+            "columnId": "col-shipping-ref",
+            "column": "shipping_ref"
+          }
+        },
+        {
+          "code": "rewired-view-output",
+          "view": { "schema": "app", "view": "customer_export" },
+          "output": "shipping_ref",
+          "ordinal": 2,
+          "previousOrigin": {
+            "relation": {
+              "id": "rel-shipping",
+              "kind": "table",
+              "schema": "app",
+              "name": "customers"
+            },
+            "columnId": "col-shipping-ref",
+            "column": "shipping_ref"
+          },
+          "nextOrigin": {
+            "relation": {
+              "id": "rel-billing",
+              "kind": "table",
+              "schema": "app",
+              "name": "customers"
+            },
+            "columnId": "col-billing-ref",
+            "column": "billing_ref"
+          }
+        }
+      ]
+    },
+    {
+      "id": "same-relation-names-two-schemas",
+      "description": "Identically named relations in separate schemas are distinct source identities; alpha's output is rewired to beta.",
+      "before": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "alpha",
+            "view": "summary",
+            "complete": true,
+            "source": { "path": "migrations/210_before.sql", "line": 3 },
+            "columns": [
+              {
+                "name": "record_code",
+                "ordinal": 1,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "alpha-records",
+                      "kind": "table",
+                      "schema": "alpha",
+                      "name": "records"
+                    },
+                    "columnId": "alpha-code",
+                    "column": "code"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "alpha",
+            "view": "summary",
+            "complete": true,
+            "source": { "path": "migrations/211_after.sql", "line": 3 },
+            "columns": [
+              {
+                "name": "record_code",
+                "ordinal": 1,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "beta-records",
+                      "kind": "table",
+                      "schema": "beta",
+                      "name": "records"
+                    },
+                    "columnId": "beta-code",
+                    "column": "code"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "rewired-view-output",
+          "view": { "schema": "alpha", "view": "summary" },
+          "output": "record_code",
+          "ordinal": 1,
+          "previousOrigin": {
+            "relation": {
+              "id": "alpha-records",
+              "kind": "table",
+              "schema": "alpha",
+              "name": "records"
+            },
+            "columnId": "alpha-code",
+            "column": "code"
+          },
+          "nextOrigin": {
+            "relation": {
+              "id": "beta-records",
+              "kind": "table",
+              "schema": "beta",
+              "name": "records"
+            },
+            "columnId": "beta-code",
+            "column": "code"
+          }
+        }
+      ]
+    },
+    {
+      "id": "display-rename-stable-identities",
+      "description": "Relation schema and display names change while stable relation and column IDs remain the same.",
+      "before": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "app",
+            "view": "public_codes",
+            "complete": true,
+            "source": { "path": "migrations/220_before.sql", "line": 4 },
+            "columns": [
+              {
+                "name": "code",
+                "ordinal": 1,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "stable-relation",
+                      "kind": "table",
+                      "schema": "legacy",
+                      "name": "old_codes"
+                    },
+                    "columnId": "stable-column",
+                    "column": "old_code"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "app",
+            "view": "public_codes",
+            "complete": true,
+            "source": { "path": "migrations/221_after.sql", "line": 4 },
+            "columns": [
+              {
+                "name": "code",
+                "ordinal": 1,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "stable-relation",
+                      "kind": "table",
+                      "schema": "current",
+                      "name": "codes"
+                    },
+                    "columnId": "stable-column",
+                    "column": "code"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "computed-output-change",
+      "description": "A direct origin becomes a computed expression; origin drift is inconclusive and does not emit a finding.",
+      "before": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "app",
+            "view": "display_rows",
+            "complete": true,
+            "source": { "path": "migrations/230_before.sql", "line": 5 },
+            "columns": [
+              {
+                "name": "display",
+                "ordinal": 1,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "names",
+                      "kind": "table",
+                      "schema": "app",
+                      "name": "names"
+                    },
+                    "columnId": "name-value",
+                    "column": "value"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "app",
+            "view": "display_rows",
+            "complete": true,
+            "source": { "path": "migrations/231_after.sql", "line": 5 },
+            "columns": [
+              { "name": "display", "ordinal": 1, "type": "text", "origin": { "kind": "computed" } }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unrelated-view-same-output-names",
+      "description": "A changed view and an unrelated view have matching output names; only the changed view is eligible for a finding.",
+      "before": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "app",
+            "view": "changed_view",
+            "complete": true,
+            "source": { "path": "migrations/240_before.sql", "line": 6 },
+            "columns": [
+              {
+                "name": "shared_name",
+                "ordinal": 1,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "source-old",
+                      "kind": "table",
+                      "schema": "app",
+                      "name": "old_source"
+                    },
+                    "columnId": "old-name",
+                    "column": "name"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "schema": "app",
+            "view": "unrelated_view",
+            "complete": true,
+            "source": { "path": "migrations/240_before.sql", "line": 20 },
+            "columns": [
+              {
+                "name": "shared_name",
+                "ordinal": 1,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "source-safe",
+                      "kind": "table",
+                      "schema": "app",
+                      "name": "safe_source"
+                    },
+                    "columnId": "safe-name",
+                    "column": "name"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "app",
+            "view": "changed_view",
+            "complete": true,
+            "source": { "path": "migrations/241_after.sql", "line": 6 },
+            "columns": [
+              {
+                "name": "shared_name",
+                "ordinal": 1,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "source-new",
+                      "kind": "table",
+                      "schema": "app",
+                      "name": "new_source"
+                    },
+                    "columnId": "new-name",
+                    "column": "name"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "schema": "app",
+            "view": "unrelated_view",
+            "complete": true,
+            "source": { "path": "migrations/241_after.sql", "line": 20 },
+            "columns": [
+              {
+                "name": "shared_name",
+                "ordinal": 1,
+                "type": "text",
+                "origin": {
+                  "kind": "direct",
+                  "source": {
+                    "relation": {
+                      "id": "source-safe",
+                      "kind": "table",
+                      "schema": "app",
+                      "name": "safe_source"
+                    },
+                    "columnId": "safe-name",
+                    "column": "name"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "rewired-view-output",
+          "view": { "schema": "app", "view": "changed_view" },
+          "output": "shared_name",
+          "ordinal": 1,
+          "previousOrigin": {
+            "relation": {
+              "id": "source-old",
+              "kind": "table",
+              "schema": "app",
+              "name": "old_source"
+            },
+            "columnId": "old-name",
+            "column": "name"
+          },
+          "nextOrigin": {
+            "relation": {
+              "id": "source-new",
+              "kind": "table",
+              "schema": "app",
+              "name": "new_source"
+            },
+            "columnId": "new-name",
+            "column": "name"
+          }
+        }
+      ]
+    },
+    {
+      "id": "incomplete-view-inventory",
+      "description": "Incomplete origin evidence is rejected and omitted from precision and recall denominators.",
+      "before": { "complete": true, "views": [] },
+      "after": { "complete": false, "views": [] },
+      "expected": [],
+      "score": false
+    }
+  ]
+}
