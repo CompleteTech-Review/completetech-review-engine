@@ -105,9 +105,18 @@ before symbol observation, so later changes to the loader's objects or array
 cannot alter the first artifact. The section is included in normal v1 byte
 budgeting and SHA-256 hashing. Malformed,
 misbound, unavailable, cancelled, or over-budget loads fail before commit and
-leave the key absent rather than recording false completeness. Replay still
-reauthorizes the admitted capture and returns the exact committed bytes without
-invoking the requirements loader again. Older immutable artifacts are not
+leave the key absent rather than recording false completeness. Replay still reauthorizes the admitted capture and returns the exact committed
+bytes without invoking the requirements loader again. On every readback, the
+consumer also reuses the same v1 `requirements` structural and binding checks
+(`formatVersion: 1`, exact `tenantId`/`runId`/`snapshotId`/`headSha` match,
+`unknown` without items or provenance fields, or `complete` with exact keys,
+non-empty `sourceId`, lowercase SHA-256 `sourceDigest`, and bounded unique
+items). A stored artifact that fails these checks is rejected with a generic
+error without invoking the loader, repairing the stored bytes, or disclosing
+requirement text. These checks validate structure and binding only: they do not
+independently verify source trust, authenticity, or provenance authority, which
+remain the responsibility of the admitted-capture reader, repository adapter,
+and server-composed requirements loader. Older immutable artifacts are not
 retrofitted, and retention and the v1 codec remain unchanged.
 
 No production planner requirements source is selected here, and normalized
