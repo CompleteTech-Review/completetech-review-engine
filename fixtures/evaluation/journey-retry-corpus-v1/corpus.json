@@ -1,0 +1,399 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "journey-retry-corpus-v1",
+  "agentId": "journey-wise",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic normalized flow snapshots for recovery-path regression replay.",
+  "cases": [
+    {
+      "id": "checkout-retry-loss-with-success-surviving",
+      "description": "A definite retry edge is removed while an alternate path still reaches success.",
+      "scored": true,
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "source": { "path": "journeys/checkout.tsx", "line": 18 },
+                "error": { "destinations": [{ "kind": "retry", "stateId": "retry" }] }
+              },
+              { "id": "retry" },
+              { "id": "help" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "retry" },
+              { "from": "start", "to": "help" },
+              { "from": "help", "to": "done" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "source": { "path": "journeys/checkout.tsx", "line": 18 },
+                "error": { "destinations": [{ "kind": "retry", "stateId": "retry" }] }
+              },
+              { "id": "retry" },
+              { "id": "help" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "start", "to": "help" },
+              { "from": "help", "to": "done" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "flowId": "checkout",
+          "errorStateId": "error",
+          "destinationKind": "retry",
+          "destinationStateId": "retry",
+          "priorReachability": "definite",
+          "source": { "path": "journeys/checkout.tsx", "line": 18 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "account-conditional-return-loss-same-state-ids",
+      "description": "A conditional return is removed from account while checkout reuses the same state IDs and remains unchanged.",
+      "scored": true,
+      "previous": {
+        "flows": [
+          {
+            "id": "account",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "source": { "path": "journeys/account.tsx", "line": 42 },
+                "error": { "destinations": [{ "kind": "return", "stateId": "home" }] }
+              },
+              { "id": "home" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "home", "conditional": true }
+            ]
+          },
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "retry", "stateId": "home" }] }
+              },
+              { "id": "home" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "home" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "account",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "source": { "path": "journeys/account.tsx", "line": 42 },
+                "error": { "destinations": [{ "kind": "return", "stateId": "home" }] }
+              },
+              { "id": "home" }
+            ],
+            "edges": [{ "from": "start", "to": "error" }]
+          },
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "retry", "stateId": "home" }] }
+              },
+              { "id": "home" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "home" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "flowId": "account",
+          "errorStateId": "error",
+          "destinationKind": "return",
+          "destinationStateId": "home",
+          "priorReachability": "possible",
+          "source": { "path": "journeys/account.tsx", "line": 42 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "cycle-keeps-valid-exit",
+      "description": "A cycle still has an exit to the declared retry destination after an unrelated state is added.",
+      "scored": true,
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "retry", "stateId": "retry" }] }
+              },
+              { "id": "loop" },
+              { "id": "retry" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "loop" },
+              { "from": "loop", "to": "loop" },
+              { "from": "loop", "to": "retry" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "retry", "stateId": "retry" }] }
+              },
+              { "id": "loop" },
+              { "id": "retry" },
+              { "id": "audit" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "loop" },
+              { "from": "loop", "to": "loop" },
+              { "from": "loop", "to": "retry" },
+              { "from": "start", "to": "audit" }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-revision-unscored",
+      "description": "The head revision is incomplete, so a missing route cannot be scored as a loss.",
+      "scored": false,
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "retry", "stateId": "retry" }] }
+              },
+              { "id": "retry" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "retry" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "incomplete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "retry", "stateId": "retry" }] }
+              },
+              { "id": "retry" }
+            ],
+            "edges": [{ "from": "start", "to": "error" }]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "checkout-retry-corrected",
+      "description": "A follow-up revision restores the route that the seeded checkout edit had removed.",
+      "scored": true,
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "retry", "stateId": "retry" }] }
+              },
+              { "id": "retry" }
+            ],
+            "edges": [{ "from": "start", "to": "error" }]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "retry", "stateId": "retry" }] }
+              },
+              { "id": "retry" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "retry" }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "independent-clean-flow-changes",
+      "description": "Two independent clean flow edits add states without removing recovery destinations.",
+      "scored": true,
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "retry", "stateId": "retry" }] }
+              },
+              { "id": "retry" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "retry" }
+            ]
+          },
+          {
+            "id": "profile",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "return", "stateId": "home" }] }
+              },
+              { "id": "home" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "home" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "retry", "stateId": "retry" }] }
+              },
+              { "id": "retry" },
+              { "id": "receipt" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "retry" },
+              { "from": "retry", "to": "receipt" }
+            ]
+          },
+          {
+            "id": "profile",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              {
+                "id": "error",
+                "error": { "destinations": [{ "kind": "return", "stateId": "home" }] }
+              },
+              { "id": "home" },
+              { "id": "settings" }
+            ],
+            "edges": [
+              { "from": "start", "to": "error" },
+              { "from": "error", "to": "home" },
+              { "from": "home", "to": "settings" }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
