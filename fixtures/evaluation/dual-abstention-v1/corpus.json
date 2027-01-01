@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "description": "Synthetic independent dual vote cases for the existing all-strategy workflow consensus contract.",
+  "cases": [
+    {
+      "id": "both-abstain",
+      "votes": { "deep": "abstain", "verifier": "abstain" },
+      "expected": {
+        "outcome": "unresolved",
+        "counts": { "agree": 0, "disagree": 0, "abstain": 2, "total": 2 }
+      }
+    },
+    {
+      "id": "agreement-with-abstention",
+      "votes": { "deep": "agree", "verifier": "abstain" },
+      "expected": {
+        "outcome": "unresolved",
+        "counts": { "agree": 1, "disagree": 0, "abstain": 1, "total": 2 }
+      }
+    },
+    {
+      "id": "disagreement-with-abstention",
+      "votes": { "deep": "disagree", "verifier": "abstain" },
+      "expected": {
+        "outcome": "unresolved",
+        "counts": { "agree": 0, "disagree": 1, "abstain": 1, "total": 2 }
+      }
+    },
+    {
+      "id": "unanimous-agreement",
+      "votes": { "deep": "agree", "verifier": "agree" },
+      "expected": {
+        "outcome": "accepted",
+        "counts": { "agree": 2, "disagree": 0, "abstain": 0, "total": 2 }
+      }
+    },
+    {
+      "id": "unanimous-disagreement",
+      "votes": { "deep": "disagree", "verifier": "disagree" },
+      "expected": {
+        "outcome": "unresolved",
+        "counts": { "agree": 0, "disagree": 2, "abstain": 0, "total": 2 }
+      }
+    }
+  ]
+}
