@@ -1,0 +1,1033 @@
+{
+  "version": 1,
+  "externalFloorStatus": "open",
+  "notes": "Local evaluation corpus for offline integer multipleOf checks on inline JSON response examples. External evaluation floors and owner quality targets remain open.",
+  "cases": [
+    {
+      "id": "seeded-divisor-change-same-range",
+      "head": "seeded",
+      "labels": {
+        "operation": { "path": "/orders", "method": "get" },
+        "property": "quantity",
+        "kind": "defect"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Order",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100,
+                            "multipleOf": 5
+                          }
+                        }
+                      },
+                      "examples": {
+                        "batch": { "value": { "quantity": 15 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Order",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100,
+                            "multipleOf": 10
+                          }
+                        }
+                      },
+                      "examples": {
+                        "batch": { "value": { "quantity": 15 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "invalid-response-example-multiple",
+          "path": "/orders",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "exampleSource": "examples",
+          "exampleName": "batch",
+          "property": "quantity",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "seeded-negative-non-multiple",
+      "head": "seeded",
+      "labels": {
+        "operation": { "path": "/ledger", "method": "get" },
+        "property": "delta",
+        "kind": "defect"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/ledger": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Ledger delta",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "delta": { "type": "integer", "multipleOf": 2 }
+                        }
+                      },
+                      "examples": {
+                        "adjustment": { "value": { "delta": -10 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/ledger": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Ledger delta",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "delta": { "type": "integer", "multipleOf": 4 }
+                        }
+                      },
+                      "examples": {
+                        "adjustment": { "value": { "delta": -10 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "invalid-response-example-multiple",
+          "path": "/ledger",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "exampleSource": "examples",
+          "exampleName": "adjustment",
+          "property": "delta",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "seeded-near-safe-integer-limit",
+      "head": "seeded",
+      "labels": {
+        "operation": { "path": "/counters", "method": "get" },
+        "property": "ticks",
+        "kind": "defect"
+      },
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/counters": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Counter",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "ticks": { "type": "integer", "multipleOf": 1 }
+                        }
+                      },
+                      "examples": {
+                        "edge": { "value": { "ticks": 9007199254740991 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/counters": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Counter",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "ticks": { "type": "integer", "multipleOf": 2 }
+                        }
+                      },
+                      "examples": {
+                        "edge": { "value": { "ticks": 9007199254740991 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "invalid-response-example-multiple",
+          "path": "/counters",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "exampleSource": "examples",
+          "exampleName": "edge",
+          "property": "ticks",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "seeded-independent-response-statuses",
+      "head": "seeded",
+      "labels": {
+        "operation": { "path": "/jobs", "method": "post" },
+        "property": "batchSize",
+        "kind": "defect"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "batchSize": { "type": "integer", "multipleOf": 2 }
+                        }
+                      },
+                      "examples": {
+                        "ok": { "value": { "batchSize": 6 } }
+                      }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "batchSize": { "type": "integer", "multipleOf": 2 }
+                        }
+                      },
+                      "examples": {
+                        "ok": { "value": { "batchSize": 6 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "batchSize": { "type": "integer", "multipleOf": 4 }
+                        }
+                      },
+                      "examples": {
+                        "ok": { "value": { "batchSize": 6 } }
+                      }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "batchSize": { "type": "integer", "multipleOf": 2 }
+                        }
+                      },
+                      "examples": {
+                        "ok": { "value": { "batchSize": 6 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "invalid-response-example-multiple",
+          "path": "/jobs",
+          "method": "post",
+          "status": "200",
+          "mediaType": "application/json",
+          "exampleSource": "examples",
+          "exampleName": "ok",
+          "property": "batchSize",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "seeded-singular-example-source",
+      "head": "seeded",
+      "labels": {
+        "operation": { "path": "/packages", "method": "get" },
+        "property": "units",
+        "kind": "defect"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/packages": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Package",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "units": { "type": "integer", "multipleOf": 3 }
+                        }
+                      },
+                      "example": { "units": 9 }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/packages": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Package",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "units": { "type": "integer", "multipleOf": 6 }
+                        }
+                      },
+                      "example": { "units": 9 }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "invalid-response-example-multiple",
+          "path": "/packages",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "exampleSource": "example",
+          "exampleName": null,
+          "property": "units",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "seeded-string-not-coerced",
+      "head": "seeded",
+      "labels": {
+        "operation": { "path": "/quota", "method": "get" },
+        "property": "limit",
+        "kind": "defect"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/quota": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Quota",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "limit": { "type": "integer", "multipleOf": 5 }
+                        }
+                      },
+                      "examples": {
+                        "sample": { "value": { "limit": 10 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/quota": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Quota",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "limit": { "type": "integer", "multipleOf": 5 }
+                        }
+                      },
+                      "examples": {
+                        "sample": { "value": { "limit": "10" } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "invalid-response-example-multiple",
+          "path": "/quota",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "exampleSource": "examples",
+          "exampleName": "sample",
+          "property": "limit",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "clean-exact-negative-multiple",
+      "head": "clean",
+      "labels": {
+        "operation": { "path": "/ledger", "method": "get" },
+        "property": "delta",
+        "kind": "clean"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/ledger": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Ledger delta",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "delta": { "type": "integer", "multipleOf": 2 }
+                        }
+                      },
+                      "examples": {
+                        "adjustment": { "value": { "delta": -12 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/ledger": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Ledger delta",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "delta": { "type": "integer", "multipleOf": 4 }
+                        }
+                      },
+                      "examples": {
+                        "adjustment": { "value": { "delta": -12 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "clean-zero-and-safe-integer-even",
+      "head": "clean",
+      "labels": {
+        "operation": { "path": "/bounds", "method": "get" },
+        "property": "value",
+        "kind": "clean"
+      },
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/bounds": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Bounds",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "value": { "type": "integer", "multipleOf": 2 }
+                        }
+                      },
+                      "examples": {
+                        "zero": { "value": { "value": 0 } },
+                        "high": { "value": { "value": 9007199254740990 } },
+                        "low": { "value": { "value": -9007199254740990 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/bounds": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Bounds",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "value": { "type": "integer", "multipleOf": 2 }
+                        }
+                      },
+                      "examples": {
+                        "zero": { "value": { "value": 0 } },
+                        "high": { "value": { "value": 9007199254740990 } },
+                        "low": { "value": { "value": -9007199254740990 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "clean-preexisting-mismatch",
+      "head": "clean",
+      "labels": {
+        "operation": { "path": "/legacy", "method": "get" },
+        "property": "step",
+        "kind": "clean"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/legacy": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Legacy",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "step": { "type": "integer", "multipleOf": 4 }
+                        }
+                      },
+                      "examples": {
+                        "sample": { "value": { "step": 6 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/legacy": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Legacy",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "step": { "type": "integer", "multipleOf": 4 }
+                        }
+                      },
+                      "examples": {
+                        "sample": { "value": { "step": 6 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "clean-absent-optional-property",
+      "head": "clean",
+      "labels": {
+        "operation": { "path": "/items", "method": "get" },
+        "property": "stride",
+        "kind": "clean"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "stride": { "type": "integer", "multipleOf": 2 }
+                        }
+                      },
+                      "examples": {
+                        "minimal": { "value": {} }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "stride": { "type": "integer", "multipleOf": 10 }
+                        }
+                      },
+                      "examples": {
+                        "minimal": { "value": {} }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "uncertain-fractional-divisor",
+      "head": "uncertain",
+      "labels": {
+        "operation": { "path": "/rates", "method": "get" },
+        "property": "step",
+        "kind": "uncertain"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/rates": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Rates",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "step": { "type": "integer", "multipleOf": 2 }
+                        }
+                      },
+                      "examples": {
+                        "sample": { "value": { "step": 4 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/rates": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Rates",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "step": { "type": "integer", "multipleOf": 0.5 }
+                        }
+                      },
+                      "examples": {
+                        "sample": { "value": { "step": 4 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive", "reason": "unsupported-fraction" }]
+    },
+    {
+      "id": "uncertain-ambiguous-example-source",
+      "head": "uncertain",
+      "labels": {
+        "operation": { "path": "/orders", "method": "get" },
+        "property": "quantity",
+        "kind": "uncertain"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": { "type": "integer", "multipleOf": 5 }
+                        }
+                      },
+                      "example": { "quantity": 10 },
+                      "examples": {
+                        "alt": { "value": { "quantity": 10 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": { "type": "integer", "multipleOf": 5 }
+                        }
+                      },
+                      "example": { "quantity": 10 },
+                      "examples": {
+                        "alt": { "value": { "quantity": 10 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive", "reason": "ambiguous-example-source" }]
+    },
+    {
+      "id": "uncertain-ref-schema",
+      "head": "uncertain",
+      "labels": {
+        "operation": { "path": "/orders", "method": "get" },
+        "property": "quantity",
+        "kind": "uncertain"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": { "$ref": "#/components/schemas/Quantity" }
+                        }
+                      },
+                      "examples": {
+                        "sample": { "value": { "quantity": 10 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": { "type": "integer", "multipleOf": 5 }
+                        }
+                      },
+                      "examples": {
+                        "sample": { "value": { "quantity": 10 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive", "reason": "unsupported-reference" }]
+    },
+    {
+      "id": "uncertain-composition-schema",
+      "head": "uncertain",
+      "labels": {
+        "operation": { "path": "/orders", "method": "get" },
+        "property": "quantity",
+        "kind": "uncertain"
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": { "oneOf": [{ "type": "integer", "multipleOf": 5 }] }
+                        }
+                      },
+                      "examples": {
+                        "sample": { "value": { "quantity": 10 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": { "type": "integer", "multipleOf": 5 }
+                        }
+                      },
+                      "examples": {
+                        "sample": { "value": { "quantity": 10 } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive", "reason": "unsupported-composition" }]
+    }
+  ]
+}
