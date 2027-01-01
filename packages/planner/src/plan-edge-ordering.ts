@@ -27,12 +27,61 @@ function validateEdge(edge: ObservedEdge, validEndpoint: (value: unknown) => boo
   if (edge.from === edge.to) throw new Error('Self-link');
 }
 
-/** Caller verifies approval, identity mappings, repository and inventory completeness. */
-export function planEdgeOrdering(
+const observedNode = (id: string): string => `id:${id}`;
+const unresolvedNode = (key: string): string => `key:${key}`;
+
+type EdgeGraph = Readonly<{
+  parents: Map<string, string>;
+  graphs: Map<EdgeKind, Map<string, string[]>>;
+}>;
+
+function createEdgeGraph(): EdgeGraph {
+  return {
+    parents: new Map(),
+    graphs: new Map<EdgeKind, Map<string, string[]>>([
+      ['sub_issue', new Map()],
+      ['blocked_by', new Map()],
+    ]),
+  };
+}
+
+function addGraphEdge(state: EdgeGraph, kind: EdgeKind, from: string, to: string): void {
+  if (kind === 'sub_issue') {
+    const parent = state.parents.get(to);
+    if (parent !== undefined && parent !== from) throw new Error('Conflicting parent');
+    state.parents.set(to, from);
+  }
+  const graph = state.graphs.get(kind)!;
+  if (!graph.has(from)) graph.set(from, []);
+  if (!graph.has(to)) graph.set(to, []);
+  graph.get(from)!.push(to);
+}
+
+function assertAcyclic(state: EdgeGraph): void {
+  for (const graph of state.graphs.values()) {
+    const indegree = new Map<string, number>();
+    for (const node of graph.keys()) indegree.set(node, 0);
+    for (const targets of graph.values()) {
+      for (const target of targets) indegree.set(target, indegree.get(target)! + 1);
+    }
+    const queue = [...indegree].filter(([, count]) => count === 0).map(([node]) => node);
+    for (let i = 0; i < queue.length; i++) {
+      for (const target of graph.get(queue[i]!)!) {
+        const count = indegree.get(target)! - 1;
+        indegree.set(target, count);
+        if (count === 0) queue.push(target);
+      }
+    }
+    if (queue.length !== graph.size) throw new Error('Edge cycle');
+  }
+}
+
+function evaluateEdgePlan(
   repository: string,
   identities: readonly IssueIdentity[],
   approved: readonly PlannedEdge[],
   inventory: EdgeInventory,
+  unresolvedKeys?: ReadonlySet<string>,
 ): ObservedEdge[] {
   if (!nonempty(repository) || !inventory || inventory.repository !== repository)
     throw new Error('Repository mismatch');
@@ -51,64 +100,55 @@ export function planEdgeOrdering(
     ids.add(identity.id);
   }
 
-  const observed = new Set<string>();
-  const parents = new Map<string, string>();
-  const graphs = new Map<EdgeKind, Map<string, string[]>>([
-    ['sub_issue', new Map()],
-    ['blocked_by', new Map()],
-  ]);
-  function add(edge: ObservedEdge): void {
-    if (edge.kind === 'sub_issue') {
-      const parent = parents.get(edge.to);
-      if (parent !== undefined && parent !== edge.from) throw new Error('Conflicting parent');
-      parents.set(edge.to, edge.from);
+  if (unresolvedKeys !== undefined) {
+    for (const key of unresolvedKeys) {
+      if (!issueKey(key)) throw new Error('Invalid issue key');
+      if (byKey.has(key)) throw new Error('Duplicate issue identity');
     }
-    const graph = graphs.get(edge.kind)!;
-    if (!graph.has(edge.from)) graph.set(edge.from, []);
-    if (!graph.has(edge.to)) graph.set(edge.to, []);
-    graph.get(edge.from)!.push(edge.to);
   }
+
+  const observed = new Set<string>();
+  const state = createEdgeGraph();
   for (const edge of inventory.edges) {
     validateEdge(edge, nonempty);
     const key = signature(edge);
     if (observed.has(key)) throw new Error('Duplicate observed edge');
     observed.add(key);
-    add(edge);
+    addGraphEdge(state, edge.kind, observedNode(edge.from), observedNode(edge.to));
   }
 
   const proposed = new Set<string>();
   const batch: { planned: PlannedEdge; edge: ObservedEdge }[] = [];
   for (const planned of approved) {
     validateEdge(planned, issueKey);
-    const from = byKey.get(planned.from);
-    const to = byKey.get(planned.to);
-    if (from === undefined || to === undefined) throw new Error('Missing issue endpoint');
-    const edge = { kind: planned.kind, from, to };
-    const key = signature(edge);
-    if (proposed.has(key)) throw new Error('Duplicate proposed edge');
-    proposed.add(key);
-    if (!observed.has(key)) {
-      add(edge);
-      batch.push({ planned, edge });
+    const plannedKey = signature(planned);
+    if (proposed.has(plannedKey)) throw new Error('Duplicate proposed edge');
+    proposed.add(plannedKey);
+
+    const fromId = byKey.get(planned.from);
+    const toId = byKey.get(planned.to);
+    if (fromId !== undefined && toId !== undefined) {
+      const edge = { kind: planned.kind, from: fromId, to: toId };
+      if (!observed.has(signature(edge))) {
+        addGraphEdge(state, edge.kind, observedNode(fromId), observedNode(toId));
+        batch.push({ planned, edge });
+      }
+      continue;
     }
+
+    if (
+      (fromId === undefined && !unresolvedKeys?.has(planned.from)) ||
+      (toId === undefined && !unresolvedKeys?.has(planned.to))
+    ) {
+      throw new Error('Missing issue endpoint');
+    }
+
+    const fromNode = fromId !== undefined ? observedNode(fromId) : unresolvedNode(planned.from);
+    const toNode = toId !== undefined ? observedNode(toId) : unresolvedNode(planned.to);
+    addGraphEdge(state, planned.kind, fromNode, toNode);
   }
 
-  for (const graph of graphs.values()) {
-    const indegree = new Map<string, number>();
-    for (const node of graph.keys()) indegree.set(node, 0);
-    for (const targets of graph.values()) {
-      for (const target of targets) indegree.set(target, indegree.get(target)! + 1);
-    }
-    const queue = [...indegree].filter(([, count]) => count === 0).map(([node]) => node);
-    for (let i = 0; i < queue.length; i++) {
-      for (const target of graph.get(queue[i]!)!) {
-        const count = indegree.get(target)! - 1;
-        indegree.set(target, count);
-        if (count === 0) queue.push(target);
-      }
-    }
-    if (queue.length !== graph.size) throw new Error('Edge cycle');
-  }
+  assertAcyclic(state);
   batch.sort(
     (a, b) =>
       compare(a.planned.kind, b.planned.kind) ||
@@ -116,4 +156,28 @@ export function planEdgeOrdering(
       compare(a.planned.to, b.planned.to),
   );
   return batch.map(({ edge }) => edge);
+}
+
+/** Caller verifies approval, identity mappings, repository and inventory completeness. */
+export function planEdgeOrdering(
+  repository: string,
+  identities: readonly IssueIdentity[],
+  approved: readonly PlannedEdge[],
+  inventory: EdgeInventory,
+): ObservedEdge[] {
+  return evaluateEdgePlan(repository, identities, approved, inventory);
+}
+
+/**
+ * Validate the full proposed edge graph including known unresolved issue keys,
+ * returning only ready (fully resolved, unobserved) edges in deterministic order.
+ */
+export function planPartialEdgeOrdering(
+  repository: string,
+  identities: readonly IssueIdentity[],
+  unresolvedKeys: ReadonlySet<string>,
+  approved: readonly PlannedEdge[],
+  inventory: EdgeInventory,
+): ObservedEdge[] {
+  return evaluateEdgePlan(repository, identities, approved, inventory, unresolvedKeys);
 }
