@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "coalesced-adjacent-and-late-completion",
+      "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "changedFiles": [
+        {
+          "path": "src/a.ts",
+          "hunks": [
+            { "id": "a-left", "start": 10, "end": 11 },
+            { "id": "a-right", "start": 12, "end": 13 }
+          ]
+        },
+        { "path": "src/b.ts", "hunks": [{ "id": "b-same-lines", "start": 10, "end": 11 }] }
+      ],
+      "expectedShards": [
+        { "testId": "complete", "executionId": "exec-complete", "shardId": "base" },
+        { "testId": "complete", "executionId": "exec-complete", "shardId": "late" },
+        { "testId": "partial", "executionId": "exec-partial", "shardId": "one" },
+        { "testId": "partial", "executionId": "exec-partial", "shardId": "two" }
+      ],
+      "shards": [
+        {
+          "testId": "complete",
+          "executionId": "exec-complete",
+          "shardId": "base",
+          "content": "SF:src/a.ts\nDA:10,1\nDA:11,1\nend_of_record\nSF:src/b.ts\nDA:10,1\nend_of_record\n"
+        },
+        {
+          "testId": "complete",
+          "executionId": "exec-complete",
+          "shardId": "base",
+          "content": "SF:src/a.ts\nDA:10,1\nDA:11,1\nend_of_record\nSF:src/b.ts\nDA:10,1\nend_of_record\n"
+        },
+        {
+          "testId": "complete",
+          "executionId": "exec-complete",
+          "shardId": "late",
+          "content": "SF:src/a.ts\nDA:12,0\nend_of_record\n"
+        },
+        {
+          "testId": "partial",
+          "executionId": "exec-partial",
+          "shardId": "one",
+          "content": "SF:src/a.ts\nDA:11,1\nDA:12,1\nend_of_record\nSF:src/b.ts\nDA:11,1\nend_of_record\n"
+        }
+      ],
+      "reports": [
+        {
+          "testId": "complete",
+          "content": "SF:src/a.ts\nDA:10,1\nDA:11,1\nend_of_record\nSF:src/b.ts\nDA:10,1\nend_of_record\n"
+        },
+        {
+          "testId": "partial",
+          "content": "SF:src/a.ts\nDA:11,1\nDA:12,1\nend_of_record\nSF:src/b.ts\nDA:11,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "hunkMemberships": [
+          { "path": "src/a.ts", "hunkId": "a-left", "testId": "complete" },
+          { "path": "src/a.ts", "hunkId": "a-left", "testId": "partial" },
+          { "path": "src/a.ts", "hunkId": "a-right", "testId": "partial" },
+          { "path": "src/b.ts", "hunkId": "b-same-lines", "testId": "complete" },
+          { "path": "src/b.ts", "hunkId": "b-same-lines", "testId": "partial" }
+        ],
+        "incompleteOnlyLines": [
+          { "path": "src/a.ts", "line": 12, "testId": "partial" },
+          { "path": "src/b.ts", "line": 11, "testId": "partial" }
+        ],
+        "confidence": {
+          "changedLines": 6,
+          "coveredLines": 5,
+          "completeTestCoveredLines": 3,
+          "incompleteOnlyCoveredLines": 2,
+          "completeTests": 1,
+          "incompleteTests": 1
+        },
+        "cleanFalsePositives": 0
+      }
+    },
+    {
+      "id": "clean-no-coverage",
+      "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "changedFiles": [
+        { "path": "src/clean.ts", "hunks": [{ "id": "clean", "start": 4, "end": 5 }] }
+      ],
+      "expectedShards": [],
+      "shards": [],
+      "reports": [],
+      "expected": {
+        "hunkMemberships": [],
+        "incompleteOnlyLines": [],
+        "confidence": {
+          "changedLines": 2,
+          "coveredLines": 0,
+          "completeTestCoveredLines": 0,
+          "incompleteOnlyCoveredLines": 0,
+          "completeTests": 0,
+          "incompleteTests": 0
+        },
+        "cleanFalsePositives": 0
+      }
+    }
+  ]
+}
