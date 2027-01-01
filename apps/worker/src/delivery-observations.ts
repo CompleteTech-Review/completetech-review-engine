@@ -40,6 +40,54 @@ export async function observeDeliveriesWithCompleteness(
   return observeDeliveryListings(readListing, sink);
 }
 
+const deliveredAtPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
+
+function captureListing(
+  app: App,
+  listing: unknown,
+): { complete: boolean; observations: DeliveryObservation[] } {
+  if (!listing || typeof listing !== 'object') {
+    throw new Error('Invalid delivery listing');
+  }
+  const { deliveries, complete } = listing as { deliveries: unknown; complete: unknown };
+  if (typeof complete !== 'boolean' || !Array.isArray(deliveries)) {
+    throw new Error('Invalid delivery listing');
+  }
+  const observations: DeliveryObservation[] = [];
+  for (let i = 0; i < deliveries.length; i++) {
+    if (!Object.prototype.hasOwnProperty.call(deliveries, i)) {
+      throw new Error('Sparse delivery listing');
+    }
+    const item: unknown = deliveries[i];
+    if (!item || typeof item !== 'object') {
+      throw new Error('Invalid delivery metadata');
+    }
+    const { id, deliveredAt, statusCode, redelivery } = item as {
+      id: unknown;
+      deliveredAt: unknown;
+      statusCode: unknown;
+      redelivery: unknown;
+    };
+    if (
+      typeof id !== 'number' ||
+      !Number.isSafeInteger(id) ||
+      id < 1 ||
+      typeof deliveredAt !== 'string' ||
+      !deliveredAtPattern.test(deliveredAt) ||
+      !Number.isFinite(Date.parse(deliveredAt)) ||
+      typeof statusCode !== 'number' ||
+      !Number.isInteger(statusCode) ||
+      statusCode < 0 ||
+      statusCode > 599 ||
+      typeof redelivery !== 'boolean'
+    ) {
+      throw new Error('Invalid delivery metadata');
+    }
+    observations.push({ app, id, deliveredAt, statusCode, redelivery });
+  }
+  return { complete, observations };
+}
+
 async function observeDeliveryListings(
   readListing: DeliveryListingReader,
   sink: DeliveryStatusSink,
@@ -52,22 +100,16 @@ async function observeDeliveryListings(
       sinkFailed: 0,
       unsuccessful: [],
     };
-    let listing: { deliveries: Delivery[]; complete: boolean };
+    let captured: { complete: boolean; observations: DeliveryObservation[] };
     try {
-      listing = await readListing(app);
+      captured = captureListing(app, await readListing(app));
     } catch {
       result.read = 'failed';
       return result;
     }
-    if (!listing.complete) result.read = 'truncated';
+    if (!captured.complete) result.read = 'truncated';
 
-    const observations = listing.deliveries.map(({ id, deliveredAt, statusCode, redelivery }) => ({
-      app,
-      id,
-      deliveredAt,
-      statusCode,
-      redelivery,
-    }));
+    const { observations } = captured;
     result.observed = observations.length;
     result.unsuccessful = observations.filter(
       ({ statusCode }) => statusCode < 200 || statusCode >= 300,
