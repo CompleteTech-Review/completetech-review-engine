@@ -56,6 +56,18 @@ function observationKey(value: Result): string {
   return JSON.stringify([value.direction, value.threshold, value.score ?? null, value.status]);
 }
 
+function bindingKey(value: Association): string {
+  return JSON.stringify([
+    value.caseId,
+    value.evaluatorRevision,
+    value.metricId,
+    value.direction,
+    value.threshold,
+    value.findingId,
+    value.source,
+  ]);
+}
+
 /**
  * Converts normalized DeepEval metrics to the existing ModelGuard CI contract.
  * Associations must already be trusted and authorized by the caller. Only an
@@ -73,6 +85,16 @@ export function assessModelGuardDeepEvalMetrics(input: unknown) {
     ) {
       throw new Error('ModelGuard metric association scope mismatch');
     }
+  }
+
+  const bindingByEvidenceRef = new Map<string, string>();
+  for (const association of associations) {
+    const binding = bindingKey(association);
+    const existing = bindingByEvidenceRef.get(association.evidenceRef);
+    if (existing !== undefined && existing !== binding) {
+      throw new Error('ModelGuard metric evidence reference conflict');
+    }
+    bindingByEvidenceRef.set(association.evidenceRef, binding);
   }
 
   const associationsByMetric = new Map<string, Association[]>();
