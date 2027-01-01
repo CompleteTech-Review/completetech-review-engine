@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "lost-equal-witness",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.orders.unit_test",
+            "inputId": "input.orders",
+            "fixtureId": "fixture.orders",
+            "outputIdentity": "output.orders.v1",
+            "complete": true,
+            "columns": [{ "name": "amount", "type": "number" }],
+            "rows": [
+              { "amount": { "type": "number", "value": 9 } },
+              { "amount": { "type": "number", "value": 10 } },
+              { "amount": { "type": "number", "value": 11 } }
+            ]
+          }
+        ],
+        "cases": [
+          {
+            "id": "amount-boundary",
+            "testId": " test.pkg.orders.unit_test ",
+            "inputId": "input.orders",
+            "column": "amount",
+            "boundary": { "operator": "eq", "value": { "type": "number", "value": 10 } }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.orders.unit_test",
+            "inputId": "input.orders",
+            "fixtureId": "fixture.orders",
+            "outputIdentity": "output.orders.v1",
+            "complete": true,
+            "columns": [{ "name": "amount", "type": "number" }],
+            "rows": [
+              { "amount": { "type": "number", "value": 9 } },
+              { "amount": { "type": "number", "value": 11 } }
+            ]
+          }
+        ],
+        "cases": []
+      },
+      "expected": [
+        {
+          "test_id": "test.pkg.orders.unit_test",
+          "case_id": "amount-boundary",
+          "missing": ["equal"]
+        }
+      ]
+    },
+    {
+      "id": "lost-below-witness-with-duplicate-and-reorder",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.events.unit_test",
+            "inputId": "input.events",
+            "fixtureId": "fixture.events",
+            "outputIdentity": "output.events.v1",
+            "complete": true,
+            "columns": [{ "name": "score", "type": "number" }],
+            "rows": [
+              { "score": { "type": "number", "value": 4 } },
+              { "score": { "type": "number", "value": 4 } },
+              { "score": { "type": "number", "value": 5 } },
+              { "score": { "type": "number", "value": 6 } }
+            ]
+          }
+        ],
+        "cases": [
+          {
+            "id": "score-boundary",
+            "testId": "test.pkg.events.unit_test",
+            "inputId": "input.events",
+            "column": "score",
+            "boundary": { "operator": "gte", "value": { "type": "number", "value": 5 } }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.events.unit_test",
+            "inputId": "input.events",
+            "fixtureId": "fixture.events",
+            "outputIdentity": "output.events.v1",
+            "complete": true,
+            "columns": [{ "name": "score", "type": "number" }],
+            "rows": [
+              { "score": { "type": "number", "value": 6 } },
+              { "score": { "type": "number", "value": 5 } }
+            ]
+          }
+        ],
+        "cases": []
+      },
+      "expected": [
+        {
+          "test_id": "test.pkg.events.unit_test",
+          "case_id": "score-boundary",
+          "missing": ["below"]
+        }
+      ]
+    },
+    {
+      "id": "two-inputs-independent",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.multi.unit_test",
+            "inputId": "input.left",
+            "fixtureId": "fixture.left",
+            "outputIdentity": "out.left",
+            "complete": true,
+            "columns": [{ "name": "qty", "type": "number" }],
+            "rows": [
+              { "qty": { "type": "number", "value": 2 } },
+              { "qty": { "type": "number", "value": 3 } },
+              { "qty": { "type": "number", "value": 4 } }
+            ]
+          },
+          {
+            "testId": "test.pkg.multi.unit_test",
+            "inputId": "input.right",
+            "fixtureId": "fixture.right",
+            "outputIdentity": "out.right",
+            "complete": true,
+            "columns": [{ "name": "qty", "type": "number" }],
+            "rows": [
+              { "qty": { "type": "number", "value": 7 } },
+              { "qty": { "type": "number", "value": 8 } },
+              { "qty": { "type": "number", "value": 9 } }
+            ]
+          }
+        ],
+        "cases": [
+          {
+            "id": "left-case",
+            "testId": "test.pkg.multi.unit_test",
+            "inputId": "input.left",
+            "column": "qty",
+            "boundary": { "operator": "eq", "value": { "type": "number", "value": 3 } }
+          },
+          {
+            "id": "right-case",
+            "testId": "test.pkg.multi.unit_test",
+            "inputId": "input.right",
+            "column": "qty",
+            "boundary": { "operator": "eq", "value": { "type": "number", "value": 8 } }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.multi.unit_test",
+            "inputId": "input.left",
+            "fixtureId": "fixture.left",
+            "outputIdentity": "out.left",
+            "complete": true,
+            "columns": [{ "name": "qty", "type": "number" }],
+            "rows": [
+              { "qty": { "type": "number", "value": 2 } },
+              { "qty": { "type": "number", "value": 4 } }
+            ]
+          },
+          {
+            "testId": "test.pkg.multi.unit_test",
+            "inputId": "input.right",
+            "fixtureId": "fixture.right",
+            "outputIdentity": "out.right",
+            "complete": true,
+            "columns": [{ "name": "qty", "type": "number" }],
+            "rows": [
+              { "qty": { "type": "number", "value": 7 } },
+              { "qty": { "type": "number", "value": 8 } },
+              { "qty": { "type": "number", "value": 9 } }
+            ]
+          }
+        ],
+        "cases": []
+      },
+      "expected": [
+        { "test_id": "test.pkg.multi.unit_test", "case_id": "left-case", "missing": ["equal"] }
+      ]
+    },
+    {
+      "id": "clean-text-and-numeric-types",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.text.unit_test",
+            "inputId": "input.text",
+            "fixtureId": "fixture.text",
+            "outputIdentity": "out.text",
+            "complete": true,
+            "columns": [{ "name": "tier", "type": "text" }],
+            "rows": [
+              { "tier": { "type": "text", "value": "basic" } },
+              { "tier": { "type": "text", "value": "pro" } },
+              { "tier": { "type": "text", "value": "vip" } }
+            ]
+          }
+        ],
+        "cases": [
+          {
+            "id": "tier-case",
+            "testId": "test.pkg.text.unit_test",
+            "inputId": "input.text",
+            "column": "tier",
+            "boundary": { "operator": "eq", "value": { "type": "text", "value": "pro" } }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.text.unit_test",
+            "inputId": "input.text",
+            "fixtureId": "fixture.text",
+            "outputIdentity": "out.text",
+            "complete": true,
+            "columns": [{ "name": "tier", "type": "text" }],
+            "rows": [
+              { "tier": { "type": "text", "value": "vip" } },
+              { "tier": { "type": "text", "value": "pro" } },
+              { "tier": { "type": "text", "value": "basic" } }
+            ]
+          }
+        ],
+        "cases": []
+      },
+      "expected": []
+    },
+    {
+      "id": "missing-column-unknown",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.missing.unit_test",
+            "inputId": "input.main",
+            "fixtureId": "fixture.main",
+            "outputIdentity": "out.main",
+            "complete": true,
+            "columns": [{ "name": "amount", "type": "number" }],
+            "rows": [{ "amount": { "type": "number", "value": 1 } }]
+          }
+        ],
+        "cases": [
+          {
+            "id": "missing-case",
+            "testId": "test.pkg.missing.unit_test",
+            "inputId": "input.main",
+            "column": "amount",
+            "boundary": { "operator": "eq", "value": { "type": "number", "value": 1 } }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.missing.unit_test",
+            "inputId": "input.main",
+            "fixtureId": "fixture.main",
+            "outputIdentity": "out.main",
+            "complete": true,
+            "columns": [{ "name": "other", "type": "number" }],
+            "rows": [{ "other": { "type": "number", "value": 1 } }]
+          }
+        ],
+        "cases": []
+      },
+      "expected": [],
+      "unavailable": [{ "case_id": "missing-case", "reason": "missing-column" }]
+    },
+    {
+      "id": "null-witness-unknown",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.null.unit_test",
+            "inputId": "input.main",
+            "fixtureId": "fixture.main",
+            "outputIdentity": "out.main",
+            "complete": true,
+            "columns": [{ "name": "amount", "type": "number" }],
+            "rows": [{ "amount": { "type": "number", "value": 1 } }]
+          }
+        ],
+        "cases": [
+          {
+            "id": "null-case",
+            "testId": "test.pkg.null.unit_test",
+            "inputId": "input.main",
+            "column": "amount",
+            "boundary": { "operator": "eq", "value": { "type": "number", "value": 1 } }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.null.unit_test",
+            "inputId": "input.main",
+            "fixtureId": "fixture.main",
+            "outputIdentity": "out.main",
+            "complete": true,
+            "columns": [{ "name": "amount", "type": "number" }],
+            "rows": [{ "amount": { "type": "null" } }]
+          }
+        ],
+        "cases": []
+      },
+      "expected": [],
+      "unavailable": [{ "case_id": "null-case", "reason": "null-value" }]
+    },
+    {
+      "id": "unsupported-text-ordering",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.unsupported.unit_test",
+            "inputId": "input.main",
+            "fixtureId": "fixture.main",
+            "outputIdentity": "out.main",
+            "complete": true,
+            "columns": [{ "name": "label", "type": "text" }],
+            "rows": [{ "label": { "type": "text", "value": "a" } }]
+          }
+        ],
+        "cases": [
+          {
+            "id": "unsupported-case",
+            "testId": "test.pkg.unsupported.unit_test",
+            "inputId": "input.main",
+            "column": "label",
+            "boundary": { "operator": "lt", "value": { "type": "text", "value": "b" } }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.unsupported.unit_test",
+            "inputId": "input.main",
+            "fixtureId": "fixture.main",
+            "outputIdentity": "out.main",
+            "complete": true,
+            "columns": [{ "name": "label", "type": "text" }],
+            "rows": [{ "label": { "type": "text", "value": "a" } }]
+          }
+        ],
+        "cases": []
+      },
+      "expected": [],
+      "unavailable": [{ "case_id": "unsupported-case", "reason": "unsupported-comparison" }]
+    },
+    {
+      "id": "partial-fixture-unknown",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.partial.unit_test",
+            "inputId": "input.main",
+            "fixtureId": "fixture.main",
+            "outputIdentity": "out.main",
+            "complete": true,
+            "columns": [{ "name": "count", "type": "number" }],
+            "rows": [
+              { "count": { "type": "number", "value": 1 } },
+              { "count": { "type": "number", "value": 2 } }
+            ]
+          }
+        ],
+        "cases": [
+          {
+            "id": "partial-case",
+            "testId": "test.pkg.partial.unit_test",
+            "inputId": "input.main",
+            "column": "count",
+            "boundary": { "operator": "eq", "value": { "type": "number", "value": 2 } }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "testId": "test.pkg.partial.unit_test",
+            "inputId": "input.main",
+            "fixtureId": "fixture.main",
+            "outputIdentity": "out.main",
+            "complete": false,
+            "columns": [{ "name": "count", "type": "number" }],
+            "rows": [{ "count": { "type": "number", "value": 1 } }]
+          }
+        ],
+        "cases": []
+      },
+      "expected": [],
+      "unavailable": [{ "case_id": "partial-case", "reason": "incomplete-fixture" }]
+    }
+  ]
+}
