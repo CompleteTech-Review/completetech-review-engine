@@ -197,25 +197,79 @@ export function scoreEvaluationCase(
 export function aggregateEvaluationScores(
   results: readonly EvaluationCaseResult[],
 ): EvaluationMetrics {
-  if (!results.length || results.length > 32) invalid();
+  const length = results.length;
+  if (!length || length > 32) invalid();
+  type Snapshot = Pick<
+    EvaluationCaseResult,
+    | 'caseId'
+    | 'status'
+    | 'truePositives'
+    | 'falsePositives'
+    | 'falseNegatives'
+    | 'blockingTruePositives'
+    | 'blockingFalsePositives'
+    | 'expectedFindings'
+    | 'actualFindings'
+    | 'clean'
+    | 'falseBlock'
+    | 'inlineComments'
+    | 'elapsedMs'
+    | 'inputTokens'
+    | 'outputTokens'
+  >;
+  const snapshots: Snapshot[] = [];
+  const numericKeys = [
+    'truePositives',
+    'falsePositives',
+    'falseNegatives',
+    'blockingTruePositives',
+    'blockingFalsePositives',
+    'expectedFindings',
+    'actualFindings',
+    'inlineComments',
+    'inputTokens',
+    'outputTokens',
+  ] as const;
   const caseIds = new Set<string>();
-  for (const result of results) {
+  let truePositives = 0;
+  let falsePositives = 0;
+  let falseNegatives = 0;
+  let blockingTruePositives = 0;
+  let blockingFalsePositives = 0;
+  let cleanCases = 0;
+  let falseBlocks = 0;
+  let inlineComments = 0;
+  let elapsedMs = 0;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  for (let index = 0; index < length; index++) {
+    if (!Object.hasOwn(results, index)) invalid();
+    const value = results[index];
+    if (!value || typeof value !== 'object') invalid();
+    // Read each observed field once. Validation and all arithmetic below use this owned copy.
+    const result: Snapshot = {
+      caseId: value.caseId,
+      status: value.status,
+      truePositives: value.truePositives,
+      falsePositives: value.falsePositives,
+      falseNegatives: value.falseNegatives,
+      blockingTruePositives: value.blockingTruePositives,
+      blockingFalsePositives: value.blockingFalsePositives,
+      expectedFindings: value.expectedFindings,
+      actualFindings: value.actualFindings,
+      clean: value.clean,
+      falseBlock: value.falseBlock,
+      inlineComments: value.inlineComments,
+      elapsedMs: value.elapsedMs,
+      inputTokens: value.inputTokens,
+      outputTokens: value.outputTokens,
+    };
+    snapshots.push(result);
     if (caseIds.has(result.caseId)) invalid();
     caseIds.add(result.caseId);
     if (
       result.status !== 'completed' ||
-      ![
-        'truePositives',
-        'falsePositives',
-        'falseNegatives',
-        'blockingTruePositives',
-        'blockingFalsePositives',
-        'expectedFindings',
-        'actualFindings',
-        'inlineComments',
-        'inputTokens',
-        'outputTokens',
-      ].every((key) => integer(result[key as keyof EvaluationCaseResult])) ||
+      !numericKeys.every((key) => integer(result[key])) ||
       !Number.isFinite(result.elapsedMs) ||
       result.elapsedMs < 0 ||
       result.elapsedMs > 120000 ||
@@ -229,16 +283,18 @@ export function aggregateEvaluationScores(
       result.inlineComments > result.actualFindings
     )
       invalid();
+    truePositives += result.truePositives;
+    falsePositives += result.falsePositives;
+    falseNegatives += result.falseNegatives;
+    blockingTruePositives += result.blockingTruePositives;
+    blockingFalsePositives += result.blockingFalsePositives;
+    cleanCases += Number(result.clean);
+    falseBlocks += Number(result.falseBlock);
+    inlineComments += result.inlineComments;
+    elapsedMs += result.elapsedMs;
+    inputTokens += result.inputTokens;
+    outputTokens += result.outputTokens;
   }
-  const sum = (key: keyof EvaluationCaseResult): number =>
-    results.reduce((total, result) => total + Number(result[key]), 0);
-  const truePositives = sum('truePositives');
-  const falsePositives = sum('falsePositives');
-  const falseNegatives = sum('falseNegatives');
-  const blockingTruePositives = sum('blockingTruePositives');
-  const blockingFalsePositives = sum('blockingFalsePositives');
-  const cleanCases = results.filter((result) => result.clean).length;
-  const falseBlocks = results.filter((result) => result.falseBlock).length;
   return Object.freeze({
     truePositives,
     falsePositives,
@@ -256,10 +312,10 @@ export function aggregateEvaluationScores(
     cleanCases,
     falseBlocks,
     falseBlockRate: cleanCases ? falseBlocks / cleanCases : null,
-    inlineCommentsPerPr: sum('inlineComments') / results.length,
-    meanLatencyMs: sum('elapsedMs') / results.length,
-    inputTokens: sum('inputTokens'),
-    outputTokens: sum('outputTokens'),
+    inlineCommentsPerPr: inlineComments / snapshots.length,
+    meanLatencyMs: elapsedMs / snapshots.length,
+    inputTokens,
+    outputTokens,
     cost: null,
     costStatus: 'not_measured',
   });
