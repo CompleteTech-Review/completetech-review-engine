@@ -1,0 +1,693 @@
+{
+  "version": 1,
+  "profile": "loop-query-pagination-gaps-v1",
+  "provenance": "independently-authored-synthetic",
+  "cases": [
+    {
+      "id": "single-iteration-no-gap",
+      "label": "no-gap",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [1],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 50 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 12,
+            "multiplicity": "repeated",
+            "loopBounds": [1],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 100, "offsetStep": 50 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "gapIntroduced": false,
+        "firstSkippedInterval": null,
+        "totalSkippedPositions": null
+      }
+    },
+    {
+      "id": "single-to-multiple-introduces-gap",
+      "label": "gap-introduced",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [1],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 25 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 14,
+            "multiplicity": "repeated",
+            "loopBounds": [3],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 25 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "gapIntroduced": true,
+        "firstSkippedInterval": { "start": "10", "end": "25", "length": "15" },
+        "totalSkippedPositions": "30"
+      }
+    },
+    {
+      "id": "exact-adjacency-shifted-start-no-gap",
+      "label": "no-gap",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 15,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 20, "offsetStep": 10 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "gapIntroduced": false,
+        "firstSkippedInterval": null,
+        "totalSkippedPositions": null
+      }
+    },
+    {
+      "id": "overlap-no-gap",
+      "label": "no-gap",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 16,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 5 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "gapIntroduced": false,
+        "firstSkippedInterval": null,
+        "totalSkippedPositions": null
+      }
+    },
+    {
+      "id": "constant-offset-no-gap",
+      "label": "no-gap",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [5],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 18,
+            "multiplicity": "repeated",
+            "loopBounds": [5],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 10, "offsetStep": 0 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "gapIntroduced": false,
+        "firstSkippedInterval": null,
+        "totalSkippedPositions": null
+      }
+    },
+    {
+      "id": "page-size-shrink-introduces-gap",
+      "label": "gap-introduced",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 20,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 6, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "gapIntroduced": true,
+        "firstSkippedInterval": { "start": "6", "end": "10", "length": "4" },
+        "totalSkippedPositions": "12"
+      }
+    },
+    {
+      "id": "nested-bounds-zero-iteration-no-gap",
+      "label": "no-gap",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [0, 5],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 22,
+            "multiplicity": "repeated",
+            "loopBounds": [5, 0],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 50 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "gapIntroduced": false,
+        "firstSkippedInterval": null,
+        "totalSkippedPositions": null
+      }
+    },
+    {
+      "id": "nested-bounds-introduce-gap",
+      "label": "gap-introduced",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [2, 3],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 24,
+            "multiplicity": "repeated",
+            "loopBounds": [2, 3],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 5, "offsetStep": 14 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "gapIntroduced": true,
+        "firstSkippedInterval": { "start": "15", "end": "19", "length": "4" },
+        "totalSkippedPositions": "20"
+      }
+    },
+    {
+      "id": "preexisting-gap-not-reintroduced",
+      "label": "no-gap",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 15 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 26,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 20 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "gapIntroduced": false,
+        "firstSkippedInterval": null,
+        "totalSkippedPositions": null
+      }
+    },
+    {
+      "id": "large-stride-exact-bigint",
+      "label": "gap-introduced",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [1000000, 1000000],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 28,
+            "multiplicity": "repeated",
+            "loopBounds": [1000000, 1000000],
+            "callsPerIteration": 1,
+            "pagination": {
+              "kind": "offset",
+              "pageSize": 10,
+              "startOffset": 5,
+              "offsetStep": 1000000010
+            }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "gapIntroduced": true,
+        "firstSkippedInterval": { "start": "15", "end": "1000000015", "length": "1000000000" },
+        "totalSkippedPositions": "999999999999000000000"
+      }
+    },
+    {
+      "id": "overflow-safe-integer-boundaries",
+      "label": "gap-introduced",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [2],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 100, "startOffset": 0, "offsetStep": 100 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 30,
+            "multiplicity": "repeated",
+            "loopBounds": [2],
+            "callsPerIteration": 1,
+            "pagination": {
+              "kind": "offset",
+              "pageSize": 100,
+              "startOffset": 9007199254740991,
+              "offsetStep": 200
+            }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "gapIntroduced": true,
+        "firstSkippedInterval": {
+          "start": "9007199254741091",
+          "end": "9007199254741191",
+          "length": "100"
+        },
+        "totalSkippedPositions": "100"
+      }
+    },
+    {
+      "id": "cursor-strategy-inconclusive",
+      "label": "inconclusive",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 32,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "cursor" }
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "gapIntroduced": false,
+        "firstSkippedInterval": null,
+        "totalSkippedPositions": null
+      }
+    },
+    {
+      "id": "unknown-strategy-inconclusive",
+      "label": "inconclusive",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 34,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "unknown" }
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "gapIntroduced": false,
+        "firstSkippedInterval": null,
+        "totalSkippedPositions": null
+      }
+    },
+    {
+      "id": "missing-loop-bound-inconclusive",
+      "label": "inconclusive",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 36,
+            "multiplicity": "repeated",
+            "loopBounds": [null],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 20 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "gapIntroduced": false,
+        "firstSkippedInterval": null,
+        "totalSkippedPositions": null
+      }
+    },
+    {
+      "id": "unknown-calls-per-iteration-inconclusive",
+      "label": "inconclusive",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 38,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": "unknown",
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 20 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "gapIntroduced": false,
+        "firstSkippedInterval": null,
+        "totalSkippedPositions": null
+      }
+    },
+    {
+      "id": "incomplete-snapshot-inconclusive",
+      "label": "inconclusive",
+      "before": {
+        "complete": false,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-1",
+            "siteIdentity": "q-1",
+            "functionName": "fetchBatch",
+            "file": "src/batch.ts",
+            "line": 40,
+            "multiplicity": "repeated",
+            "loopBounds": [4],
+            "callsPerIteration": 1,
+            "pagination": { "kind": "offset", "pageSize": 10, "startOffset": 0, "offsetStep": 20 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "gapIntroduced": false,
+        "firstSkippedInterval": null,
+        "totalSkippedPositions": null
+      }
+    }
+  ]
+}
