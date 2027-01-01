@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "description": "Synthetic offline revision pairs for compareJourneyRecoveryDestinations.",
+  "cases": [
+    {
+      "id": "wrong-first-destination-later-allowed",
+      "category": "scored",
+      "description": "A retry action first reaches a wrong form; a later route to the allowed form is behind that destination.",
+      "previousEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "allowed_form", "recovery": true }
+      ],
+      "headEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "wrong_form", "recovery": true },
+        { "from": "wrong_form", "to": "allowed_form", "recovery": true }
+      ],
+      "expected": [
+        {
+          "flowId": "checkout",
+          "errorStateId": "error",
+          "violation": "wrong-destination",
+          "destinationStateId": "wrong_form",
+          "reachability": "definite"
+        }
+      ]
+    },
+    {
+      "id": "all-recovery-edges-lost",
+      "category": "scored",
+      "description": "The previously available recovery edge is removed and no recovery route remains.",
+      "previousEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "allowed_form", "recovery": true }
+      ],
+      "headEdges": [{ "from": "start", "to": "error" }],
+      "expected": [
+        {
+          "flowId": "checkout",
+          "errorStateId": "error",
+          "violation": "lost-recovery",
+          "reachability": "definite"
+        }
+      ]
+    },
+    {
+      "id": "cycle-with-clean-exit",
+      "category": "clean",
+      "description": "A recovery cycle has a route to the allowed form and terminates safely.",
+      "previousEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "router", "recovery": true },
+        { "from": "router", "to": "bridge", "recovery": true },
+        { "from": "bridge", "to": "router", "recovery": true },
+        { "from": "bridge", "to": "allowed_form", "recovery": true }
+      ],
+      "headEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "router", "recovery": true },
+        { "from": "router", "to": "bridge", "recovery": true },
+        { "from": "bridge", "to": "router", "recovery": true },
+        { "from": "bridge", "to": "allowed_form", "recovery": true }
+      ],
+      "expected": []
+    },
+    {
+      "id": "ordinary-navigation-shortcut",
+      "category": "clean",
+      "description": "An ordinary navigation edge reaches a wrong form but is not declared as a recovery action.",
+      "previousEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "allowed_form", "recovery": true }
+      ],
+      "headEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "allowed_form", "recovery": true },
+        { "from": "error", "to": "wrong_form" }
+      ],
+      "expected": []
+    },
+    {
+      "id": "same-pre-existing-mismatch",
+      "category": "clean",
+      "description": "The wrong recovery destination exists in both revisions and is not a newly reported violation.",
+      "previousEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "wrong_form", "recovery": true }
+      ],
+      "headEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "wrong_form", "recovery": true }
+      ],
+      "expected": []
+    },
+    {
+      "id": "conditional-wrong-destination",
+      "category": "scored",
+      "description": "A newly reachable wrong form requires a conditional recovery edge.",
+      "previousEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "allowed_form", "recovery": true }
+      ],
+      "headEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "allowed_form", "recovery": true },
+        { "from": "error", "to": "wrong_form", "recovery": true, "conditional": true }
+      ],
+      "expected": [
+        {
+          "flowId": "checkout",
+          "errorStateId": "error",
+          "violation": "wrong-destination",
+          "destinationStateId": "wrong_form",
+          "reachability": "possible"
+        }
+      ]
+    },
+    {
+      "id": "incomparable-destination-policy",
+      "category": "inconclusive",
+      "description": "The allowed destination policy changes, so the changed route is not scored as a violation.",
+      "previousEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "allowed_form", "recovery": true }
+      ],
+      "headEdges": [
+        { "from": "start", "to": "error" },
+        { "from": "error", "to": "wrong_form", "recovery": true }
+      ],
+      "headAllowedDestinations": ["other_form"],
+      "expected": [],
+      "expectedInconclusive": "incomparable-policy"
+    }
+  ]
+}
