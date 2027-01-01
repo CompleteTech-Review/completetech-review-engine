@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "description": "Fictional normalized snapshot and destination completion timestamps with independently labeled stale-copy witnesses.",
+  "cases": [
+    {
+      "id": "out-of-order-completion",
+      "inventoryComplete": true,
+      "requiredScopeIds": ["db"],
+      "requiredDestinationIds": ["vault-a"],
+      "evaluatedAt": "2025-01-10T12:00:00Z",
+      "maxAgeMs": 86400000,
+      "observations": [
+        {
+          "transferId": "new-slow",
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "snapshotAt": "2025-01-10T08:00:00Z",
+          "completedAt": "2025-01-10T11:00:00Z"
+        },
+        {
+          "transferId": "old-fast",
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "snapshotAt": "2025-01-08T08:00:00Z",
+          "completedAt": "2025-01-08T09:00:00Z"
+        }
+      ],
+      "expected": [
+        {
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "status": "healthy"
+        }
+      ],
+      "defectWitnesses": []
+    },
+    {
+      "id": "recent-copy-of-old-snapshot",
+      "inventoryComplete": true,
+      "requiredScopeIds": ["db"],
+      "requiredDestinationIds": ["vault-a"],
+      "evaluatedAt": "2025-01-10T12:00:00Z",
+      "maxAgeMs": 86400000,
+      "observations": [
+        {
+          "transferId": "old-recently-copied",
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "snapshotAt": "2025-01-07T08:00:00Z",
+          "completedAt": "2025-01-10T11:30:00Z"
+        }
+      ],
+      "expected": [
+        {
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "status": "breach"
+        }
+      ],
+      "defectWitnesses": [["db", "vault-a"]]
+    },
+    {
+      "id": "equality-is-healthy",
+      "inventoryComplete": true,
+      "requiredScopeIds": ["db"],
+      "requiredDestinationIds": ["vault-a"],
+      "evaluatedAt": "2025-01-10T12:00:00Z",
+      "maxAgeMs": 86400000,
+      "observations": [
+        {
+          "transferId": "edge",
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "snapshotAt": "2025-01-09T12:00:00Z",
+          "completedAt": "2025-01-10T11:00:00Z"
+        }
+      ],
+      "expected": [
+        {
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "status": "healthy"
+        }
+      ],
+      "defectWitnesses": []
+    },
+    {
+      "id": "pending-later-transfer",
+      "inventoryComplete": true,
+      "requiredScopeIds": ["db"],
+      "requiredDestinationIds": ["vault-a"],
+      "evaluatedAt": "2025-01-10T12:00:00Z",
+      "maxAgeMs": 86400000,
+      "observations": [
+        {
+          "transferId": "pending",
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "snapshotAt": "2025-01-10T10:00:00Z",
+          "completedAt": null
+        }
+      ],
+      "expected": [
+        {
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "status": "pending"
+        }
+      ],
+      "defectWitnesses": []
+    },
+    {
+      "id": "missing-and-incomplete-inventory",
+      "inventoryComplete": false,
+      "requiredScopeIds": ["db"],
+      "requiredDestinationIds": ["vault-a"],
+      "evaluatedAt": "2025-01-10T12:00:00Z",
+      "maxAgeMs": 86400000,
+      "observations": [],
+      "expected": [
+        {
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "status": "unknown"
+        }
+      ],
+      "defectWitnesses": []
+    },
+    {
+      "id": "missing-with-complete-inventory",
+      "inventoryComplete": true,
+      "requiredScopeIds": ["db"],
+      "requiredDestinationIds": ["vault-a"],
+      "evaluatedAt": "2025-01-10T12:00:00Z",
+      "maxAgeMs": 86400000,
+      "observations": [],
+      "expected": [
+        {
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "status": "missing"
+        }
+      ],
+      "defectWitnesses": []
+    },
+    {
+      "id": "simultaneous-destinations-one-stale",
+      "inventoryComplete": true,
+      "requiredScopeIds": ["db"],
+      "requiredDestinationIds": ["vault-a", "vault-b"],
+      "evaluatedAt": "2025-01-10T12:00:00Z",
+      "maxAgeMs": 86400000,
+      "observations": [
+        {
+          "transferId": "fresh-a",
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "snapshotAt": "2025-01-10T11:00:00Z",
+          "completedAt": "2025-01-10T11:30:00Z"
+        },
+        {
+          "transferId": "stale-b",
+          "scopeId": "db",
+          "destinationId": "vault-b",
+          "snapshotAt": "2025-01-08T11:00:00Z",
+          "completedAt": "2025-01-10T11:30:00Z"
+        }
+      ],
+      "expected": [
+        {
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "status": "healthy"
+        },
+        {
+          "scopeId": "db",
+          "destinationId": "vault-b",
+          "status": "breach"
+        }
+      ],
+      "defectWitnesses": [["db", "vault-b"]]
+    },
+    {
+      "id": "duplicate-observation",
+      "inventoryComplete": true,
+      "requiredScopeIds": ["db"],
+      "requiredDestinationIds": ["vault-a"],
+      "evaluatedAt": "2025-01-10T12:00:00Z",
+      "maxAgeMs": 86400000,
+      "observations": [
+        {
+          "transferId": "dup",
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "snapshotAt": "2025-01-10T11:00:00Z",
+          "completedAt": "2025-01-10T11:30:00Z"
+        },
+        {
+          "transferId": "dup",
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "snapshotAt": "2025-01-10T11:00:00Z",
+          "completedAt": "2025-01-10T11:30:00Z"
+        }
+      ],
+      "expected": [
+        {
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "status": "healthy"
+        }
+      ],
+      "defectWitnesses": []
+    },
+    {
+      "id": "post-evaluation-completion",
+      "inventoryComplete": true,
+      "requiredScopeIds": ["db"],
+      "requiredDestinationIds": ["vault-a"],
+      "evaluatedAt": "2025-01-10T12:00:00Z",
+      "maxAgeMs": 86400000,
+      "observations": [
+        {
+          "transferId": "future-done",
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "snapshotAt": "2025-01-10T10:00:00Z",
+          "completedAt": "2025-01-10T13:00:00Z"
+        }
+      ],
+      "expected": [
+        {
+          "scopeId": "db",
+          "destinationId": "vault-a",
+          "status": "pending"
+        }
+      ],
+      "defectWitnesses": []
+    }
+  ]
+}
