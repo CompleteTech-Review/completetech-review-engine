@@ -21,7 +21,14 @@ retries are deduplicated by the shared first-review validator. A duration exactl
 `deadlineMs` is on time. Pending, failed, late, missing admissions, and missing PR
 mappings remain distinct. Elapsed replay time is never used as publication evidence.
 
-Inputs are caller-trusted and tenant-isolated. The helper performs no I/O and does
-not authenticate assignments, receipts, admissions, or publications. Incomplete
-evaluations are validated but do not contribute assigned-case denominators. The
-report does not establish live GitHub delivery, a baseline, or a release condition.
+Inputs are caller-trusted and tenant-isolated. The private helper accepts legacy
+assignments as `(caseId, discipline)` pairs, so each assigned `caseId` must occur
+in completed receipts for exactly one corpus digest. If a local ID occurs in more
+than one completed corpus, the helper rejects the input before returning groups;
+callers must provide assignments that do not leave that attribution ambiguous.
+Within a corpus, the assignment applies across its recorded configurations and
+runs, and a case may retain multiple discipline labels. Incomplete evaluations
+are validated but neither establish assignment attribution nor contribute
+assigned-case denominators. The helper performs no I/O and does not authenticate
+assignments, receipts, admissions, or publications. The report does not establish
+live GitHub delivery, a baseline, or a release condition.

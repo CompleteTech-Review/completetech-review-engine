@@ -43,16 +43,17 @@ export function disciplineFirstReview(
   }
 
   const memberships = new Map<string, Set<string>>();
+  const assignmentDisciplines = new Map<string, Set<string>>();
   for (const assignment of input.assignments) {
     if (!assignment || !reference(assignment.caseId) || !reference(assignment.discipline)) {
       throw new Error('Invalid discipline first-review assignments');
     }
-    const disciplines = memberships.get(assignment.caseId) ?? new Set<string>();
+    const disciplines = assignmentDisciplines.get(assignment.caseId) ?? new Set<string>();
     if (disciplines.has(assignment.discipline)) {
       throw new Error('Duplicate discipline first-review assignment');
     }
     disciplines.add(assignment.discipline);
-    memberships.set(assignment.caseId, disciplines);
+    assignmentDisciplines.set(assignment.caseId, disciplines);
   }
 
   // Run the canonical helper once to validate all evidence and mappings, including
@@ -94,10 +95,24 @@ export function disciplineFirstReview(
     for (const result of r.results) entry.caseIds.add(result.caseId);
     completed.set(r.runId, entry);
   }
-  for (const caseId of memberships.keys()) {
-    if (![...completed.values()].some((run) => run.caseIds.has(caseId))) {
+  const corporaByCase = new Map<string, Set<string>>();
+  for (const run of completed.values()) {
+    for (const caseId of run.caseIds) {
+      const corpora = corporaByCase.get(caseId) ?? new Set<string>();
+      corpora.add(run.corpusDigest);
+      corporaByCase.set(caseId, corpora);
+    }
+  }
+  for (const [caseId, disciplines] of assignmentDisciplines) {
+    const corpora = corporaByCase.get(caseId);
+    if (!corpora?.size) {
       throw new Error('Discipline assignment does not match a completed recorded case');
     }
+    if (corpora.size !== 1) {
+      throw new Error('Discipline assignment is ambiguous across corpus digests');
+    }
+    const corpusDigest = [...corpora][0]!;
+    memberships.set(JSON.stringify([corpusDigest, caseId]), disciplines);
   }
 
   const disciplines = [...new Set([...memberships.values()].flatMap((values) => [...values]))].sort(
@@ -105,16 +120,19 @@ export function disciplineFirstReview(
   );
   const groups: DisciplineFirstReviewReport['groups'] = [];
   for (const discipline of disciplines) {
-    const selectedCaseIds = new Set(
-      [...memberships.entries()]
-        .filter(([, values]) => values.has(discipline))
-        .map(([caseId]) => caseId),
-    );
+    const selectedRunCases = new Set<string>();
+    for (const [runId, run] of completed) {
+      for (const caseId of run.caseIds) {
+        if (memberships.get(JSON.stringify([run.corpusDigest, caseId]))?.has(discipline)) {
+          selectedRunCases.add(JSON.stringify([runId, caseId]));
+        }
+      }
+    }
     const selectedMappings = input.mappings.filter((mapping) =>
-      selectedCaseIds.has(mapping.caseId),
+      selectedRunCases.has(JSON.stringify([mapping.evaluationRunId, mapping.caseId])),
     );
     const selectedAdmissions = input.admissions.filter((admission) =>
-      selectedCaseIds.has(admission.caseId),
+      selectedRunCases.has(JSON.stringify([admission.runId, admission.caseId])),
     );
     const selectedBindings = new Set(
       selectedAdmissions.map((admission) =>
@@ -150,7 +168,7 @@ export function disciplineFirstReview(
     for (const run of completed.values()) {
       const groupDisciplineKey = JSON.stringify([run.group, discipline]);
       for (const caseId of run.caseIds) {
-        if (!memberships.get(caseId)?.has(discipline)) continue;
+        if (!memberships.get(JSON.stringify([run.corpusDigest, caseId]))?.has(discipline)) continue;
         casesByGroup.set(groupDisciplineKey, (casesByGroup.get(groupDisciplineKey) ?? 0) + 1);
         const mapping = input.mappings.find(
           (item) =>
