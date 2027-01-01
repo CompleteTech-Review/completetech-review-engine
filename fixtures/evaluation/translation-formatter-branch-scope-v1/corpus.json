@@ -1,0 +1,552 @@
+{
+  "version": "1.0.0",
+  "corpusId": "translation-formatter-branch-scope-v1",
+  "targetLocale": "fr",
+  "description": "Synthetic caller-normalized FormatJS observations evaluating branch-scoped defects that keep message-wide occurrence counts and placeholder parity clean.",
+  "cases": [
+    {
+      "id": "numeric-date-branch-move",
+      "description": "Date argument moves from the detail arm to the summary arm while the numeric argument stays put and message-wide counts stay identical.",
+      "determinate": true,
+      "requiresBranchEvidence": true,
+      "expectMessageWideCountsEqual": true,
+      "source": {
+        "id": "invoice.summary",
+        "location": { "file": "messages/en.json", "line": 12, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              {
+                "selector": "summary",
+                "arguments": [{ "name": "amount", "kind": "number" }]
+              },
+              {
+                "selector": "detail",
+                "arguments": [{ "name": "dueDate", "kind": "date" }]
+              }
+            ]
+          }
+        ]
+      },
+      "target": {
+        "id": "invoice.summary",
+        "location": { "file": "messages/fr.json", "line": 12, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              {
+                "selector": "summary",
+                "arguments": [
+                  { "name": "amount", "kind": "number" },
+                  { "name": "dueDate", "kind": "date" }
+                ]
+              },
+              {
+                "selector": "detail",
+                "arguments": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "branchArgumentsStatus": "checked",
+        "branchArguments": [
+          {
+            "code": "misplaced-argument",
+            "messageId": "invoice.summary",
+            "selectorPath": ["select:mode"],
+            "targetSelector": "summary",
+            "targetLocation": { "file": "messages/fr.json", "line": 12, "column": 3 },
+            "argument": "dueDate",
+            "kind": "date"
+          }
+        ],
+        "argumentMultiplicityStatus": "checked",
+        "argumentMultiplicity": [
+          {
+            "code": "dropped-occurrence",
+            "messageId": "invoice.summary",
+            "targetLocation": { "file": "messages/fr.json", "line": 12, "column": 3 },
+            "argument": "dueDate",
+            "kind": "date",
+            "selectorPath": ["select:mode=detail"],
+            "sourceCount": 1,
+            "targetCount": 0
+          },
+          {
+            "code": "repeated-occurrence",
+            "messageId": "invoice.summary",
+            "targetLocation": { "file": "messages/fr.json", "line": 12, "column": 3 },
+            "argument": "dueDate",
+            "kind": "date",
+            "selectorPath": ["select:mode=summary"],
+            "sourceCount": 0,
+            "targetCount": 1
+          }
+        ],
+        "placeholderParity": []
+      }
+    },
+    {
+      "id": "numeric-date-same-name-branch-swap",
+      "description": "Same argument name used as number in one arm and date in the other swaps branches while message-wide counts and placeholder parity stay clean.",
+      "determinate": true,
+      "requiresBranchEvidence": true,
+      "expectMessageWideCountsEqual": true,
+      "source": {
+        "id": "billing.metric",
+        "location": { "file": "messages/en.json", "line": 24, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              {
+                "selector": "numeric",
+                "arguments": [{ "name": "value", "kind": "number" }]
+              },
+              {
+                "selector": "scheduled",
+                "arguments": [{ "name": "value", "kind": "date" }]
+              }
+            ]
+          }
+        ]
+      },
+      "target": {
+        "id": "billing.metric",
+        "location": { "file": "messages/fr.json", "line": 24, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              {
+                "selector": "numeric",
+                "arguments": [{ "name": "value", "kind": "date" }]
+              },
+              {
+                "selector": "scheduled",
+                "arguments": [{ "name": "value", "kind": "number" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "branchArgumentsStatus": "checked",
+        "branchArguments": [
+          {
+            "code": "misplaced-argument",
+            "messageId": "billing.metric",
+            "selectorPath": ["select:mode"],
+            "targetSelector": "numeric",
+            "targetLocation": { "file": "messages/fr.json", "line": 24, "column": 3 },
+            "argument": "value",
+            "kind": "date"
+          },
+          {
+            "code": "misplaced-argument",
+            "messageId": "billing.metric",
+            "selectorPath": ["select:mode"],
+            "targetSelector": "scheduled",
+            "targetLocation": { "file": "messages/fr.json", "line": 24, "column": 3 },
+            "argument": "value",
+            "kind": "number"
+          }
+        ],
+        "argumentMultiplicityStatus": "checked",
+        "argumentMultiplicity": [
+          {
+            "code": "repeated-occurrence",
+            "messageId": "billing.metric",
+            "targetLocation": { "file": "messages/fr.json", "line": 24, "column": 3 },
+            "argument": "value",
+            "kind": "date",
+            "selectorPath": ["select:mode=numeric"],
+            "sourceCount": 0,
+            "targetCount": 1
+          },
+          {
+            "code": "dropped-occurrence",
+            "messageId": "billing.metric",
+            "targetLocation": { "file": "messages/fr.json", "line": 24, "column": 3 },
+            "argument": "value",
+            "kind": "number",
+            "selectorPath": ["select:mode=numeric"],
+            "sourceCount": 1,
+            "targetCount": 0
+          },
+          {
+            "code": "dropped-occurrence",
+            "messageId": "billing.metric",
+            "targetLocation": { "file": "messages/fr.json", "line": 24, "column": 3 },
+            "argument": "value",
+            "kind": "date",
+            "selectorPath": ["select:mode=scheduled"],
+            "sourceCount": 1,
+            "targetCount": 0
+          },
+          {
+            "code": "repeated-occurrence",
+            "messageId": "billing.metric",
+            "targetLocation": { "file": "messages/fr.json", "line": 24, "column": 3 },
+            "argument": "value",
+            "kind": "number",
+            "selectorPath": ["select:mode=scheduled"],
+            "sourceCount": 0,
+            "targetCount": 1
+          }
+        ],
+        "placeholderParity": []
+      }
+    },
+    {
+      "id": "nested-select-arm-move",
+      "description": "Date argument moves between nested region arms inside tier=free while message-wide counts stay identical.",
+      "determinate": true,
+      "requiresBranchEvidence": true,
+      "expectMessageWideCountsEqual": true,
+      "source": {
+        "id": "plan.renewal",
+        "location": { "file": "messages/en.json", "line": 40, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "tier",
+            "kind": "select",
+            "branches": [
+              {
+                "selector": "free",
+                "arguments": [
+                  {
+                    "name": "region",
+                    "kind": "select",
+                    "branches": [
+                      {
+                        "selector": "eu",
+                        "arguments": [{ "name": "total", "kind": "number" }]
+                      },
+                      {
+                        "selector": "us",
+                        "arguments": [{ "name": "renewal", "kind": "date" }]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "selector": "paid",
+                "arguments": [{ "name": "seatCount", "kind": "number" }]
+              }
+            ]
+          }
+        ]
+      },
+      "target": {
+        "id": "plan.renewal",
+        "location": { "file": "messages/fr.json", "line": 40, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "tier",
+            "kind": "select",
+            "branches": [
+              {
+                "selector": "free",
+                "arguments": [
+                  {
+                    "name": "region",
+                    "kind": "select",
+                    "branches": [
+                      {
+                        "selector": "eu",
+                        "arguments": [
+                          { "name": "total", "kind": "number" },
+                          { "name": "renewal", "kind": "date" }
+                        ]
+                      },
+                      {
+                        "selector": "us",
+                        "arguments": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "selector": "paid",
+                "arguments": [{ "name": "seatCount", "kind": "number" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "branchArgumentsStatus": "checked",
+        "branchArguments": [
+          {
+            "code": "misplaced-argument",
+            "messageId": "plan.renewal",
+            "selectorPath": ["select:tier=free", "select:region"],
+            "targetSelector": "eu",
+            "targetLocation": { "file": "messages/fr.json", "line": 40, "column": 3 },
+            "argument": "renewal",
+            "kind": "date"
+          }
+        ],
+        "argumentMultiplicityStatus": "checked",
+        "argumentMultiplicity": [
+          {
+            "code": "repeated-occurrence",
+            "messageId": "plan.renewal",
+            "targetLocation": { "file": "messages/fr.json", "line": 40, "column": 3 },
+            "argument": "renewal",
+            "kind": "date",
+            "selectorPath": ["select:tier=free", "select:region=eu"],
+            "sourceCount": 0,
+            "targetCount": 1
+          },
+          {
+            "code": "dropped-occurrence",
+            "messageId": "plan.renewal",
+            "targetLocation": { "file": "messages/fr.json", "line": 40, "column": 3 },
+            "argument": "renewal",
+            "kind": "date",
+            "selectorPath": ["select:tier=free", "select:region=us"],
+            "sourceCount": 1,
+            "targetCount": 0
+          }
+        ],
+        "placeholderParity": []
+      }
+    },
+    {
+      "id": "balanced-branch-loss-and-duplicate",
+      "description": "Numeric argument is dropped from summary and duplicated in detail, keeping message-wide counts, placeholder parity, and branch placement diagnostics clean.",
+      "determinate": true,
+      "requiresBranchEvidence": true,
+      "expectMessageWideCountsEqual": true,
+      "source": {
+        "id": "invoice.balance",
+        "location": { "file": "messages/en.json", "line": 60, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              {
+                "selector": "summary",
+                "arguments": [
+                  { "name": "amount", "kind": "number" },
+                  { "name": "dueDate", "kind": "date" }
+                ]
+              },
+              {
+                "selector": "detail",
+                "arguments": [
+                  { "name": "amount", "kind": "number" },
+                  { "name": "dueDate", "kind": "date" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "target": {
+        "id": "invoice.balance",
+        "location": { "file": "messages/fr.json", "line": 60, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              {
+                "selector": "summary",
+                "arguments": [{ "name": "dueDate", "kind": "date" }]
+              },
+              {
+                "selector": "detail",
+                "arguments": [
+                  { "name": "amount", "kind": "number" },
+                  { "name": "amount", "kind": "number" },
+                  { "name": "dueDate", "kind": "date" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "branchArgumentsStatus": "checked",
+        "branchArguments": [],
+        "argumentMultiplicityStatus": "checked",
+        "argumentMultiplicity": [
+          {
+            "code": "repeated-occurrence",
+            "messageId": "invoice.balance",
+            "targetLocation": { "file": "messages/fr.json", "line": 60, "column": 3 },
+            "argument": "amount",
+            "kind": "number",
+            "selectorPath": ["select:mode=detail"],
+            "sourceCount": 1,
+            "targetCount": 2
+          },
+          {
+            "code": "dropped-occurrence",
+            "messageId": "invoice.balance",
+            "targetLocation": { "file": "messages/fr.json", "line": 60, "column": 3 },
+            "argument": "amount",
+            "kind": "number",
+            "selectorPath": ["select:mode=summary"],
+            "sourceCount": 1,
+            "targetCount": 0
+          }
+        ],
+        "placeholderParity": []
+      }
+    },
+    {
+      "id": "clean-sibling-reorder",
+      "description": "Clean reordering of sibling arguments and sibling select arms produces no diagnostics from any checker.",
+      "determinate": true,
+      "requiresBranchEvidence": false,
+      "expectMessageWideCountsEqual": true,
+      "source": {
+        "id": "invoice.header",
+        "location": { "file": "messages/en.json", "line": 78, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              {
+                "selector": "summary",
+                "arguments": [
+                  { "name": "amount", "kind": "number" },
+                  { "name": "dueDate", "kind": "date" }
+                ]
+              },
+              {
+                "selector": "detail",
+                "arguments": [
+                  { "name": "customer", "kind": "argument" },
+                  { "name": "dueDate", "kind": "date" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "target": {
+        "id": "invoice.header",
+        "location": { "file": "messages/fr.json", "line": 78, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              {
+                "selector": "detail",
+                "arguments": [
+                  { "name": "dueDate", "kind": "date" },
+                  { "name": "customer", "kind": "argument" }
+                ]
+              },
+              {
+                "selector": "summary",
+                "arguments": [
+                  { "name": "dueDate", "kind": "date" },
+                  { "name": "amount", "kind": "number" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "branchArgumentsStatus": "checked",
+        "branchArguments": [],
+        "argumentMultiplicityStatus": "checked",
+        "argumentMultiplicity": [],
+        "placeholderParity": []
+      }
+    },
+    {
+      "id": "unavailable-syntax",
+      "description": "Unavailable target syntax yields inconclusive diagnostics and is excluded from determinate branch scoring.",
+      "determinate": false,
+      "requiresBranchEvidence": false,
+      "expectMessageWideCountsEqual": null,
+      "source": {
+        "id": "invoice.footer",
+        "location": { "file": "messages/en.json", "line": 94, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              {
+                "selector": "summary",
+                "arguments": [{ "name": "amount", "kind": "number" }]
+              },
+              {
+                "selector": "detail",
+                "arguments": [{ "name": "dueDate", "kind": "date" }]
+              }
+            ]
+          }
+        ]
+      },
+      "target": {
+        "id": "invoice.footer",
+        "location": { "file": "messages/fr.json", "line": 94, "column": 3 },
+        "status": "unavailable",
+        "reason": "parser-disabled"
+      },
+      "expected": {
+        "branchArgumentsStatus": "inconclusive",
+        "branchArguments": [
+          {
+            "code": "syntax-unavailable",
+            "messageId": "invoice.footer",
+            "targetLocation": { "file": "messages/fr.json", "line": 94, "column": 3 },
+            "reason": "parse-unavailable"
+          }
+        ],
+        "argumentMultiplicityStatus": "inconclusive",
+        "argumentMultiplicity": [
+          {
+            "code": "syntax-unavailable",
+            "messageId": "invoice.footer",
+            "targetLocation": { "file": "messages/fr.json", "line": 94, "column": 3 },
+            "reason": "parse-unavailable"
+          }
+        ],
+        "placeholderParity": [
+          {
+            "code": "syntax-unavailable",
+            "messageId": "invoice.footer",
+            "sourceLocation": { "file": "messages/en.json", "line": 94, "column": 3 },
+            "targetLocation": { "file": "messages/fr.json", "line": 94, "column": 3 },
+            "reason": "parser-disabled"
+          }
+        ]
+      }
+    }
+  ]
+}
