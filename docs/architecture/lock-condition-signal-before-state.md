@@ -1,0 +1,9 @@
+# Lock condition signal-before-state evidence
+
+`compareLockConditionSignalBeforeState` compares synthetic, caller-normalized producer control-flow graphs from two revisions. The caller supplies `signal` nodes (with stable `operation`, `guardId`, and `conditionId` identities), `unlock` nodes (with `guardId`), `predicate-update` nodes (with `guardId` and `predicateId`), `exit` or `other` nodes, and explicit directed edges.
+
+For each producer transition matched across `before` and `after` by `(operation, guardId, conditionId)`, the analyzer reports a `possible-missed-wakeup-signal-before-state` finding only when an `after` path signals waiters, releases the same guard, updates a predicate under that guard, and then exits, terminates, or loops without a further notification on the same `(guardId, conditionId)` — and no matching ordering existed for that update node in `before`. Updates before signaling, updates after signaling but before unlocking, branches that bypass the update, and updates followed on every continuation by a matching notification do not trigger a finding. Unreachable nodes and missing transition links do not imply ordering.
+
+Each finding retains deterministic witness identities (`operation`, `guardId`, `conditionId`, `predicateId`) and a bounded witness path (capped at 128 nodes with `pathTruncated: true` if exceeded) using lexically sorted traversal. Incomplete graphs return `status: 'inconclusive'`. Duplicate or malformed nodes, dangling edges, and graphs exceeding fixed node or edge bounds are rejected.
+
+This is normalized Tier 0 model evidence only. It does not extract source control flow, prove completeness of caller-supplied graphs or identities, establish a reproduced concurrency failure, or execute tests. Results remain `model_inferred`; no package export, tool execution, or live runtime wiring is added.
