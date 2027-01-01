@@ -1,0 +1,365 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-terminal-exchange-and-unresolved-paths",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [
+              {
+                "key": "usedA",
+                "alias": "branchA"
+              },
+              {
+                "key": "branchA",
+                "alias": "terminalA"
+              },
+              {
+                "key": "usedB",
+                "alias": "branchB"
+              },
+              {
+                "key": "branchB",
+                "alias": "terminalB"
+              },
+              {
+                "key": "sharedOne",
+                "alias": "shared"
+              },
+              {
+                "key": "sharedTwo",
+                "alias": "shared"
+              },
+              {
+                "key": "shared",
+                "alias": "stableTerminal"
+              },
+              {
+                "key": "deep",
+                "alias": "deepOne"
+              },
+              {
+                "key": "deepOne",
+                "alias": "deepTwo"
+              },
+              {
+                "key": "deepTwo",
+                "alias": "originalTerminal"
+              },
+              {
+                "key": "missingPath",
+                "alias": "stillPresent"
+              },
+              {
+                "key": "stillPresent",
+                "alias": "originalTerminal"
+              },
+              {
+                "key": "cyclePath",
+                "alias": "cycleOne"
+              },
+              {
+                "key": "cycleOne",
+                "alias": "originalTerminal"
+              },
+              {
+                "key": "terminalA"
+              },
+              {
+                "key": "terminalB"
+              },
+              {
+                "key": "stableTerminal"
+              },
+              {
+                "key": "originalTerminal"
+              },
+              {
+                "key": "deepThree"
+              },
+              {
+                "key": "cycleTwo"
+              }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark.json",
+            "complete": true,
+            "tokens": [
+              {
+                "key": "usedA",
+                "alias": "nightTerminal"
+              },
+              {
+                "key": "nightTerminal"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [
+              {
+                "key": "usedA",
+                "alias": "branchA"
+              },
+              {
+                "key": "branchA",
+                "alias": "terminalB"
+              },
+              {
+                "key": "usedB",
+                "alias": "branchB"
+              },
+              {
+                "key": "branchB",
+                "alias": "terminalA"
+              },
+              {
+                "key": "sharedOne",
+                "alias": "shared"
+              },
+              {
+                "key": "sharedTwo",
+                "alias": "shared"
+              },
+              {
+                "key": "shared",
+                "alias": "stableTerminal"
+              },
+              {
+                "key": "deep",
+                "alias": "deepOne"
+              },
+              {
+                "key": "deepOne",
+                "alias": "deepTwo"
+              },
+              {
+                "key": "deepTwo",
+                "alias": "deepThree"
+              },
+              {
+                "key": "deepThree",
+                "alias": "originalTerminal"
+              },
+              {
+                "key": "missingPath",
+                "alias": "stillPresent"
+              },
+              {
+                "key": "stillPresent",
+                "alias": "noLongerPresent"
+              },
+              {
+                "key": "cyclePath",
+                "alias": "cycleOne"
+              },
+              {
+                "key": "cycleOne",
+                "alias": "cycleTwo"
+              },
+              {
+                "key": "cycleTwo",
+                "alias": "cycleOne"
+              },
+              {
+                "key": "terminalA"
+              },
+              {
+                "key": "terminalB"
+              },
+              {
+                "key": "stableTerminal"
+              },
+              {
+                "key": "originalTerminal"
+              }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark.json",
+            "complete": true,
+            "tokens": [
+              {
+                "key": "usedA",
+                "alias": "nightTerminal"
+              },
+              {
+                "key": "nightTerminal"
+              }
+            ]
+          }
+        ]
+      },
+      "usages": [
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 10,
+          "key": "usedA"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 11,
+          "key": "usedB"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 12,
+          "key": "sharedOne"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 13,
+          "key": "sharedTwo"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 14,
+          "key": "deep"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 15,
+          "key": "missingPath"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 16,
+          "key": "cyclePath"
+        },
+        {
+          "theme": "dark",
+          "file": "src/card.css",
+          "line": 10,
+          "key": "usedA"
+        }
+      ],
+      "expected": [
+        {
+          "code": "terminal-retargeted",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/card.css",
+          "line": 10,
+          "key": "usedA",
+          "beforeTerminalKey": "terminalA",
+          "afterTerminalKey": "terminalB"
+        },
+        {
+          "code": "terminal-retargeted",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/card.css",
+          "line": 11,
+          "key": "usedB",
+          "beforeTerminalKey": "terminalB",
+          "afterTerminalKey": "terminalA"
+        }
+      ],
+      "unresolved": [
+        {
+          "code": "unresolved-chain",
+          "reason": "missing-reference",
+          "side": "after",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/card.css",
+          "line": 15,
+          "key": "missingPath",
+          "reference": "noLongerPresent"
+        },
+        {
+          "code": "unresolved-chain",
+          "reason": "alias-cycle",
+          "side": "after",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/card.css",
+          "line": 16,
+          "key": "cyclePath",
+          "reference": "cycleOne"
+        }
+      ]
+    },
+    {
+      "id": "clean-stable-terminal-identities",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [
+              {
+                "key": "button",
+                "alias": "buttonBase"
+              },
+              {
+                "key": "buttonBase",
+                "alias": "surface"
+              },
+              {
+                "key": "surface"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [
+              {
+                "key": "button",
+                "alias": "buttonNext"
+              },
+              {
+                "key": "buttonNext",
+                "alias": "buttonBase"
+              },
+              {
+                "key": "buttonBase",
+                "alias": "surface"
+              },
+              {
+                "key": "surface"
+              }
+            ]
+          }
+        ]
+      },
+      "usages": [
+        {
+          "theme": "light",
+          "file": "src/button.css",
+          "line": 4,
+          "key": "button"
+        }
+      ],
+      "expected": [],
+      "unresolved": []
+    }
+  ]
+}
