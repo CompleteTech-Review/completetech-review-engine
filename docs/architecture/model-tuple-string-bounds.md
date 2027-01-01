@@ -1,0 +1,7 @@
+# ModelGuard tuple string length comparison
+
+`compareModelTupleStringBounds` performs a bounded offline comparison of matching string schemas at retained positions in Draft 2020-12 `prefixItems` tuples. The root must declare `https://json-schema.org/draft/2020-12/schema`. Tuple positions may contain nested objects and tuples. Paths reuse the structured property and tuple index segments defined by `model-output-tuple-shape`, so equal property names at different positions remain distinct.
+
+The comparator reports `increased-min-length` or `decreased-min-length` when the effective minimum changes (an omitted `minLength` is zero), `increased-max-length` when the maximum grows, and `removed-max-length` when a finite maximum becomes unbounded. It reports each changed bound independently. Positions at or beyond the new tuple's `maxItems` are excluded. Ordinary homogeneous arrays are outside scope and produce no tuple string diagnostics.
+
+References, alternatives, malformed limits, unsupported schema keywords, incompatible node shapes, incomplete inputs, cycles and inputs exceeding the traversal limits produce one `inconclusive` diagnostic without echoing input. Inputs and output are bounded, property traversal and diagnostic ordering are deterministic, and all results remain `model_inferred`. This comparison does not establish runtime validation or provider behavior; generated responses and external integrations are outside scope.
