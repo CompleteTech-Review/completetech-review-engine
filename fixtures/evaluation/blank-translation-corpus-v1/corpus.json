@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "namespaces": ["common", "billing"],
+  "requiredKeysByNamespace": {
+    "common": [["title"], ["menu", "title"], ["optional"]],
+    "billing": [["title"], ["menu", "title"]]
+  },
+  "sourceResources": [
+    {
+      "namespace": "common",
+      "file": "en/common.json",
+      "complete": true,
+      "tree": {
+        "title": "Welcome",
+        "menu": { "title": "Menu" },
+        "optional": "Optional"
+      }
+    },
+    {
+      "namespace": "billing",
+      "file": "en/billing.json",
+      "complete": true,
+      "tree": {
+        "title": "Invoice",
+        "menu": { "title": "Payment method" }
+      }
+    }
+  ],
+  "exemptions": [{ "namespace": "common", "path": ["optional"] }],
+  "cases": [
+    {
+      "id": "fr-defective",
+      "locale": "fr-FR",
+      "targetResources": [
+        {
+          "namespace": "common",
+          "file": "fr-FR/common.json",
+          "complete": true,
+          "tree": {
+            "title": " \t ",
+            "menu": { "title": "Menu" },
+            "optional": ""
+          }
+        },
+        {
+          "namespace": "billing",
+          "file": "fr-FR/billing.json",
+          "complete": true,
+          "tree": {
+            "title": "Facture",
+            "menu": { "title": "  \n" }
+          }
+        }
+      ],
+      "expected": [
+        { "locale": "fr-FR", "namespace": "common", "path": ["title"] },
+        { "locale": "fr-FR", "namespace": "billing", "path": ["menu", "title"] }
+      ]
+    },
+    {
+      "id": "de-defective",
+      "locale": "de-DE",
+      "targetResources": [
+        {
+          "namespace": "common",
+          "file": "de-DE/common.json",
+          "complete": true,
+          "tree": {
+            "title": "Willkommen",
+            "menu": { "title": "" },
+            "optional": ""
+          }
+        },
+        {
+          "namespace": "billing",
+          "file": "de-DE/billing.json",
+          "complete": true,
+          "tree": {
+            "title": "Rechnung",
+            "menu": { "title": "Zahlungsart" }
+          }
+        }
+      ],
+      "expected": [{ "locale": "de-DE", "namespace": "common", "path": ["menu", "title"] }]
+    },
+    {
+      "id": "fr-corrected",
+      "locale": "fr-FR",
+      "targetResources": [
+        {
+          "namespace": "common",
+          "file": "fr-FR/common.json",
+          "complete": true,
+          "tree": {
+            "title": "Bienvenue",
+            "menu": { "title": "Menu" },
+            "optional": ""
+          }
+        },
+        {
+          "namespace": "billing",
+          "file": "fr-FR/billing.json",
+          "complete": true,
+          "tree": {
+            "title": "Facture",
+            "menu": { "title": "Mode de paiement" }
+          }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "es-incomplete",
+      "locale": "es-ES",
+      "targetResources": [
+        {
+          "namespace": "common",
+          "file": "es-ES/common.json",
+          "complete": false,
+          "tree": {
+            "title": "   ",
+            "menu": {},
+            "optional": ""
+          }
+        }
+      ],
+      "expected": [{ "locale": "es-ES", "namespace": "common", "path": ["title"] }]
+    }
+  ]
+}

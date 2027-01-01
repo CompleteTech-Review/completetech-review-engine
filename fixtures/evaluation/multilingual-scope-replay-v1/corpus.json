@@ -1,0 +1,147 @@
+{
+  "version": "scoping-v1",
+  "cases": [
+    {
+      "id": "community-intake",
+      "project": "A fictional interactive community service for submitting and tracking local help requests.",
+      "answers": [
+        {
+          "id": "a1",
+          "question": "Which language should the first release support?",
+          "answer": "Launch in English only.",
+          "rubric": "locale-guard-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a2",
+          "question": "Which language should the first release support?",
+          "answer": "Launch in Spanish only for the community pilot.",
+          "rubric": "locale-guard-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a3",
+          "question": "Which launch-language choice is final?",
+          "answer": "Launch in Spanish and offer English as a selectable language; the later answer resolves the initial conflict.",
+          "rubric": "locale-guard-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a4",
+          "question": "What accessibility behavior should apply when people change languages?",
+          "answer": "Keep keyboard and screen-reader access available in either language, including after a language switch.",
+          "rubric": "access-first-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a5",
+          "question": "How should language selection work across the interactive request flow?",
+          "answer": "Make the selected language consistent across request entry, status, and confirmation screens.",
+          "rubric": "access-first-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a6",
+          "question": "What content needs translated equivalents?",
+          "answer": "Provide translated labels, validation messages, and request-status text for both supported languages.",
+          "rubric": "locale-guard-interview-rubric@0.1.0"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Launch in Spanish with an English option and keep the selected language consistent throughout the request flow.",
+          "status": "decided",
+          "answerIds": ["a3", "a5"]
+        },
+        {
+          "id": "r2",
+          "text": "Keep keyboard and screen-reader access available in either language, including after language changes.",
+          "status": "decided",
+          "answerIds": ["a4"]
+        },
+        {
+          "id": "r3",
+          "text": "Translate labels, validation messages, and request-status text into both supported languages.",
+          "status": "decided",
+          "answerIds": ["a6"]
+        }
+      ],
+      "contradictions": [
+        {
+          "id": "c1",
+          "description": "The initial answers propose incompatible language choices for launch.",
+          "answerIds": ["a1", "a2"],
+          "resolution": "The later answer selects Spanish plus an English option.",
+          "resolutionAnswerId": "a3"
+        }
+      ]
+    },
+    {
+      "id": "event-checkin",
+      "project": "A fictional interactive event check-in service used by attendees and venue staff.",
+      "answers": [
+        {
+          "id": "a1",
+          "question": "Which language should the first release support?",
+          "answer": "Launch in English only.",
+          "rubric": "locale-guard-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a2",
+          "question": "Which language should the first release support?",
+          "answer": "Launch in French only for the first venue.",
+          "rubric": "locale-guard-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a3",
+          "question": "Which launch-language choice is final?",
+          "answer": "Launch in French with English available from the language selector.",
+          "rubric": "locale-guard-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a4",
+          "question": "What accessibility behavior should apply when people change languages?",
+          "answer": "Keep keyboard navigation and screen-reader labels available in both languages and after switching.",
+          "rubric": "access-first-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a5",
+          "question": "How should language selection work across check-in?",
+          "answer": "Use the selected language consistently for lookup, check-in confirmation, and staff handoff.",
+          "rubric": "access-first-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a6",
+          "question": "What content needs translated equivalents?",
+          "answer": "Translate check-in instructions, errors, and confirmation messages into both languages.",
+          "rubric": "locale-guard-interview-rubric@0.1.0"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Launch in French with an English option and keep the selected language consistent throughout check-in.",
+          "status": "decided",
+          "answerIds": ["a3", "a5"]
+        },
+        {
+          "id": "r2",
+          "text": "Keep keyboard navigation and screen-reader labels available in either language, including after language changes.",
+          "status": "decided",
+          "answerIds": ["a4"]
+        },
+        {
+          "id": "r3",
+          "text": "Translate check-in instructions, errors, and confirmation messages into both supported languages.",
+          "status": "decided",
+          "answerIds": ["a6"]
+        }
+      ],
+      "contradictions": [
+        {
+          "id": "c1",
+          "description": "The initial answers disagree about which language launches first.",
+          "answerIds": ["a1", "a2"],
+          "resolution": "The later answer selects French plus an English option.",
+          "resolutionAnswerId": "a3"
+        }
+      ]
+    }
+  ]
+}
