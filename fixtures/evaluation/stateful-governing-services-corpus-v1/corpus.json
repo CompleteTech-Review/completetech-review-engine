@@ -1,0 +1,428 @@
+{
+  "version": 1,
+  "chart": { "name": "ledger", "version": "1.0.0" },
+  "cases": [
+    {
+      "id": "missing-blue",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/workloads.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "ledger",
+              "namespace": "blue"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "ledger",
+              "namespace": "green"
+            }
+          ]
+        },
+        {
+          "path": "templates/services.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "peers",
+              "namespace": "green"
+            }
+          ]
+        }
+      ],
+      "observations": {
+        "statefulSets": [
+          {
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 0,
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" }
+          },
+          {
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 1,
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" }
+          }
+        ],
+        "services": [
+          {
+            "templatePath": "templates/services.yaml",
+            "documentIndex": 0,
+            "clusterIP": "192.0.2.10"
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "links": [
+          {
+            "status": "missing-chart-owned-service",
+            "statefulSet": {
+              "name": "ledger",
+              "namespace": "blue",
+              "source": { "templatePath": "templates/workloads.yaml", "documentIndex": 0 }
+            },
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" },
+            "matchedServices": [],
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "status": "non-headless-service",
+            "statefulSet": {
+              "name": "ledger",
+              "namespace": "green",
+              "source": { "templatePath": "templates/workloads.yaml", "documentIndex": 1 }
+            },
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" },
+            "matchedServices": [
+              {
+                "source": { "templatePath": "templates/services.yaml", "documentIndex": 0 },
+                "clusterIP": "192.0.2.10"
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnosticCodes": ["missing-chart-owned-service", "non-headless-governing-service"]
+      }
+    },
+    {
+      "id": "missing-green",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/workloads.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "ledger",
+              "namespace": "green"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "ledger",
+              "namespace": "blue"
+            }
+          ]
+        },
+        {
+          "path": "templates/services.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "peers",
+              "namespace": "blue"
+            }
+          ]
+        }
+      ],
+      "observations": {
+        "statefulSets": [
+          {
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 0,
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" }
+          },
+          {
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 1,
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" }
+          }
+        ],
+        "services": [
+          {
+            "templatePath": "templates/services.yaml",
+            "documentIndex": 0,
+            "clusterIP": "192.0.2.10"
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "links": [
+          {
+            "status": "non-headless-service",
+            "statefulSet": {
+              "name": "ledger",
+              "namespace": "blue",
+              "source": { "templatePath": "templates/workloads.yaml", "documentIndex": 1 }
+            },
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" },
+            "matchedServices": [
+              {
+                "source": { "templatePath": "templates/services.yaml", "documentIndex": 0 },
+                "clusterIP": "192.0.2.10"
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "status": "missing-chart-owned-service",
+            "statefulSet": {
+              "name": "ledger",
+              "namespace": "green",
+              "source": { "templatePath": "templates/workloads.yaml", "documentIndex": 0 }
+            },
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" },
+            "matchedServices": [],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnosticCodes": ["missing-chart-owned-service", "non-headless-governing-service"]
+      }
+    },
+    {
+      "id": "external-reference",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/workloads.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "ledger",
+              "namespace": "blue"
+            }
+          ]
+        }
+      ],
+      "observations": {
+        "statefulSets": [
+          {
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 0,
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "external", "source": "platform-contract" }
+          }
+        ],
+        "services": []
+      },
+      "expected": {
+        "status": "complete",
+        "links": [
+          {
+            "status": "outside-inventory",
+            "statefulSet": {
+              "name": "ledger",
+              "namespace": "blue",
+              "source": { "templatePath": "templates/workloads.yaml", "documentIndex": 0 }
+            },
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "external", "source": "platform-contract" },
+            "matchedServices": [],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnosticCodes": ["external-service-reference"]
+      }
+    },
+    {
+      "id": "unknown-ownership",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/workloads.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "ledger",
+              "namespace": "blue"
+            }
+          ]
+        }
+      ],
+      "observations": {
+        "statefulSets": [
+          {
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 0,
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "unknown", "source": "ownership-inventory" }
+          }
+        ],
+        "services": []
+      },
+      "expected": {
+        "status": "complete",
+        "links": [
+          {
+            "status": "unconfirmed-ownership",
+            "statefulSet": {
+              "name": "ledger",
+              "namespace": "blue",
+              "source": { "templatePath": "templates/workloads.yaml", "documentIndex": 0 }
+            },
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "unknown", "source": "ownership-inventory" },
+            "matchedServices": [],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnosticCodes": ["ownership-evidence-missing"]
+      }
+    },
+    {
+      "id": "headless-pair",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/workloads.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "ledger",
+              "namespace": "blue"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "ledger",
+              "namespace": "green"
+            }
+          ]
+        },
+        {
+          "path": "templates/services.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "peers",
+              "namespace": "green"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "peers",
+              "namespace": "blue"
+            }
+          ]
+        }
+      ],
+      "observations": {
+        "statefulSets": [
+          {
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 0,
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" }
+          },
+          {
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 1,
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" }
+          }
+        ],
+        "services": [
+          { "templatePath": "templates/services.yaml", "documentIndex": 0, "clusterIP": "None" },
+          { "templatePath": "templates/services.yaml", "documentIndex": 1, "clusterIP": "None" }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "links": [
+          {
+            "status": "resolved",
+            "statefulSet": {
+              "name": "ledger",
+              "namespace": "blue",
+              "source": { "templatePath": "templates/workloads.yaml", "documentIndex": 0 }
+            },
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" },
+            "matchedServices": [
+              {
+                "source": { "templatePath": "templates/services.yaml", "documentIndex": 1 },
+                "clusterIP": "None"
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "status": "resolved",
+            "statefulSet": {
+              "name": "ledger",
+              "namespace": "green",
+              "source": { "templatePath": "templates/workloads.yaml", "documentIndex": 1 }
+            },
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" },
+            "matchedServices": [
+              {
+                "source": { "templatePath": "templates/services.yaml", "documentIndex": 0 },
+                "clusterIP": "None"
+              }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnosticCodes": []
+      }
+    },
+    {
+      "id": "incomplete-render",
+      "completeness": "incomplete",
+      "templates": [
+        {
+          "path": "templates/workloads.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "ledger",
+              "namespace": "blue"
+            }
+          ]
+        }
+      ],
+      "observations": {
+        "statefulSets": [
+          {
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 0,
+            "serviceName": "peers",
+            "serviceOwnership": { "scope": "chart-owned", "source": "chart-values" }
+          }
+        ],
+        "services": []
+      },
+      "expected": {
+        "status": "inconclusive",
+        "links": [],
+        "diagnosticCodes": ["render-unavailable"]
+      }
+    }
+  ]
+}
