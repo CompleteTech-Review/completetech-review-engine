@@ -1,0 +1,211 @@
+{
+  "version": "aria-rule-attribution-corpus-v1",
+  "mapping": {
+    "version": "accessfirst-review-1",
+    "rules": [
+      {
+        "tool": "eslint",
+        "toolVersion": "10.15.0",
+        "rule": "jsx-a11y/alt-text",
+        "findingType": "semantics",
+        "wcag": ["1.1.1"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "mapped-violation-on-changed-code",
+      "provenance": { "toolName": "eslint", "toolVersion": "10.15.0", "tier": 0 },
+      "repositoryRoot": "/checkout",
+      "changedFiles": [{ "path": "src/page.tsx", "lines": [{ "start": 5, "end": 5 }] }],
+      "report": [
+        {
+          "filePath": "/checkout/src/page.tsx",
+          "messages": [
+            {
+              "ruleId": "jsx-a11y/alt-text",
+              "severity": 2,
+              "message": "Synthetic missing alternative",
+              "line": 5,
+              "column": 3
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0
+        }
+      ],
+      "expectedStatus": "complete",
+      "labels": [
+        {
+          "rule": "jsx-a11y/alt-text",
+          "location": { "path": "src/page.tsx", "line": 5 },
+          "mapping": "mapped",
+          "wcag": ["1.1.1"],
+          "changed": true
+        }
+      ]
+    },
+    {
+      "id": "unrelated-rule-on-same-line",
+      "provenance": { "toolName": "eslint", "toolVersion": "10.15.0", "tier": 0 },
+      "repositoryRoot": "/checkout",
+      "changedFiles": [{ "path": "src/page.tsx", "lines": [{ "start": 5, "end": 5 }] }],
+      "report": [
+        {
+          "filePath": "/checkout/src/page.tsx",
+          "messages": [
+            {
+              "ruleId": "jsx-a11y/alt-text",
+              "severity": 2,
+              "message": "Synthetic missing alternative",
+              "line": 5,
+              "column": 3
+            },
+            {
+              "ruleId": "synthetic/no-console",
+              "severity": 1,
+              "message": "Synthetic unrelated rule",
+              "line": 5,
+              "column": 3
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 1
+        }
+      ],
+      "expectedStatus": "complete",
+      "labels": [
+        {
+          "rule": "jsx-a11y/alt-text",
+          "location": { "path": "src/page.tsx", "line": 5 },
+          "mapping": "mapped",
+          "wcag": ["1.1.1"],
+          "changed": true
+        },
+        {
+          "rule": "synthetic/no-console",
+          "location": { "path": "src/page.tsx", "line": 5 },
+          "mapping": "unmapped",
+          "wcag": [],
+          "changed": true
+        }
+      ]
+    },
+    {
+      "id": "repeated-rule-across-files",
+      "provenance": { "toolName": "eslint", "toolVersion": "10.15.0", "tier": 0 },
+      "repositoryRoot": "/checkout",
+      "changedFiles": [
+        { "path": "src/first.tsx", "lines": [{ "start": 2, "end": 2 }] },
+        { "path": "src/second.tsx", "lines": [{ "start": 7, "end": 7 }] }
+      ],
+      "report": [
+        {
+          "filePath": "/checkout/src/first.tsx",
+          "messages": [
+            {
+              "ruleId": "jsx-a11y/alt-text",
+              "severity": 2,
+              "message": "Synthetic first file",
+              "line": 2,
+              "column": 1
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0
+        },
+        {
+          "filePath": "/checkout/src/second.tsx",
+          "messages": [
+            {
+              "ruleId": "jsx-a11y/alt-text",
+              "severity": 2,
+              "message": "Synthetic second file",
+              "line": 7,
+              "column": 4
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0
+        }
+      ],
+      "expectedStatus": "complete",
+      "labels": [
+        {
+          "rule": "jsx-a11y/alt-text",
+          "location": { "path": "src/first.tsx", "line": 2 },
+          "mapping": "mapped",
+          "wcag": ["1.1.1"],
+          "changed": true
+        },
+        {
+          "rule": "jsx-a11y/alt-text",
+          "location": { "path": "src/second.tsx", "line": 7 },
+          "mapping": "mapped",
+          "wcag": ["1.1.1"],
+          "changed": true
+        }
+      ]
+    },
+    {
+      "id": "missing-coordinates",
+      "provenance": { "toolName": "eslint", "toolVersion": "10.15.0", "tier": 0 },
+      "repositoryRoot": "/checkout",
+      "changedFiles": [{ "path": "src/page.tsx", "lines": [{ "start": 5, "end": 5 }] }],
+      "report": [
+        {
+          "filePath": "/checkout/src/page.tsx",
+          "messages": [
+            {
+              "ruleId": "jsx-a11y/alt-text",
+              "severity": 2,
+              "message": "Synthetic missing coordinates"
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0
+        }
+      ],
+      "expectedStatus": "incomplete",
+      "expectedReason": "unlocatable_results",
+      "expectedUnlocatable": 1,
+      "labels": []
+    },
+    {
+      "id": "clean-output",
+      "provenance": { "toolName": "eslint", "toolVersion": "10.15.0", "tier": 0 },
+      "repositoryRoot": "/checkout",
+      "changedFiles": [{ "path": "src/page.tsx", "lines": [{ "start": 5, "end": 5 }] }],
+      "report": [
+        { "filePath": "/checkout/src/page.tsx", "messages": [], "errorCount": 0, "warningCount": 0 }
+      ],
+      "expectedStatus": "complete",
+      "labels": []
+    },
+    {
+      "id": "wrong-tool-provenance",
+      "provenance": { "toolName": "synthetic-eslint-wrapper", "toolVersion": "10.15.0", "tier": 0 },
+      "repositoryRoot": "/checkout",
+      "changedFiles": [{ "path": "src/page.tsx", "lines": [{ "start": 5, "end": 5 }] }],
+      "report": [
+        {
+          "filePath": "/checkout/src/page.tsx",
+          "messages": [
+            {
+              "ruleId": "jsx-a11y/alt-text",
+              "severity": 2,
+              "message": "Synthetic wrong provenance",
+              "line": 5,
+              "column": 3
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0
+        }
+      ],
+      "expectedStatus": "rejected",
+      "expectedReason": "invalid_provenance",
+      "labels": []
+    }
+  ]
+}
