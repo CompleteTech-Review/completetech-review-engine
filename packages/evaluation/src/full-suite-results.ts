@@ -210,7 +210,11 @@ export async function fullSuiteResults(input: {
   };
   if (complete) return { report, notification: 'not-needed' };
   try {
-    await input.notifier.notifyFailure({ runIdentity, runKind: input.runKind, report });
+    await input.notifier.notifyFailure({
+      runIdentity,
+      runKind: input.runKind,
+      report: structuredClone(report),
+    });
     return { report, notification: 'sent' };
   } catch {
     return { report, notification: 'failed' };
