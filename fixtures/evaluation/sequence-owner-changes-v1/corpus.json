@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "pr-101-explicit-removal",
+      "label": "defect",
+      "sources": [{ "path": "migrations/101_remove_owner.sql", "line": 8 }],
+      "before": [
+        {
+          "schema": "public",
+          "sequence": "orders_id_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "orders", "column": "id" }
+          }
+        },
+        {
+          "schema": "audit",
+          "sequence": "orders_id_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "audit", "table": "orders", "column": "id" }
+          }
+        }
+      ],
+      "after": [
+        { "schema": "public", "sequence": "orders_id_seq", "ownership": { "state": "unowned" } },
+        {
+          "schema": "audit",
+          "sequence": "orders_id_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "audit", "table": "orders", "column": "id" }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "code": "sequence-ownership-lost",
+          "sequence": { "schema": "public", "sequence": "orders_id_seq" },
+          "beforeOwner": { "schema": "public", "table": "orders", "column": "id" },
+          "afterOwnership": { "state": "unowned" },
+          "sources": [{ "path": "migrations/101_remove_owner.sql", "line": 8 }]
+        }
+      ]
+    },
+    {
+      "id": "pr-102-owner-transfers",
+      "label": "defect",
+      "sources": [{ "path": "migrations/102_reassign.sql", "line": 14 }],
+      "before": [
+        {
+          "schema": "public",
+          "sequence": "column_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "items", "column": "id" }
+          }
+        },
+        {
+          "schema": "public",
+          "sequence": "table_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "items", "column": "id" }
+          }
+        },
+        {
+          "schema": "public",
+          "sequence": "schema_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "items", "column": "id" }
+          }
+        }
+      ],
+      "after": [
+        {
+          "schema": "public",
+          "sequence": "column_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "items", "column": "external_id" }
+          }
+        },
+        {
+          "schema": "public",
+          "sequence": "table_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "archived_items", "column": "id" }
+          }
+        },
+        {
+          "schema": "public",
+          "sequence": "schema_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "billing", "table": "items", "column": "id" }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "code": "sequence-ownership-transferred",
+          "sequence": { "schema": "public", "sequence": "column_seq" },
+          "beforeOwner": { "schema": "public", "table": "items", "column": "id" },
+          "afterOwnership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "items", "column": "external_id" }
+          },
+          "sources": [{ "path": "migrations/102_reassign.sql", "line": 14 }]
+        },
+        {
+          "code": "sequence-ownership-transferred",
+          "sequence": { "schema": "public", "sequence": "schema_seq" },
+          "beforeOwner": { "schema": "public", "table": "items", "column": "id" },
+          "afterOwnership": {
+            "state": "owned",
+            "owner": { "schema": "billing", "table": "items", "column": "id" }
+          },
+          "sources": [{ "path": "migrations/102_reassign.sql", "line": 14 }]
+        },
+        {
+          "code": "sequence-ownership-transferred",
+          "sequence": { "schema": "public", "sequence": "table_seq" },
+          "beforeOwner": { "schema": "public", "table": "items", "column": "id" },
+          "afterOwnership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "archived_items", "column": "id" }
+          },
+          "sources": [{ "path": "migrations/102_reassign.sql", "line": 14 }]
+        }
+      ]
+    },
+    {
+      "id": "pr-103-retained-owner-clean",
+      "label": "clean",
+      "sources": [{ "path": "migrations/103_maintenance.sql", "line": 3 }],
+      "before": [
+        {
+          "schema": "public",
+          "sequence": "users_id_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "users", "column": "id" }
+          }
+        },
+        {
+          "schema": "audit",
+          "sequence": "users_id_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "audit", "table": "users", "column": "id" }
+          }
+        }
+      ],
+      "after": [
+        {
+          "schema": "public",
+          "sequence": "users_id_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "users", "column": "id" }
+          }
+        },
+        {
+          "schema": "audit",
+          "sequence": "users_id_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "audit", "table": "users", "column": "id" }
+          }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "pr-104-unknown-head-owner",
+      "label": "clean",
+      "sources": [{ "path": "migrations/104_partial_metadata.sql", "line": 6 }],
+      "before": [
+        {
+          "schema": "public",
+          "sequence": "events_id_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "events", "column": "id" }
+          }
+        },
+        {
+          "schema": "public",
+          "sequence": "visits_id_seq",
+          "ownership": {
+            "state": "owned",
+            "owner": { "schema": "public", "table": "visits", "column": "id" }
+          }
+        }
+      ],
+      "after": [
+        { "schema": "public", "sequence": "events_id_seq", "ownership": { "state": "unknown" } },
+        { "schema": "public", "sequence": "visits_id_seq", "ownership": { "state": "unowned" } }
+      ],
+      "expected": [
+        {
+          "code": "sequence-ownership-inconclusive",
+          "sequence": { "schema": "public", "sequence": "events_id_seq" },
+          "beforeOwner": { "schema": "public", "table": "events", "column": "id" },
+          "afterOwnership": { "state": "unknown" },
+          "sources": [{ "path": "migrations/104_partial_metadata.sql", "line": 6 }]
+        },
+        {
+          "code": "sequence-ownership-lost",
+          "sequence": { "schema": "public", "sequence": "visits_id_seq" },
+          "beforeOwner": { "schema": "public", "table": "visits", "column": "id" },
+          "afterOwnership": { "state": "unowned" },
+          "sources": [{ "path": "migrations/104_partial_metadata.sql", "line": 6 }]
+        }
+      ]
+    }
+  ]
+}
