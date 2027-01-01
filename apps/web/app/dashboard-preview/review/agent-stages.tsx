@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
 import styles from './agent-stages.module.css';
 
 export type AgentStatus =
@@ -37,6 +40,8 @@ type ModelStep = {
 };
 
 export type AgentStagesData = {
+  /** Supply a stable ID when multiple cards share a display name. */
+  id?: string;
   name: string;
   status: AgentStatus;
   findingCount?: number | null;
@@ -49,13 +54,77 @@ function valueOrUnavailable(value: string | number | null | undefined) {
   return value === null || value === undefined || value === '' ? 'Not available' : value;
 }
 
+type TimelineEntry = {
+  id: string;
+  label: string;
+  results: readonly string[];
+};
+
+/** Keep one live region mounted, even when the list is empty. */
+export function TimelineStatus({ entries }: { entries: readonly TimelineEntry[] }) {
+  const previous = useRef<Map<string, readonly string[]> | null>(null);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    const before = previous.current;
+    const current = new Map(entries.map(({ id, results }) => [id, results]));
+    previous.current = current;
+    if (!before) return;
+
+    const changes: string[] = [];
+    for (const { id, label, results } of entries) {
+      const prior = before.get(id) ?? [];
+      const added = results.filter((result) => !prior.includes(result));
+      if (added.length) changes.push(`${label} — ${added.join(', ')}.`);
+    }
+    if (changes.length) {
+      setMessage(changes.join(' '));
+    } else if (
+      [...before].some(([id, results]) => results.length > (current.get(id)?.length ?? 0))
+    ) {
+      // Clear withdrawn results so reporting the same value again changes the text.
+      setMessage('');
+    }
+  }, [entries]);
+
+  return (
+    <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+      {message}
+    </p>
+  );
+}
+
+const dollars = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 20,
+});
+
+function stepResults(step: ModelStep) {
+  const results: string[] = [];
+  if (step.findingCount !== null && step.findingCount !== undefined) {
+    results.push(`Findings ${step.findingCount}`);
+  }
+  if (step.vote) results.push(`Vote ${step.vote}`);
+  if (step.elapsedMs !== null && step.elapsedMs !== undefined) {
+    results.push(`Elapsed ${step.elapsedMs} ms`);
+  }
+  if (step.costUsd !== null && step.costUsd !== undefined) {
+    results.push(`Cost ${dollars.format(step.costUsd)}`);
+  }
+  return results;
+}
+
 /** Present supplied data only. The caller owns data access and updates. */
 export function AgentStages({ agent }: { agent: AgentStagesData }) {
+  const identifier = agent.id ? ` (${agent.id})` : '';
   return (
     <article className={styles.card}>
       <h2>{agent.name}</h2>
-      <p role="status" aria-atomic="true" className={styles.status}>
-        {agent.name}: {statusLabels[agent.status]}
+      <p role="status" aria-live="polite" aria-atomic="true" className={styles.status}>
+        {agent.name}
+        {identifier && <span className="sr-only">{identifier}</span>}: {statusLabels[agent.status]}
       </p>
       <dl className={styles.metrics}>
         <div>
@@ -81,6 +150,14 @@ export function AgentStages({ agent }: { agent: AgentStagesData }) {
         </dl>
       )}
       <h3>Model steps</h3>
+      <TimelineStatus
+        key={agent.id ?? agent.name}
+        entries={agent.steps.map((step) => ({
+          id: step.id,
+          label: `${agent.name}${identifier}, ${step.model} (${step.id})`,
+          results: stepResults(step),
+        }))}
+      />
       {agent.steps.length === 0 ? (
         <p>No model steps yet.</p>
       ) : (
@@ -114,12 +191,7 @@ export function AgentStages({ agent }: { agent: AgentStagesData }) {
                   <dd>
                     {step.costUsd === null || step.costUsd === undefined
                       ? 'Not available'
-                      : new Intl.NumberFormat('en-US', {
-                          style: 'currency',
-                          currency: 'USD',
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 20,
-                        }).format(step.costUsd)}
+                      : dollars.format(step.costUsd)}
                   </dd>
                 </div>
               </dl>
