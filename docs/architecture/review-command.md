@@ -74,22 +74,48 @@ execution receipt. Help describes all four forms and explicitly requires
 separate permission, current-head and audit checks; it reports no applied
 override or dismissal. The parser emits no logs or diagnostics.
 
-Parent #358 remains open for supported handler integration and actual sanitized
-help replies. That integration must bind a command to its actor and repository,
-check the current review head and applicable state/policy, perform permission
-checks through #359, persist required audit evidence and publish only through an
-authorized transport. Recognition alone must never override an incomplete state
-or dismiss a finding. Consumers must preserve reasons as untrusted text, escape
-them for their eventual presentation context and avoid reflecting rejected input
+## Internal help delivery boundary
+
+`apps/api/src/review-command-help.ts` composes the audited help result with two
+injected ports: current reply authorization and a local writer. It accepts help
+delivery only when trusted ingress has already marked the comment as a review
+command attempt and supplied a verified binding for actor, repository, PR, head
+and comment identity. Unverified events, unrelated discussion and incomplete
+bindings are ignored before audit, authorization or writing. The adapter does
+not classify comments or activate webhooks.
+
+For malformed attempts, the adapter calls `authorizeReviewCommand`, waits for
+its audit acknowledgement, checks current reply authorization for the captured
+target, and then calls the writer with only `REVIEW_COMMAND_HELP`, that trusted
+target and a deterministic delivery identity. The identity is derived from the
+bound actor, repository, PR, head and comment ID so a local writer can recognize
+redelivery. The writer must enforce deduplication for that identity. Denied or
+unavailable authorization and failed audit cause no write. Writer errors return
+unavailable without exposing error text; completion may be uncertain, so a
+retry uses the same identity. Recognized commands retain the existing
+`authorizeReviewCommand` path and are not sent through this help writer.
+
+This is an offline composition boundary, not a production transport. A caller
+must still provide trusted ingress classification, a current reply authorization
+implementation, and a writer with durable deduplication. No webhook is enabled,
+no message is posted to GitHub, and this adapter does not authorize or execute a
+recognized command. Consumers must preserve command reasons as untrusted text,
+escape them for their presentation context and avoid reflecting rejected input
 into help or diagnostics. A pure parse result is not an audit receipt.
 
-Focused offline tests cover all forms, exact words, whitespace, reason/input
+Focused offline parser tests cover all forms, exact words, whitespace, reason/input
 byte boundaries, Unicode and controls, Markdown/prose/stacked input, opaque
 hostile reasons, identical non-disclosing help and immutable outputs. These tests
 and changed-file static checks provide component evidence only. Full `pnpm verify`,
 two independent fresh final-candidate reviews, required exact-head CI and green
 protected integration remain separate requirements. No mocked or static check
 establishes deployed behavior or live permission enforcement.
+
+Focused API adapter tests cover malformed text, unrelated discussion, missing
+verification or binding, denied reply authorization, failed audit, duplicate
+delivery and uncertain writer completion. They assert that input text and error
+details do not appear in output or diagnostics and that only constant help is
+passed to the writer.
 
 Rollback removes this module, its export and documentation; it requires no data,
 schema or active state change. Parent #358 and permission issue #359 stay open.

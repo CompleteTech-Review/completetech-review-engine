@@ -1,0 +1,9 @@
+# Offline Terraform and OpenTofu execution pairing
+
+`pairInfraCiExecutions` is an internal adapter above `admitInfraCiSummary`. Its bounded input carries an explicit expected inventory state and independently expected execution IDs, tool kinds, workspace names and tenant/repository/head scope. Each normalized result must match all those fields exactly. Duplicate execution IDs and duplicate tool/workspace identities are rejected, as are unexpected results and phase-incompatible statuses. Validation accepts `valid`, `invalid`, `error` or `inconclusive`; plan accepts `no_changes`, `changes`, `error` or `inconclusive`.
+
+An absent expected inventory is incomplete. A present empty inventory with no results is complete and remains a no-evidence snapshot. A present non-empty inventory is complete only when every expected execution has one matching result. Partial sets remain incomplete while their individually matched summaries may still be considered. Results and associations are sorted by execution ID before forwarding, so input reordering does not change output. Workspace names are checked at the pairing boundary and are not copied into the existing admission input.
+
+Finding associations are forwarded only for matched executions with matching workspace identity and scope. Promotion still requires the existing separately supplied trusted association and verified test reproduction attestation. A plan status of `changes` alone never reproduces a finding; an explicitly attested matched validation failure or plan result can be admitted under the existing policy.
+
+This is an offline projection of caller-normalized summaries. It does not ingest raw plan bodies, invoke Terraform/OpenTofu or providers, authenticate CI, prove that an attestation is independent, establish current-head freshness, or connect live integrations. The focused test command is `pnpm --filter @ctr/review exec vitest run test/infra-execution-pairing.test.ts`.
