@@ -1,0 +1,574 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "inherited-change-preserves-sibling-override",
+      "head": "seeded",
+      "baseRevision": "path-array-base-01",
+      "headRevision": "path-array-seeded-01",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/records/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "ids",
+                  "in": "path",
+                  "required": true,
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "label",
+                  "explode": true
+                }
+              ]
+            },
+            "post": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/records/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "matrix",
+                "explode": true
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "ids",
+                  "in": "path",
+                  "required": true,
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "label",
+                  "explode": true
+                }
+              ]
+            },
+            "post": {}
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-path-array-serialization",
+          "path": "/records/{ids}",
+          "method": "post",
+          "parameter": {
+            "name": "ids",
+            "in": "path"
+          },
+          "before": {
+            "style": "simple",
+            "explode": false
+          },
+          "after": {
+            "style": "matrix",
+            "explode": true
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "removed-override-changes-one-operation",
+      "head": "seeded-corrected",
+      "baseRevision": "path-array-base-02",
+      "headRevision": "path-array-seeded-corrected-02",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/records/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "matrix",
+                "explode": true
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "ids",
+                  "in": "path",
+                  "required": true,
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "simple",
+                  "explode": false
+                }
+              ]
+            },
+            "post": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/records/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "matrix",
+                "explode": true
+              }
+            ],
+            "get": {},
+            "post": {}
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-path-array-serialization",
+          "path": "/records/{ids}",
+          "method": "get",
+          "parameter": {
+            "name": "ids",
+            "in": "path"
+          },
+          "before": {
+            "style": "simple",
+            "explode": false
+          },
+          "after": {
+            "style": "matrix",
+            "explode": true
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "matrix-repeat-and-label-separator-changes",
+      "head": "seeded",
+      "baseRevision": "path-array-base-03",
+      "headRevision": "path-array-seeded-03",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/matrix/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "matrix",
+                "explode": false
+              }
+            ],
+            "get": {}
+          },
+          "/label/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "label",
+                "explode": false
+              }
+            ],
+            "get": {}
+          },
+          "/other/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "simple"
+              }
+            ],
+            "get": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/matrix/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "matrix",
+                "explode": true
+              }
+            ],
+            "get": {}
+          },
+          "/label/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "label",
+                "explode": true
+              }
+            ],
+            "get": {}
+          },
+          "/other/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "simple"
+              }
+            ],
+            "get": {}
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-path-array-serialization",
+          "path": "/label/{ids}",
+          "method": "get",
+          "parameter": {
+            "name": "ids",
+            "in": "path"
+          },
+          "before": {
+            "style": "label",
+            "explode": false
+          },
+          "after": {
+            "style": "label",
+            "explode": true
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-path-array-serialization",
+          "path": "/matrix/{ids}",
+          "method": "get",
+          "parameter": {
+            "name": "ids",
+            "in": "path"
+          },
+          "before": {
+            "style": "matrix",
+            "explode": false
+          },
+          "after": {
+            "style": "matrix",
+            "explode": true
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "implicit-defaults-and-simple-explode-clean",
+      "head": "clean",
+      "baseRevision": "path-array-base-04",
+      "headRevision": "path-array-clean-04",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            ],
+            "get": {}
+          },
+          "/simple/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "simple",
+                "explode": false
+              }
+            ],
+            "get": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "simple",
+                "explode": false
+              }
+            ],
+            "get": {}
+          },
+          "/simple/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "simple",
+                "explode": true
+              }
+            ],
+            "get": {}
+          },
+          "/new": {
+            "get": {}
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "ambiguous-duplicate-parameter-inconclusive",
+      "head": "unsupported",
+      "baseRevision": "path-array-base-06",
+      "headRevision": "path-array-unsupported-06",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/ambiguous/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "matrix",
+                "explode": true
+              }
+            ],
+            "get": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/ambiguous/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "label"
+              },
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "style": "matrix",
+                "explode": true
+              }
+            ],
+            "get": {}
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    },
+    {
+      "id": "unsupported-parameter-reference-inconclusive",
+      "head": "unsupported",
+      "baseRevision": "path-array-base-07",
+      "headRevision": "path-array-unsupported-07",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reference/{ids}": {
+            "parameters": [
+              {
+                "name": "ids",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            ],
+            "get": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reference/{ids}": {
+            "parameters": [
+              {
+                "$ref": "#/components/parameters/Ids"
+              }
+            ],
+            "get": {}
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
