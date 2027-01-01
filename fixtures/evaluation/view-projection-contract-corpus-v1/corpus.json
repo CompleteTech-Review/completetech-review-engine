@@ -1,0 +1,247 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "view-projection-contract-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline comparisons of complete, caller-normalized public view projections. Exact diagnostic labels are scored one to one; incomplete projections are tracked as unresolved and excluded from scoring.",
+  "cases": [
+    {
+      "id": "mixed-removal-type-and-relative-reorder",
+      "description": "One retained public view loses an output, changes a retained type, and reverses the relative order of retained columns while an insertion shifts ordinals.",
+      "before": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "public",
+            "view": "monthly_report",
+            "complete": true,
+            "columns": [
+              { "name": "account_id", "ordinal": 1, "type": "bigint" },
+              { "name": "legacy_code", "ordinal": 2, "type": "text" },
+              { "name": "amount", "ordinal": 3, "type": "numeric" },
+              { "name": "state", "ordinal": 4, "type": "text" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "public",
+            "view": "monthly_report",
+            "complete": true,
+            "columns": [
+              { "name": "display_rank", "ordinal": 1, "type": "integer" },
+              { "name": "state", "ordinal": 2, "type": "text" },
+              { "name": "amount", "ordinal": 3, "type": "decimal" },
+              { "name": "account_id", "ordinal": 4, "type": "bigint" }
+            ]
+          }
+        ]
+      },
+      "sources": [
+        { "path": "migrations/201_report.sql", "line": 8 },
+        { "path": "migrations/202_report_types.sql", "line": 17 }
+      ],
+      "expected": [
+        {
+          "code": "removed-output",
+          "view": { "schema": "public", "view": "monthly_report" },
+          "column": "legacy_code",
+          "previousOrdinal": 2,
+          "sources": [
+            { "path": "migrations/201_report.sql", "line": 8 },
+            { "path": "migrations/202_report_types.sql", "line": 17 }
+          ]
+        },
+        {
+          "code": "type-changed",
+          "view": { "schema": "public", "view": "monthly_report" },
+          "column": "amount",
+          "previousType": "numeric",
+          "nextType": "decimal",
+          "sources": [
+            { "path": "migrations/201_report.sql", "line": 8 },
+            { "path": "migrations/202_report_types.sql", "line": 17 }
+          ]
+        },
+        {
+          "code": "reordered-outputs",
+          "view": { "schema": "public", "view": "monthly_report" },
+          "previousOrder": ["account_id", "amount", "state"],
+          "nextOrder": ["state", "amount", "account_id"],
+          "sources": [
+            { "path": "migrations/201_report.sql", "line": 8 },
+            { "path": "migrations/202_report_types.sql", "line": 17 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ordinal-shift-preserves-relative-order",
+      "description": "Inserting an output before retained columns shifts their ordinals without changing their relative order.",
+      "before": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "public",
+            "view": "account_list",
+            "complete": true,
+            "columns": [
+              { "name": "id", "ordinal": 1, "type": "bigint" },
+              { "name": "email", "ordinal": 2, "type": "text" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "public",
+            "view": "account_list",
+            "complete": true,
+            "columns": [
+              { "name": "tenant_id", "ordinal": 1, "type": "uuid" },
+              { "name": "id", "ordinal": 2, "type": "bigint" },
+              { "name": "email", "ordinal": 3, "type": "text" }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/203_tenant_scope.sql", "line": 11 }],
+      "expected": []
+    },
+    {
+      "id": "same-view-name-isolated-by-schema",
+      "description": "Two public view identities with the same name are independently compared: alpha loses a column and beta changes its type.",
+      "before": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "alpha",
+            "view": "summary",
+            "complete": true,
+            "columns": [
+              { "name": "code", "ordinal": 1, "type": "text" },
+              { "name": "label", "ordinal": 2, "type": "text" }
+            ]
+          },
+          {
+            "schema": "beta",
+            "view": "summary",
+            "complete": true,
+            "columns": [{ "name": "code", "ordinal": 1, "type": "text" }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "alpha",
+            "view": "summary",
+            "complete": true,
+            "columns": [{ "name": "label", "ordinal": 1, "type": "text" }]
+          },
+          {
+            "schema": "beta",
+            "view": "summary",
+            "complete": true,
+            "columns": [{ "name": "code", "ordinal": 1, "type": "varchar" }]
+          }
+        ]
+      },
+      "sources": [
+        { "path": "migrations/204_alpha_summary.sql", "line": 5 },
+        { "path": "migrations/205_beta_summary.sql", "line": 9 }
+      ],
+      "expected": [
+        {
+          "code": "removed-output",
+          "view": { "schema": "alpha", "view": "summary" },
+          "column": "code",
+          "previousOrdinal": 1,
+          "sources": [
+            { "path": "migrations/204_alpha_summary.sql", "line": 5 },
+            { "path": "migrations/205_beta_summary.sql", "line": 9 }
+          ]
+        },
+        {
+          "code": "type-changed",
+          "view": { "schema": "beta", "view": "summary" },
+          "column": "code",
+          "previousType": "text",
+          "nextType": "varchar",
+          "sources": [
+            { "path": "migrations/204_alpha_summary.sql", "line": 5 },
+            { "path": "migrations/205_beta_summary.sql", "line": 9 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corrected-migration",
+      "description": "The corrected migration restores the prior output names, types, and relative order.",
+      "before": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "public",
+            "view": "customer_export",
+            "complete": true,
+            "columns": [
+              { "name": "id", "ordinal": 1, "type": "bigint" },
+              { "name": "email", "ordinal": 2, "type": "text" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "public",
+            "view": "customer_export",
+            "complete": true,
+            "columns": [
+              { "name": "id", "ordinal": 1, "type": "bigint" },
+              { "name": "email", "ordinal": 2, "type": "text" }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/206_customer_export_fix.sql", "line": 14 }],
+      "expected": []
+    },
+    {
+      "id": "incomplete-projection-unresolved",
+      "description": "A retained view has an incomplete after projection; comparison is rejected and this case is unscored.",
+      "before": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "public",
+            "view": "daily_totals",
+            "complete": true,
+            "columns": [{ "name": "total", "ordinal": 1, "type": "numeric" }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "views": [
+          {
+            "schema": "public",
+            "view": "daily_totals",
+            "complete": false,
+            "columns": [{ "name": "total", "ordinal": 1, "type": "numeric" }]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/207_daily_totals.sql", "line": 3 }],
+      "unresolved": "incomplete projection",
+      "expected": []
+    }
+  ]
+}

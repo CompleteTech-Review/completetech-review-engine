@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "mixed-directions-forward",
+      "reverseOf": "mixed-directions-reverse",
+      "before": {
+        "type": "object",
+        "properties": {
+          "alpha": { "type": "string" },
+          "beta": { "type": ["null", "integer"] },
+          "stable": { "type": ["string", "null"] }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "alpha": { "type": ["string", "null"] },
+          "beta": { "type": "integer" },
+          "stable": { "type": ["null", "string"] },
+          "newKey": { "type": "boolean" }
+        }
+      },
+      "expected": [
+        { "code": "became-nullable", "property": "alpha" },
+        { "code": "became-non-nullable", "property": "beta" }
+      ]
+    },
+    {
+      "id": "mixed-directions-reverse",
+      "reverseOf": "mixed-directions-forward",
+      "before": {
+        "type": "object",
+        "properties": {
+          "alpha": { "type": ["string", "null"] },
+          "beta": { "type": "integer" },
+          "stable": { "type": ["null", "string"] },
+          "newKey": { "type": "boolean" }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "alpha": { "type": "string" },
+          "beta": { "type": ["null", "integer"] },
+          "stable": { "type": ["string", "null"] }
+        }
+      },
+      "expected": [
+        { "code": "became-non-nullable", "property": "alpha" },
+        { "code": "became-nullable", "property": "beta" }
+      ]
+    },
+    {
+      "id": "type-array-order-forward",
+      "reverseOf": "type-array-order-reverse",
+      "before": {
+        "type": "object",
+        "properties": {
+          "first": { "type": ["string", "null"] },
+          "second": { "type": ["integer", "null"] }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "first": { "type": ["null", "string"] },
+          "second": { "type": ["null", "integer"] }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "type-array-order-reverse",
+      "reverseOf": "type-array-order-forward",
+      "before": {
+        "type": "object",
+        "properties": {
+          "first": { "type": ["null", "string"] },
+          "second": { "type": ["null", "integer"] }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "first": { "type": ["string", "null"] },
+          "second": { "type": ["integer", "null"] }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "optional-versus-nullable-forward",
+      "reverseOf": "optional-versus-nullable-reverse",
+      "before": {
+        "type": "object",
+        "properties": {
+          "optionalNonNull": { "type": "string" },
+          "optionalNullable": { "type": ["null", "string"] },
+          "requiredNullable": { "type": ["string", "null"] }
+        },
+        "required": ["requiredNullable"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "optionalNonNull": { "type": "string" },
+          "optionalNullable": { "type": ["string", "null"] },
+          "requiredNullable": { "type": ["null", "string"] }
+        },
+        "required": ["optionalNonNull", "optionalNullable"]
+      },
+      "expected": []
+    },
+    {
+      "id": "optional-versus-nullable-reverse",
+      "reverseOf": "optional-versus-nullable-forward",
+      "before": {
+        "type": "object",
+        "properties": {
+          "optionalNonNull": { "type": "string" },
+          "optionalNullable": { "type": ["string", "null"] },
+          "requiredNullable": { "type": ["null", "string"] }
+        },
+        "required": ["optionalNonNull", "optionalNullable"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "optionalNonNull": { "type": "string" },
+          "optionalNullable": { "type": ["null", "string"] },
+          "requiredNullable": { "type": ["string", "null"] }
+        },
+        "required": ["requiredNullable"]
+      },
+      "expected": []
+    },
+    {
+      "id": "newly-added-key-forward",
+      "reverseOf": "newly-added-key-reverse",
+      "before": {
+        "type": "object",
+        "properties": {
+          "retained": { "type": "string" },
+          "removed": { "type": "integer" }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "retained": { "type": "string" },
+          "added": { "type": ["number", "null"] }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "newly-added-key-reverse",
+      "reverseOf": "newly-added-key-forward",
+      "before": {
+        "type": "object",
+        "properties": {
+          "retained": { "type": "string" },
+          "added": { "type": ["number", "null"] }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "retained": { "type": "string" },
+          "removed": { "type": "integer" }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "corrected-revision-forward",
+      "reverseOf": "corrected-revision-reverse",
+      "before": {
+        "type": "object",
+        "properties": {
+          "result": { "type": ["string", "null"] },
+          "message": { "type": "string" },
+          "stable": { "type": "boolean" }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "result": { "type": "string" },
+          "message": { "type": ["string", "null"] },
+          "stable": { "type": "boolean" }
+        }
+      },
+      "expected": [
+        { "code": "became-nullable", "property": "message" },
+        { "code": "became-non-nullable", "property": "result" }
+      ]
+    },
+    {
+      "id": "corrected-revision-reverse",
+      "reverseOf": "corrected-revision-forward",
+      "before": {
+        "type": "object",
+        "properties": {
+          "result": { "type": "string" },
+          "message": { "type": ["string", "null"] },
+          "stable": { "type": "boolean" }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "result": { "type": ["string", "null"] },
+          "message": { "type": "string" },
+          "stable": { "type": "boolean" }
+        }
+      },
+      "expected": [
+        { "code": "became-non-nullable", "property": "message" },
+        { "code": "became-nullable", "property": "result" }
+      ]
+    },
+    {
+      "id": "unsupported-schema-composition",
+      "before": {
+        "type": "object",
+        "properties": { "value": { "type": "string" } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "value": { "type": ["string", "null"] } },
+        "allOf": [{ "type": "object" }]
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
