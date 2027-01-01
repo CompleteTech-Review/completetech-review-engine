@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "dbt-freshness-chain-budget-v1",
+  "checkerVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "scheduled-chain-crosses-objective",
+      "label": "defect",
+      "base": {
+        "nodes": [
+          {
+            "unique_id": "exposure.pkg.report",
+            "resource_type": "exposure",
+            "depends_on": { "nodes": ["model.pkg.rollup"] }
+          },
+          {
+            "unique_id": "model.pkg.rollup",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.pkg.raw.events"] }
+          }
+        ],
+        "sources": [
+          { "unique_id": "source.pkg.raw.events", "freshness": { "count": 1, "period": "hour" } }
+        ],
+        "exposures": [
+          {
+            "unique_id": "exposure.pkg.report",
+            "max_staleness": { "count": 80, "period": "minute" }
+          }
+        ],
+        "max_refresh_delays": { "model.pkg.rollup": { "count": 10, "period": "minute" } }
+      },
+      "head": {
+        "nodes": [
+          {
+            "unique_id": "exposure.pkg.report",
+            "resource_type": "exposure",
+            "depends_on": { "nodes": ["model.pkg.rollup"] }
+          },
+          {
+            "unique_id": "model.pkg.rollup",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.pkg.raw.events"] }
+          }
+        ],
+        "sources": [
+          { "unique_id": "source.pkg.raw.events", "freshness": { "count": 60, "period": "minute" } }
+        ],
+        "exposures": [
+          {
+            "unique_id": "exposure.pkg.report",
+            "max_staleness": { "count": 80, "period": "minute" }
+          }
+        ],
+        "max_refresh_delays": { "model.pkg.rollup": { "count": 30, "period": "minute" } }
+      },
+      "expected": [
+        {
+          "exposure_id": "exposure.pkg.report",
+          "source_id": "source.pkg.raw.events",
+          "base_route": ["exposure.pkg.report", "model.pkg.rollup", "source.pkg.raw.events"],
+          "head_route": ["exposure.pkg.report", "model.pkg.rollup", "source.pkg.raw.events"]
+        }
+      ]
+    },
+    {
+      "id": "equivalent-units-clean",
+      "label": "clean",
+      "base": {
+        "nodes": [
+          {
+            "unique_id": "exposure.pkg.report",
+            "resource_type": "exposure",
+            "depends_on": { "nodes": ["model.pkg.rollup"] }
+          },
+          {
+            "unique_id": "model.pkg.rollup",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.pkg.raw.events"] }
+          }
+        ],
+        "sources": [
+          { "unique_id": "source.pkg.raw.events", "freshness": { "count": 1, "period": "hour" } }
+        ],
+        "exposures": [
+          { "unique_id": "exposure.pkg.report", "max_staleness": { "count": 2, "period": "hour" } }
+        ],
+        "max_refresh_delays": { "model.pkg.rollup": { "count": 30, "period": "minute" } }
+      },
+      "head": {
+        "nodes": [
+          {
+            "unique_id": "exposure.pkg.report",
+            "resource_type": "exposure",
+            "depends_on": { "nodes": ["model.pkg.rollup"] }
+          },
+          {
+            "unique_id": "model.pkg.rollup",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.pkg.raw.events"] }
+          }
+        ],
+        "sources": [
+          { "unique_id": "source.pkg.raw.events", "freshness": { "count": 60, "period": "minute" } }
+        ],
+        "exposures": [
+          {
+            "unique_id": "exposure.pkg.report",
+            "max_staleness": { "count": 120, "period": "minute" }
+          }
+        ],
+        "max_refresh_delays": { "model.pkg.rollup": { "count": 30, "period": "minute" } }
+      },
+      "expected": []
+    },
+    {
+      "id": "unknown-schedule",
+      "label": "unknown",
+      "base": {
+        "nodes": [
+          {
+            "unique_id": "exposure.pkg.report",
+            "resource_type": "exposure",
+            "depends_on": { "nodes": ["model.pkg.rollup"] }
+          },
+          {
+            "unique_id": "model.pkg.rollup",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.pkg.raw.events"] }
+          }
+        ],
+        "sources": [
+          { "unique_id": "source.pkg.raw.events", "freshness": { "count": 1, "period": "hour" } }
+        ],
+        "exposures": [
+          {
+            "unique_id": "exposure.pkg.report",
+            "max_staleness": { "count": 80, "period": "minute" }
+          }
+        ],
+        "max_refresh_delays": {}
+      },
+      "head": {
+        "nodes": [
+          {
+            "unique_id": "exposure.pkg.report",
+            "resource_type": "exposure",
+            "depends_on": { "nodes": ["model.pkg.rollup"] }
+          },
+          {
+            "unique_id": "model.pkg.rollup",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.pkg.raw.events"] }
+          }
+        ],
+        "sources": [
+          { "unique_id": "source.pkg.raw.events", "freshness": { "count": 1, "period": "hour" } }
+        ],
+        "exposures": [
+          {
+            "unique_id": "exposure.pkg.report",
+            "max_staleness": { "count": 80, "period": "minute" }
+          }
+        ],
+        "max_refresh_delays": {}
+      },
+      "expected": [],
+      "unknown": true
+    }
+  ]
+}
