@@ -1,0 +1,527 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "original-pair",
+      "label": "clean",
+      "input": {
+        "documents": [
+          {
+            "id": "star-map",
+            "complete": true,
+            "dynamicContent": false,
+            "nodes": [
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+                "treeScope": "atlas",
+                "id": "sector",
+                "role": "combobox",
+                "ariaControls": "sector-options",
+                "ariaExpanded": "true"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+                "treeScope": "atlas",
+                "id": "orbit",
+                "role": "combobox",
+                "ariaControls": "orbit-options",
+                "ariaExpanded": "true",
+                "ariaHaspopup": "grid"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+                "treeScope": "atlas",
+                "id": "orbit-options",
+                "role": "grid"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 32, "column": 3 },
+                "treeScope": "atlas",
+                "id": "sector-options",
+                "role": "listbox"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "sector-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+          "expanded": "expanded",
+          "popupSource": "implicit",
+          "expectedPopup": "listbox",
+          "targetLocation": { "path": "src/atlas/Picker.tsx", "line": 32, "column": 3 },
+          "targetStatus": "resolved",
+          "actualRole": "listbox",
+          "status": "match"
+        },
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "orbit-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+          "expanded": "expanded",
+          "popupSource": "explicit",
+          "expectedPopup": "grid",
+          "targetLocation": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+          "targetStatus": "resolved",
+          "actualRole": "grid",
+          "status": "match"
+        }
+      ],
+      "expectedObservations": []
+    },
+    {
+      "id": "swapped-roles",
+      "label": "positive",
+      "input": {
+        "documents": [
+          {
+            "id": "star-map",
+            "complete": true,
+            "dynamicContent": false,
+            "nodes": [
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+                "treeScope": "atlas",
+                "id": "sector",
+                "role": "combobox",
+                "ariaControls": "sector-options",
+                "ariaExpanded": "true"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+                "treeScope": "atlas",
+                "id": "orbit",
+                "role": "combobox",
+                "ariaControls": "orbit-options",
+                "ariaExpanded": "true",
+                "ariaHaspopup": "grid"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+                "treeScope": "atlas",
+                "id": "orbit-options",
+                "role": "listbox"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 32, "column": 3 },
+                "treeScope": "atlas",
+                "id": "sector-options",
+                "role": "grid"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "sector-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+          "expanded": "expanded",
+          "popupSource": "implicit",
+          "expectedPopup": "listbox",
+          "targetLocation": { "path": "src/atlas/Picker.tsx", "line": 32, "column": 3 },
+          "targetStatus": "resolved",
+          "actualRole": "grid",
+          "status": "mismatch"
+        },
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "orbit-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+          "expanded": "expanded",
+          "popupSource": "explicit",
+          "expectedPopup": "grid",
+          "targetLocation": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+          "targetStatus": "resolved",
+          "actualRole": "listbox",
+          "status": "mismatch"
+        }
+      ],
+      "expectedObservations": [
+        {
+          "rule": "aria/combobox-popup-role",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 }
+        },
+        {
+          "rule": "aria/combobox-popup-role",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 }
+        }
+      ]
+    },
+    {
+      "id": "explicit-only-mismatch",
+      "label": "positive",
+      "input": {
+        "documents": [
+          {
+            "id": "star-map",
+            "complete": true,
+            "dynamicContent": false,
+            "nodes": [
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+                "treeScope": "atlas",
+                "id": "sector",
+                "role": "combobox",
+                "ariaControls": "sector-options",
+                "ariaExpanded": "true",
+                "ariaHaspopup": "grid"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+                "treeScope": "atlas",
+                "id": "orbit",
+                "role": "combobox",
+                "ariaControls": "orbit-options",
+                "ariaExpanded": "true",
+                "ariaHaspopup": "grid"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+                "treeScope": "atlas",
+                "id": "orbit-options",
+                "role": "listbox"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 32, "column": 3 },
+                "treeScope": "atlas",
+                "id": "sector-options",
+                "role": "grid"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "sector-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+          "expanded": "expanded",
+          "popupSource": "explicit",
+          "expectedPopup": "grid",
+          "targetLocation": { "path": "src/atlas/Picker.tsx", "line": 32, "column": 3 },
+          "targetStatus": "resolved",
+          "actualRole": "grid",
+          "status": "match"
+        },
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "orbit-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+          "expanded": "expanded",
+          "popupSource": "explicit",
+          "expectedPopup": "grid",
+          "targetLocation": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+          "targetStatus": "resolved",
+          "actualRole": "listbox",
+          "status": "mismatch"
+        }
+      ],
+      "expectedObservations": [
+        {
+          "rule": "aria/combobox-popup-role",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 }
+        }
+      ]
+    },
+    {
+      "id": "implicit-only-mismatch",
+      "label": "positive",
+      "input": {
+        "documents": [
+          {
+            "id": "star-map",
+            "complete": true,
+            "dynamicContent": false,
+            "nodes": [
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+                "treeScope": "atlas",
+                "id": "sector",
+                "role": "combobox",
+                "ariaControls": "sector-options",
+                "ariaExpanded": "true"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+                "treeScope": "atlas",
+                "id": "orbit",
+                "role": "combobox",
+                "ariaControls": "orbit-options",
+                "ariaExpanded": "true",
+                "ariaHaspopup": "listbox"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+                "treeScope": "atlas",
+                "id": "orbit-options",
+                "role": "listbox"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 32, "column": 3 },
+                "treeScope": "atlas",
+                "id": "sector-options",
+                "role": "grid"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "sector-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+          "expanded": "expanded",
+          "popupSource": "implicit",
+          "expectedPopup": "listbox",
+          "targetLocation": { "path": "src/atlas/Picker.tsx", "line": 32, "column": 3 },
+          "targetStatus": "resolved",
+          "actualRole": "grid",
+          "status": "mismatch"
+        },
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "orbit-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+          "expanded": "expanded",
+          "popupSource": "explicit",
+          "expectedPopup": "listbox",
+          "targetLocation": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+          "targetStatus": "resolved",
+          "actualRole": "listbox",
+          "status": "match"
+        }
+      ],
+      "expectedObservations": [
+        {
+          "rule": "aria/combobox-popup-role",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 }
+        }
+      ]
+    },
+    {
+      "id": "coordinated-swap",
+      "label": "clean",
+      "input": {
+        "documents": [
+          {
+            "id": "star-map",
+            "complete": true,
+            "dynamicContent": false,
+            "nodes": [
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+                "treeScope": "atlas",
+                "id": "sector",
+                "role": "combobox",
+                "ariaControls": "sector-options",
+                "ariaExpanded": "true",
+                "ariaHaspopup": "grid"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+                "treeScope": "atlas",
+                "id": "orbit",
+                "role": "combobox",
+                "ariaControls": "orbit-options",
+                "ariaExpanded": "true",
+                "ariaHaspopup": "listbox"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+                "treeScope": "atlas",
+                "id": "orbit-options",
+                "role": "listbox"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 32, "column": 3 },
+                "treeScope": "atlas",
+                "id": "sector-options",
+                "role": "grid"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "sector-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+          "expanded": "expanded",
+          "popupSource": "explicit",
+          "expectedPopup": "grid",
+          "targetLocation": { "path": "src/atlas/Picker.tsx", "line": 32, "column": 3 },
+          "targetStatus": "resolved",
+          "actualRole": "grid",
+          "status": "match"
+        },
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "orbit-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+          "expanded": "expanded",
+          "popupSource": "explicit",
+          "expectedPopup": "listbox",
+          "targetLocation": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+          "targetStatus": "resolved",
+          "actualRole": "listbox",
+          "status": "match"
+        }
+      ],
+      "expectedObservations": []
+    },
+    {
+      "id": "collapsed-unmounted",
+      "label": "unavailable",
+      "input": {
+        "documents": [
+          {
+            "id": "star-map",
+            "complete": true,
+            "dynamicContent": false,
+            "nodes": [
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+                "treeScope": "atlas",
+                "id": "sector",
+                "role": "combobox",
+                "ariaControls": "sector-options",
+                "ariaExpanded": "false"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "sector-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+          "expanded": "collapsed",
+          "popupSource": "implicit",
+          "expectedPopup": "listbox",
+          "targetStatus": "absent",
+          "status": "unavailable",
+          "reason": "collapsed-popup-absent"
+        }
+      ],
+      "expectedObservations": []
+    },
+    {
+      "id": "expanded-unresolved",
+      "label": "unavailable",
+      "input": {
+        "documents": [
+          {
+            "id": "star-map",
+            "complete": true,
+            "dynamicContent": false,
+            "nodes": [
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+                "treeScope": "atlas",
+                "id": "sector",
+                "role": "combobox",
+                "ariaControls": "sector-options",
+                "ariaExpanded": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "sector-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 8, "column": 5 },
+          "expanded": "expanded",
+          "popupSource": "implicit",
+          "expectedPopup": "listbox",
+          "targetStatus": "absent",
+          "status": "unavailable",
+          "reason": "target-absent"
+        }
+      ],
+      "expectedObservations": []
+    },
+    {
+      "id": "dynamic-popup",
+      "label": "unavailable",
+      "input": {
+        "documents": [
+          {
+            "id": "star-map",
+            "complete": true,
+            "dynamicContent": true,
+            "nodes": [
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+                "treeScope": "atlas",
+                "id": "orbit",
+                "role": "combobox",
+                "ariaControls": "orbit-options",
+                "ariaExpanded": "true",
+                "ariaHaspopup": "grid"
+              },
+              {
+                "location": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+                "treeScope": "atlas",
+                "id": "orbit-options",
+                "role": "listbox"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "star-map",
+          "treeScope": "atlas",
+          "attribute": "aria-controls",
+          "token": "orbit-options",
+          "location": { "path": "src/atlas/Picker.tsx", "line": 14, "column": 7 },
+          "expanded": "expanded",
+          "popupSource": "explicit",
+          "expectedPopup": "grid",
+          "targetLocation": { "path": "src/atlas/Picker.tsx", "line": 26, "column": 5 },
+          "targetStatus": "resolved",
+          "actualRole": "listbox",
+          "status": "unavailable",
+          "reason": "incomplete-document"
+        }
+      ],
+      "expectedObservations": []
+    }
+  ]
+}
