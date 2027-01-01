@@ -1,0 +1,379 @@
+{
+  "version": 1,
+  "packageName": "@fixture/conditional",
+  "subpath": "./feature",
+  "cases": [
+    {
+      "id": "default-first-profile-switches-and-controls",
+      "description": "Default first makes fallback win before the reorder; two active keys sharing one target remain unaffected.",
+      "before": {
+        "inventoryComplete": true,
+        "conditions": [
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          },
+          {
+            "condition": "browser",
+            "targetPath": "./dist/web.js"
+          },
+          {
+            "condition": "import",
+            "targetPath": "./dist/shared.js"
+          },
+          {
+            "condition": "development",
+            "targetPath": "./dist/shared.js"
+          }
+        ],
+        "packedFiles": ["./dist/fallback.js", "./dist/web.js", "./dist/shared.js"]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "conditions": [
+          {
+            "condition": "browser",
+            "targetPath": "./dist/web.js"
+          },
+          {
+            "condition": "import",
+            "targetPath": "./dist/shared.js"
+          },
+          {
+            "condition": "development",
+            "targetPath": "./dist/shared.js"
+          },
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          }
+        ],
+        "packedFiles": ["./dist/fallback.js", "./dist/web.js", "./dist/shared.js"]
+      },
+      "consumers": [
+        {
+          "name": "web-with-fallback",
+          "conditions": ["browser"]
+        },
+        {
+          "name": "shared-target-dual-key",
+          "conditions": ["import", "development"]
+        },
+        {
+          "name": "fallback-only",
+          "conditions": []
+        },
+        {
+          "name": "unmatched-condition",
+          "conditions": ["node"]
+        }
+      ],
+      "labels": {
+        "switches": [
+          {
+            "profile": "web-with-fallback",
+            "before": {
+              "condition": "default",
+              "targetPath": "dist/fallback.js"
+            },
+            "after": {
+              "condition": "browser",
+              "targetPath": "dist/web.js"
+            },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "profile": "shared-target-dual-key",
+            "before": {
+              "condition": "default",
+              "targetPath": "dist/fallback.js"
+            },
+            "after": {
+              "condition": "import",
+              "targetPath": "dist/shared.js"
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unavailable": false
+      }
+    },
+    {
+      "id": "default-middle-semantic-precedence",
+      "description": "Default in the middle is an eligible fallback, while named condition order remains semantically significant.",
+      "before": {
+        "inventoryComplete": true,
+        "conditions": [
+          {
+            "condition": "node",
+            "targetPath": "./dist/node.js"
+          },
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          },
+          {
+            "condition": "browser",
+            "targetPath": "./dist/web.js"
+          }
+        ],
+        "packedFiles": ["./dist/node.js", "./dist/fallback.js", "./dist/web.js"]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "conditions": [
+          {
+            "condition": "browser",
+            "targetPath": "./dist/web.js"
+          },
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          },
+          {
+            "condition": "node",
+            "targetPath": "./dist/node.js"
+          }
+        ],
+        "packedFiles": ["./dist/node.js", "./dist/fallback.js", "./dist/web.js"]
+      },
+      "consumers": [
+        {
+          "name": "both-named-browser-first",
+          "conditions": ["node", "browser"]
+        },
+        {
+          "name": "node-only",
+          "conditions": ["node"]
+        },
+        {
+          "name": "browser-only",
+          "conditions": ["browser"]
+        }
+      ],
+      "labels": {
+        "switches": [
+          {
+            "profile": "both-named-browser-first",
+            "before": {
+              "condition": "node",
+              "targetPath": "dist/node.js"
+            },
+            "after": {
+              "condition": "browser",
+              "targetPath": "dist/web.js"
+            },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "profile": "node-only",
+            "before": {
+              "condition": "node",
+              "targetPath": "dist/node.js"
+            },
+            "after": {
+              "condition": "default",
+              "targetPath": "dist/fallback.js"
+            },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "profile": "browser-only",
+            "before": {
+              "condition": "default",
+              "targetPath": "dist/fallback.js"
+            },
+            "after": {
+              "condition": "browser",
+              "targetPath": "dist/web.js"
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unavailable": false
+      }
+    },
+    {
+      "id": "default-last-same-file-is-not-switch",
+      "description": "Default last and two active keys resolving to the same file distinguish key changes from actual file switches.",
+      "before": {
+        "inventoryComplete": true,
+        "conditions": [
+          {
+            "condition": "import",
+            "targetPath": "./dist/shared.js"
+          },
+          {
+            "condition": "development",
+            "targetPath": "./dist/shared.js"
+          },
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          }
+        ],
+        "packedFiles": ["./dist/shared.js", "./dist/fallback.js"]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "conditions": [
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          },
+          {
+            "condition": "development",
+            "targetPath": "./dist/shared.js"
+          },
+          {
+            "condition": "import",
+            "targetPath": "./dist/shared.js"
+          }
+        ],
+        "packedFiles": ["./dist/shared.js", "./dist/fallback.js"]
+      },
+      "consumers": [
+        {
+          "name": "both-shared-keys",
+          "conditions": ["import", "development"]
+        },
+        {
+          "name": "default-fallback",
+          "conditions": []
+        }
+      ],
+      "labels": {
+        "switches": [
+          {
+            "profile": "both-shared-keys",
+            "before": {
+              "condition": "import",
+              "targetPath": "dist/shared.js"
+            },
+            "after": {
+              "condition": "default",
+              "targetPath": "dist/fallback.js"
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unavailable": false
+      }
+    },
+    {
+      "id": "missing-target-is-unavailable",
+      "description": "A selected after target missing from the packed inventory cannot establish a switch.",
+      "before": {
+        "inventoryComplete": true,
+        "conditions": [
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          }
+        ],
+        "packedFiles": ["./dist/fallback.js"]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "conditions": [
+          {
+            "condition": "browser",
+            "targetPath": "./dist/web.js"
+          },
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          }
+        ],
+        "packedFiles": ["./dist/fallback.js"]
+      },
+      "consumers": [
+        {
+          "name": "web",
+          "conditions": ["browser"]
+        }
+      ],
+      "labels": {
+        "switches": [],
+        "unavailable": true
+      }
+    },
+    {
+      "id": "unresolved-nesting-is-unavailable",
+      "description": "Unresolved condition nesting withholds switch claims.",
+      "before": {
+        "inventoryComplete": true,
+        "unresolvedNesting": true,
+        "conditions": [
+          {
+            "condition": "browser",
+            "targetPath": "./dist/web.js"
+          },
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          }
+        ],
+        "packedFiles": ["./dist/web.js", "./dist/fallback.js"]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "conditions": [
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          }
+        ],
+        "packedFiles": ["./dist/fallback.js"]
+      },
+      "consumers": [
+        {
+          "name": "web",
+          "conditions": ["browser"]
+        }
+      ],
+      "labels": {
+        "switches": [],
+        "unavailable": true
+      }
+    },
+    {
+      "id": "partial-inventory-is-unavailable",
+      "description": "An incomplete after inventory cannot establish absence or a switch.",
+      "before": {
+        "inventoryComplete": true,
+        "conditions": [
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          }
+        ],
+        "packedFiles": ["./dist/fallback.js"]
+      },
+      "after": {
+        "inventoryComplete": false,
+        "conditions": [
+          {
+            "condition": "browser",
+            "targetPath": "./dist/web.js"
+          },
+          {
+            "condition": "default",
+            "targetPath": "./dist/fallback.js"
+          }
+        ],
+        "packedFiles": ["./dist/web.js", "./dist/fallback.js"]
+      },
+      "consumers": [
+        {
+          "name": "web",
+          "conditions": ["browser"]
+        }
+      ],
+      "labels": {
+        "switches": [],
+        "unavailable": true
+      }
+    }
+  ]
+}
