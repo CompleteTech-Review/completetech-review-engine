@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-two-daemonsets",
+      "score": true,
+      "before": {
+        "path": "templates/old.yaml",
+        "resources": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "node-agent",
+            "namespace": "blue",
+            "documentIndex": 2
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "log-agent",
+            "namespace": "green",
+            "documentIndex": 3
+          }
+        ]
+      },
+      "after": {
+        "path": "templates/new.yaml",
+        "resources": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "node-agent",
+            "namespace": "blue",
+            "documentIndex": 6
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "log-agent",
+            "namespace": "green",
+            "documentIndex": 7
+          }
+        ]
+      },
+      "beforeObservations": [
+        {
+          "templatePath": "templates/old.yaml",
+          "documentIndex": 2,
+          "selector": {
+            "matchLabels": { "app": "node-agent", "role": "worker" },
+            "matchExpressions": [
+              { "key": "track", "operator": "In", "values": ["stable", "canary"] }
+            ]
+          }
+        },
+        {
+          "templatePath": "templates/old.yaml",
+          "documentIndex": 3,
+          "selector": { "matchLabels": { "app": "logging" } }
+        }
+      ],
+      "afterObservations": [
+        {
+          "templatePath": "templates/new.yaml",
+          "documentIndex": 6,
+          "selector": {
+            "matchLabels": { "role": "worker", "app": "node-agent" },
+            "matchExpressions": [
+              { "key": "track", "operator": "In", "values": ["canary", "stable"] }
+            ]
+          }
+        },
+        {
+          "templatePath": "templates/new.yaml",
+          "documentIndex": 7,
+          "selector": { "matchLabels": { "app": "logging", "region": "west" } }
+        }
+      ],
+      "labels": [
+        {
+          "resource": { "kind": "DaemonSet", "namespace": "green", "name": "log-agent" },
+          "beforeSource": { "templatePath": "templates/old.yaml", "documentIndex": 3 },
+          "afterSource": { "templatePath": "templates/new.yaml", "documentIndex": 7 },
+          "expectedChange": true
+        }
+      ]
+    },
+    {
+      "id": "clean-relocation-and-namespace-move",
+      "score": true,
+      "before": {
+        "path": "templates/legacy.yaml",
+        "resources": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "metrics",
+            "namespace": "blue",
+            "documentIndex": 0
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "metrics",
+            "namespace": "green",
+            "documentIndex": 1
+          }
+        ]
+      },
+      "after": {
+        "path": "templates/current.yaml",
+        "resources": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "metrics",
+            "namespace": "blue",
+            "documentIndex": 8
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "metrics",
+            "namespace": "gold",
+            "documentIndex": 9
+          }
+        ]
+      },
+      "beforeObservations": [
+        {
+          "templatePath": "templates/legacy.yaml",
+          "documentIndex": 0,
+          "selector": { "matchLabels": { "app": "metrics" } }
+        },
+        {
+          "templatePath": "templates/legacy.yaml",
+          "documentIndex": 1,
+          "selector": { "matchLabels": { "app": "metrics", "scope": "green" } }
+        }
+      ],
+      "afterObservations": [
+        {
+          "templatePath": "templates/current.yaml",
+          "documentIndex": 8,
+          "selector": { "matchLabels": { "app": "metrics" } }
+        },
+        {
+          "templatePath": "templates/current.yaml",
+          "documentIndex": 9,
+          "selector": { "matchLabels": { "app": "metrics", "scope": "gold" } }
+        }
+      ],
+      "labels": []
+    },
+    {
+      "id": "seeded-in-set-change",
+      "score": true,
+      "before": {
+        "path": "templates/workloads.yaml",
+        "resources": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "audit",
+            "namespace": "blue",
+            "documentIndex": 0
+          }
+        ]
+      },
+      "after": {
+        "path": "templates/workloads.yaml",
+        "resources": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "audit",
+            "namespace": "blue",
+            "documentIndex": 0
+          }
+        ]
+      },
+      "beforeObservations": [
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 0,
+          "selector": {
+            "matchExpressions": [
+              { "key": "channel", "operator": "In", "values": ["stable", "canary"] }
+            ]
+          }
+        }
+      ],
+      "afterObservations": [
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 0,
+          "selector": {
+            "matchExpressions": [{ "key": "channel", "operator": "In", "values": ["stable"] }]
+          }
+        }
+      ],
+      "labels": [
+        {
+          "resource": { "kind": "DaemonSet", "namespace": "blue", "name": "audit" },
+          "beforeSource": { "templatePath": "templates/workloads.yaml", "documentIndex": 0 },
+          "afterSource": { "templatePath": "templates/workloads.yaml", "documentIndex": 0 },
+          "expectedChange": true
+        }
+      ]
+    }
+  ],
+  "uncertainty": [
+    "Incomplete renders and duplicate identities are reported separately and excluded from scoring.",
+    "External precision and recall floors remain open pending owner decision and external replay."
+  ]
+}
