@@ -1,0 +1,543 @@
+{
+  "version": 1,
+  "description": "Synthetic offline corpus for TestPilot test substitution detection. Fixture scores verify deterministic comparison logic only and are not production evaluation floors.",
+  "cases": [
+    {
+      "id": "disjoint-substitution-lcov",
+      "kind": "comparison",
+      "repository": "synthetic/test-pilot",
+      "beforeHead": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "afterHead": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "correspondences": [
+        {
+          "beforePath": "src/checkout.ts",
+          "beforeStart": 10,
+          "beforeEnd": 12,
+          "afterPath": "src/checkout.ts",
+          "afterStart": 10,
+          "afterEnd": 12
+        }
+      ],
+      "beforeInventory": {
+        "complete": true,
+        "testIds": ["checkout-old"]
+      },
+      "afterInventory": {
+        "complete": true,
+        "testIds": ["checkout-new"]
+      },
+      "beforeReports": [
+        {
+          "testId": "checkout-old",
+          "format": "lcov",
+          "content": "SF:src/checkout.ts\nDA:10,1\nDA:11,1\nDA:12,1\nend_of_record\n"
+        }
+      ],
+      "afterReports": [
+        {
+          "testId": "checkout-new",
+          "format": "lcov",
+          "content": "SF:src/checkout.ts\nDA:10,1\nDA:11,1\nDA:12,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "totalCoveredLinesConstant": true,
+        "substituted": [
+          {
+            "beforePath": "src/checkout.ts",
+            "beforeStart": 10,
+            "beforeEnd": 12,
+            "afterPath": "src/checkout.ts",
+            "afterStart": 10,
+            "afterEnd": 12,
+            "beforeTestIds": ["checkout-old"],
+            "afterTestIds": ["checkout-new"]
+          }
+        ],
+        "retained": [],
+        "uncovered": [],
+        "notInstrumented": [],
+        "incompleteInventory": []
+      }
+    },
+    {
+      "id": "file-move-cobertura-and-lcov",
+      "kind": "comparison",
+      "repository": "synthetic/test-pilot",
+      "beforeHead": "cccccccccccccccccccccccccccccccccccccccc",
+      "afterHead": "dddddddddddddddddddddddddddddddddddddddd",
+      "correspondences": [
+        {
+          "beforePath": "src/legacy/tax.ts",
+          "beforeStart": 20,
+          "beforeEnd": 22,
+          "afterPath": "src/billing/tax.ts",
+          "afterStart": 30,
+          "afterEnd": 32
+        }
+      ],
+      "beforeInventory": {
+        "complete": true,
+        "testIds": ["tax-legacy-a", "tax-legacy-b"]
+      },
+      "afterInventory": {
+        "complete": true,
+        "testIds": ["tax-new-a", "tax-new-b"]
+      },
+      "beforeReports": [
+        {
+          "testId": "tax-legacy-b",
+          "format": "cobertura-xml",
+          "content": "<coverage><packages><package><classes><class filename=\"src/legacy/tax.ts\"><lines><line number=\"20\" hits=\"1\"/><line number=\"21\" hits=\"1\"/><line number=\"22\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        },
+        {
+          "testId": "tax-legacy-a",
+          "format": "lcov",
+          "content": "SF:src/legacy/tax.ts\nDA:20,1\nDA:21,1\nDA:22,1\nend_of_record\n"
+        }
+      ],
+      "afterReports": [
+        {
+          "testId": "tax-new-b",
+          "format": "lcov",
+          "content": "SF:src/billing/tax.ts\nDA:30,1\nDA:31,1\nDA:32,1\nend_of_record\n"
+        },
+        {
+          "testId": "tax-new-a",
+          "format": "cobertura-xml",
+          "content": "<coverage><packages><package><classes><class filename=\"src/billing/tax.ts\"><lines><line number=\"30\" hits=\"1\"/><line number=\"31\" hits=\"1\"/><line number=\"32\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        }
+      ],
+      "expected": {
+        "totalCoveredLinesConstant": true,
+        "substituted": [
+          {
+            "beforePath": "src/legacy/tax.ts",
+            "beforeStart": 20,
+            "beforeEnd": 22,
+            "afterPath": "src/billing/tax.ts",
+            "afterStart": 30,
+            "afterEnd": 32,
+            "beforeTestIds": ["tax-legacy-a", "tax-legacy-b"],
+            "afterTestIds": ["tax-new-a", "tax-new-b"]
+          }
+        ],
+        "retained": [],
+        "uncovered": [],
+        "notInstrumented": [],
+        "incompleteInventory": []
+      }
+    },
+    {
+      "id": "retained-stable-id-mixed-with-substitution",
+      "kind": "comparison",
+      "repository": "synthetic/test-pilot",
+      "beforeHead": "1111111111111111111111111111111111111111",
+      "afterHead": "2222222222222222222222222222222222222222",
+      "correspondences": [
+        {
+          "beforePath": "src/pricing.ts",
+          "beforeStart": 1,
+          "beforeEnd": 4,
+          "afterPath": "src/pricing.ts",
+          "afterStart": 1,
+          "afterEnd": 4
+        }
+      ],
+      "beforeInventory": {
+        "complete": true,
+        "testIds": ["stable-suite", "old-unit"]
+      },
+      "afterInventory": {
+        "complete": true,
+        "testIds": ["stable-suite", "new-unit"]
+      },
+      "beforeReports": [
+        {
+          "testId": "old-unit",
+          "format": "lcov",
+          "content": "SF:src/pricing.ts\nDA:1,1\nDA:2,1\nDA:3,1\nDA:4,1\nend_of_record\n"
+        },
+        {
+          "testId": "stable-suite",
+          "format": "lcov",
+          "content": "SF:src/pricing.ts\nDA:1,1\nDA:2,1\nend_of_record\n"
+        }
+      ],
+      "afterReports": [
+        {
+          "testId": "new-unit",
+          "format": "cobertura-xml",
+          "content": "<coverage><packages><package><classes><class filename=\"src/pricing.ts\"><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"1\"/><line number=\"3\" hits=\"1\"/><line number=\"4\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        },
+        {
+          "testId": "stable-suite",
+          "format": "lcov",
+          "content": "SF:src/pricing.ts\nDA:1,1\nDA:2,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "totalCoveredLinesConstant": true,
+        "substituted": [
+          {
+            "beforePath": "src/pricing.ts",
+            "beforeStart": 3,
+            "beforeEnd": 4,
+            "afterPath": "src/pricing.ts",
+            "afterStart": 3,
+            "afterEnd": 4,
+            "beforeTestIds": ["old-unit"],
+            "afterTestIds": ["new-unit"]
+          }
+        ],
+        "retained": [
+          {
+            "beforePath": "src/pricing.ts",
+            "beforeStart": 1,
+            "beforeEnd": 2,
+            "afterPath": "src/pricing.ts",
+            "afterStart": 1,
+            "afterEnd": 2,
+            "beforeTestIds": ["old-unit", "stable-suite"],
+            "afterTestIds": ["new-unit", "stable-suite"],
+            "retainedTestIds": ["stable-suite"]
+          }
+        ],
+        "uncovered": [],
+        "notInstrumented": [],
+        "incompleteInventory": []
+      }
+    },
+    {
+      "id": "adjacent-ranges-compact-merge",
+      "kind": "comparison",
+      "repository": "synthetic/test-pilot",
+      "beforeHead": "3333333333333333333333333333333333333333",
+      "afterHead": "4444444444444444444444444444444444444444",
+      "correspondences": [
+        {
+          "beforePath": "src/orders.ts",
+          "beforeStart": 5,
+          "beforeEnd": 5,
+          "afterPath": "src/orders.ts",
+          "afterStart": 15,
+          "afterEnd": 15
+        },
+        {
+          "beforePath": "src/orders.ts",
+          "beforeStart": 6,
+          "beforeEnd": 7,
+          "afterPath": "src/orders.ts",
+          "afterStart": 16,
+          "afterEnd": 17
+        }
+      ],
+      "beforeInventory": {
+        "complete": true,
+        "testIds": ["orders-v1"]
+      },
+      "afterInventory": {
+        "complete": true,
+        "testIds": ["orders-v2"]
+      },
+      "beforeReports": [
+        {
+          "testId": "orders-v1",
+          "format": "lcov",
+          "content": "SF:src/orders.ts\nDA:5,1\nDA:6,1\nDA:7,1\nend_of_record\n"
+        }
+      ],
+      "afterReports": [
+        {
+          "testId": "orders-v2",
+          "format": "lcov",
+          "content": "SF:src/orders.ts\nDA:15,1\nDA:16,1\nDA:17,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "totalCoveredLinesConstant": true,
+        "substituted": [
+          {
+            "beforePath": "src/orders.ts",
+            "beforeStart": 5,
+            "beforeEnd": 7,
+            "afterPath": "src/orders.ts",
+            "afterStart": 15,
+            "afterEnd": 17,
+            "beforeTestIds": ["orders-v1"],
+            "afterTestIds": ["orders-v2"]
+          }
+        ],
+        "retained": [],
+        "uncovered": [],
+        "notInstrumented": [],
+        "incompleteInventory": []
+      }
+    },
+    {
+      "id": "uncovered-vs-not-instrumented",
+      "kind": "comparison",
+      "repository": "synthetic/test-pilot",
+      "beforeHead": "5555555555555555555555555555555555555555",
+      "afterHead": "6666666666666666666666666666666666666666",
+      "correspondences": [
+        {
+          "beforePath": "src/flags.ts",
+          "beforeStart": 1,
+          "beforeEnd": 4,
+          "afterPath": "src/flags.ts",
+          "afterStart": 1,
+          "afterEnd": 4
+        }
+      ],
+      "beforeInventory": {
+        "complete": true,
+        "testIds": ["flags-a"]
+      },
+      "afterInventory": {
+        "complete": true,
+        "testIds": ["flags-b"]
+      },
+      "beforeReports": [
+        {
+          "testId": "flags-a",
+          "format": "lcov",
+          "content": "SF:src/flags.ts\nDA:1,1\nDA:2,0\nDA:3,1\nend_of_record\n"
+        }
+      ],
+      "afterReports": [
+        {
+          "testId": "flags-b",
+          "format": "lcov",
+          "content": "SF:src/flags.ts\nDA:1,0\nDA:2,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "totalCoveredLinesConstant": false,
+        "substituted": [],
+        "retained": [],
+        "uncovered": [
+          {
+            "beforePath": "src/flags.ts",
+            "beforeStart": 1,
+            "beforeEnd": 1,
+            "afterPath": "src/flags.ts",
+            "afterStart": 1,
+            "afterEnd": 1,
+            "beforeState": "covered",
+            "afterState": "uncovered"
+          },
+          {
+            "beforePath": "src/flags.ts",
+            "beforeStart": 2,
+            "beforeEnd": 2,
+            "afterPath": "src/flags.ts",
+            "afterStart": 2,
+            "afterEnd": 2,
+            "beforeState": "uncovered",
+            "afterState": "covered"
+          }
+        ],
+        "notInstrumented": [
+          {
+            "beforePath": "src/flags.ts",
+            "beforeStart": 3,
+            "beforeEnd": 3,
+            "afterPath": "src/flags.ts",
+            "afterStart": 3,
+            "afterEnd": 3,
+            "beforeState": "covered",
+            "afterState": "not_instrumented"
+          },
+          {
+            "beforePath": "src/flags.ts",
+            "beforeStart": 4,
+            "beforeEnd": 4,
+            "afterPath": "src/flags.ts",
+            "afterStart": 4,
+            "afterEnd": 4,
+            "beforeState": "not_instrumented",
+            "afterState": "not_instrumented"
+          }
+        ],
+        "incompleteInventory": []
+      }
+    },
+    {
+      "id": "incomplete-inventory-prevents-substitution-claim",
+      "kind": "comparison",
+      "repository": "synthetic/test-pilot",
+      "beforeHead": "7777777777777777777777777777777777777777",
+      "afterHead": "8888888888888888888888888888888888888888",
+      "correspondences": [
+        {
+          "beforePath": "src/auth.ts",
+          "beforeStart": 10,
+          "beforeEnd": 11,
+          "afterPath": "src/auth.ts",
+          "afterStart": 10,
+          "afterEnd": 11
+        }
+      ],
+      "beforeInventory": {
+        "complete": false,
+        "testIds": ["auth-old"]
+      },
+      "afterInventory": {
+        "complete": true,
+        "testIds": ["auth-new"]
+      },
+      "beforeReports": [
+        {
+          "testId": "auth-old",
+          "format": "lcov",
+          "content": "SF:src/auth.ts\nDA:10,1\nDA:11,1\nend_of_record\n"
+        }
+      ],
+      "afterReports": [
+        {
+          "testId": "auth-new",
+          "format": "lcov",
+          "content": "SF:src/auth.ts\nDA:10,1\nDA:11,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "totalCoveredLinesConstant": true,
+        "substituted": [],
+        "retained": [],
+        "uncovered": [],
+        "notInstrumented": [],
+        "incompleteInventory": [
+          {
+            "beforePath": "src/auth.ts",
+            "beforeStart": 10,
+            "beforeEnd": 11,
+            "afterPath": "src/auth.ts",
+            "afterStart": 10,
+            "afterEnd": 11,
+            "beforeTestIds": ["auth-old"],
+            "afterTestIds": ["auth-new"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "unchanged-depth-shuffled-clean-control",
+      "kind": "comparison",
+      "repository": "synthetic/test-pilot",
+      "beforeHead": "9999999999999999999999999999999999999999",
+      "afterHead": "0000000000000000000000000000000000000000",
+      "correspondences": [
+        {
+          "beforePath": "src/cart.ts",
+          "beforeStart": 1,
+          "beforeEnd": 2,
+          "afterPath": "src/cart.ts",
+          "afterStart": 1,
+          "afterEnd": 2
+        }
+      ],
+      "beforeInventory": {
+        "complete": true,
+        "testIds": ["cart-b", "cart-a"]
+      },
+      "afterInventory": {
+        "complete": true,
+        "testIds": ["cart-a", "cart-b"]
+      },
+      "beforeReports": [
+        {
+          "testId": "cart-b",
+          "format": "cobertura-xml",
+          "content": "<coverage><packages><package><classes><class filename=\"src/cart.ts\"><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        },
+        {
+          "testId": "cart-a",
+          "format": "lcov",
+          "content": "SF:src/cart.ts\nDA:1,1\nDA:2,1\nend_of_record\n"
+        }
+      ],
+      "afterReports": [
+        {
+          "testId": "cart-a",
+          "format": "lcov",
+          "content": "SF:src/cart.ts\nDA:1,1\nDA:2,1\nend_of_record\n"
+        },
+        {
+          "testId": "cart-b",
+          "format": "cobertura-xml",
+          "content": "<coverage><packages><package><classes><class filename=\"src/cart.ts\"><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        }
+      ],
+      "expected": {
+        "totalCoveredLinesConstant": true,
+        "substituted": [],
+        "retained": [
+          {
+            "beforePath": "src/cart.ts",
+            "beforeStart": 1,
+            "beforeEnd": 2,
+            "afterPath": "src/cart.ts",
+            "afterStart": 1,
+            "afterEnd": 2,
+            "beforeTestIds": ["cart-a", "cart-b"],
+            "afterTestIds": ["cart-a", "cart-b"],
+            "retainedTestIds": ["cart-a", "cart-b"]
+          }
+        ],
+        "uncovered": [],
+        "notInstrumented": [],
+        "incompleteInventory": []
+      }
+    },
+    {
+      "id": "cross-repository-mismatch",
+      "kind": "error",
+      "repository": "synthetic/test-pilot",
+      "beforeHead": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "afterRepository": "synthetic/other-repo",
+      "afterHead": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "correspondences": [
+        {
+          "beforePath": "src/a.ts",
+          "beforeStart": 1,
+          "beforeEnd": 1,
+          "afterPath": "src/a.ts",
+          "afterStart": 1,
+          "afterEnd": 1
+        }
+      ],
+      "beforeReports": [],
+      "afterReports": [],
+      "expectedError": "TestpilotBindingMismatchError"
+    },
+    {
+      "id": "duplicate-correspondence-rejected",
+      "kind": "error",
+      "repository": "synthetic/test-pilot",
+      "beforeHead": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "afterHead": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "correspondences": [
+        {
+          "beforePath": "src/a.ts",
+          "beforeStart": 1,
+          "beforeEnd": 2,
+          "afterPath": "src/b.ts",
+          "afterStart": 1,
+          "afterEnd": 2
+        },
+        {
+          "beforePath": "src/a.ts",
+          "beforeStart": 2,
+          "beforeEnd": 3,
+          "afterPath": "src/b.ts",
+          "afterStart": 10,
+          "afterEnd": 11
+        }
+      ],
+      "beforeReports": [],
+      "afterReports": [],
+      "expectedError": "NormalizationError"
+    }
+  ]
+}
