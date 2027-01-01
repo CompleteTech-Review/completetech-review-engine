@@ -1,0 +1,127 @@
+[
+  {
+    "id": "two-fingerprints-one-head",
+    "scope": {
+      "installationId": 31,
+      "repositoryId": 41,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "complete": true,
+    "findings": [
+      {
+        "id": "test-repro",
+        "fingerprint": "workflow-expression-risk",
+        "evidenceLevel": "static_tool"
+      },
+      {
+        "id": "runtime-repro",
+        "fingerprint": "deployment-secret-risk",
+        "evidenceLevel": "static_tool"
+      },
+      {
+        "id": "already-strong",
+        "fingerprint": "existing-runtime-risk",
+        "evidenceLevel": "runtime_verified"
+      },
+      { "id": "unrelated", "fingerprint": "unrelated-finding", "evidenceLevel": "static_tool" }
+    ],
+    "evidence": [
+      {
+        "fingerprint": "workflow-expression-risk",
+        "tier": 1,
+        "source": "test",
+        "reproduced": true
+      },
+      {
+        "fingerprint": "deployment-secret-risk",
+        "tier": 2,
+        "source": "runtime",
+        "reproduced": true
+      },
+      { "fingerprint": "existing-runtime-risk", "tier": 1, "source": "test", "reproduced": true },
+      {
+        "fingerprint": "unrelated-observation",
+        "tier": 2,
+        "source": "runtime",
+        "reproduced": true
+      },
+      {
+        "fingerprint": "workflow-expression-risk",
+        "tier": 2,
+        "source": "runtime",
+        "reproduced": false
+      }
+    ],
+    "expected": {
+      "availability": "available",
+      "promotions": [
+        {
+          "findingId": "test-repro",
+          "fingerprint": "workflow-expression-risk",
+          "evidenceLevel": "test_reproduced"
+        },
+        {
+          "findingId": "runtime-repro",
+          "fingerprint": "deployment-secret-risk",
+          "evidenceLevel": "runtime_verified"
+        }
+      ]
+    }
+  },
+  {
+    "id": "clean-revision",
+    "scope": {
+      "installationId": 31,
+      "repositoryId": 41,
+      "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "complete": true,
+    "findings": [
+      {
+        "id": "clean-control",
+        "fingerprint": "clean-control-finding",
+        "evidenceLevel": "model_inferred"
+      }
+    ],
+    "evidence": [],
+    "expected": { "availability": "none", "promotions": [] }
+  },
+  {
+    "id": "empty-snapshot",
+    "scope": {
+      "installationId": 31,
+      "repositoryId": 41,
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc"
+    },
+    "complete": true,
+    "findings": [
+      {
+        "id": "empty-control",
+        "fingerprint": "empty-snapshot-finding",
+        "evidenceLevel": "static_tool"
+      }
+    ],
+    "evidence": [],
+    "expected": { "availability": "none", "promotions": [] }
+  },
+  {
+    "id": "incomplete-snapshot",
+    "scope": {
+      "installationId": 31,
+      "repositoryId": 41,
+      "headSha": "dddddddddddddddddddddddddddddddddddddddd"
+    },
+    "complete": false,
+    "findings": [
+      {
+        "id": "partial-repro",
+        "fingerprint": "partial-snapshot-risk",
+        "evidenceLevel": "static_tool"
+      }
+    ],
+    "evidence": [
+      { "fingerprint": "partial-snapshot-risk", "tier": 1, "source": "test", "reproduced": true }
+    ],
+    "expected": { "availability": "unknown", "promotions": [] }
+  }
+]

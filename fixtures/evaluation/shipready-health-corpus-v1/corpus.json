@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "clock": 10000,
+  "maxObservationAgeMs": 1000,
+  "artifactDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "cases": [
+    {
+      "id": "same-artifact-healthy-and-unhealthy-siblings",
+      "environments": [
+        {
+          "name": "blue",
+          "installationId": 101,
+          "repositoryId": 201,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "required": ["approval", "smoke"],
+          "presentEvidence": ["approval", "smoke"],
+          "health": "healthy",
+          "observedAt": 9900
+        },
+        {
+          "name": "green",
+          "installationId": 102,
+          "repositoryId": 202,
+          "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+          "required": ["approval", "smoke"],
+          "presentEvidence": ["approval", "smoke"],
+          "health": "unhealthy",
+          "observedAt": 9950
+        }
+      ],
+      "expected": [
+        {
+          "environment": "blue",
+          "health": "healthy",
+          "evidence": [
+            { "name": "approval", "status": "present" },
+            { "name": "smoke", "status": "present" }
+          ]
+        },
+        {
+          "environment": "green",
+          "health": "unhealthy",
+          "evidence": [
+            { "name": "approval", "status": "present" },
+            { "name": "smoke", "status": "present" }
+          ]
+        }
+      ],
+      "expectedSummary": { "missingEvidence": [], "unknown": [] }
+    },
+    {
+      "id": "later-healthy-recovery-in-both-environments",
+      "environments": [
+        {
+          "name": "blue",
+          "installationId": 101,
+          "repositoryId": 201,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "required": ["approval", "smoke"],
+          "presentEvidence": ["approval", "smoke"],
+          "health": "healthy",
+          "observedAt": 9990
+        },
+        {
+          "name": "green",
+          "installationId": 102,
+          "repositoryId": 202,
+          "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+          "required": ["approval", "smoke"],
+          "presentEvidence": ["approval", "smoke"],
+          "health": "healthy",
+          "observedAt": 9995
+        }
+      ],
+      "expected": [
+        {
+          "environment": "blue",
+          "health": "healthy",
+          "evidence": [
+            { "name": "approval", "status": "present" },
+            { "name": "smoke", "status": "present" }
+          ]
+        },
+        {
+          "environment": "green",
+          "health": "healthy",
+          "evidence": [
+            { "name": "approval", "status": "present" },
+            { "name": "smoke", "status": "present" }
+          ]
+        }
+      ],
+      "expectedSummary": { "missingEvidence": [], "unknown": [] }
+    },
+    {
+      "id": "stale-health-is-unknown-and-incomplete-evidence-is-unknown",
+      "environments": [
+        {
+          "name": "blue",
+          "installationId": 101,
+          "repositoryId": 201,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "required": ["approval", "smoke"],
+          "presentEvidence": ["approval"],
+          "evidenceComplete": false,
+          "health": "healthy",
+          "observedAt": 8000
+        },
+        {
+          "name": "green",
+          "installationId": 102,
+          "repositoryId": 202,
+          "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+          "required": ["approval", "smoke"],
+          "presentEvidence": ["approval", "smoke"],
+          "health": "healthy",
+          "observedAt": 9999
+        }
+      ],
+      "expected": [
+        {
+          "environment": "blue",
+          "health": "unknown",
+          "evidence": [
+            { "name": "approval", "status": "present" },
+            { "name": "smoke", "status": "unknown" }
+          ]
+        },
+        {
+          "environment": "green",
+          "health": "healthy",
+          "evidence": [
+            { "name": "approval", "status": "present" },
+            { "name": "smoke", "status": "present" }
+          ]
+        }
+      ],
+      "expectedSummary": {
+        "missingEvidence": [],
+        "unknown": [
+          { "environment": "blue", "area": "health" },
+          { "environment": "blue", "area": "releaseEvidence", "name": "smoke" }
+        ]
+      }
+    },
+    {
+      "id": "missing-required-evidence-is-distinct-from-unknown",
+      "environments": [
+        {
+          "name": "blue",
+          "installationId": 101,
+          "repositoryId": 201,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "required": ["approval", "smoke"],
+          "presentEvidence": ["approval"],
+          "health": "healthy",
+          "observedAt": 10000
+        },
+        {
+          "name": "green",
+          "installationId": 102,
+          "repositoryId": 202,
+          "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+          "required": ["approval", "smoke"],
+          "presentEvidence": ["approval", "smoke"],
+          "health": "healthy",
+          "observedAt": 10000
+        }
+      ],
+      "expected": [
+        {
+          "environment": "blue",
+          "health": "healthy",
+          "evidence": [
+            { "name": "approval", "status": "present" },
+            { "name": "smoke", "status": "missing" }
+          ]
+        },
+        {
+          "environment": "green",
+          "health": "healthy",
+          "evidence": [
+            { "name": "approval", "status": "present" },
+            { "name": "smoke", "status": "present" }
+          ]
+        }
+      ],
+      "expectedSummary": {
+        "missingEvidence": [{ "environment": "blue", "name": "smoke" }],
+        "unknown": []
+      }
+    },
+    {
+      "id": "reader-timeout-rejection-is-unknown",
+      "environments": [
+        {
+          "name": "blue",
+          "installationId": 101,
+          "repositoryId": 201,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "required": ["approval", "smoke"],
+          "presentEvidence": ["approval", "smoke"],
+          "health": "healthy",
+          "observedAt": 10000
+        },
+        {
+          "name": "green",
+          "installationId": 102,
+          "repositoryId": 202,
+          "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+          "required": ["approval", "smoke"],
+          "presentEvidence": ["approval", "smoke"],
+          "readerRejects": true
+        }
+      ],
+      "expected": [
+        {
+          "environment": "blue",
+          "health": "healthy",
+          "evidence": [
+            { "name": "approval", "status": "present" },
+            { "name": "smoke", "status": "present" }
+          ]
+        },
+        {
+          "environment": "green",
+          "health": "unknown",
+          "evidence": [
+            { "name": "approval", "status": "present" },
+            { "name": "smoke", "status": "present" }
+          ]
+        }
+      ],
+      "expectedSummary": {
+        "missingEvidence": [],
+        "unknown": [{ "environment": "green", "area": "health" }]
+      }
+    }
+  ]
+}
