@@ -30,6 +30,8 @@ export function composeSteeredInterviewRound(
   candidates: readonly SteeredQuestionCandidate[],
   selectedCandidateIds: readonly string[],
 ): SteeredRoundSelection {
+  if (session.status !== 'interviewing') throw new Error('Expected an active interview session');
+  if (session.rounds.length >= session.roundLimit) throw new Error('Interview round limit reached');
   if (
     !Array.isArray(selectedCandidateIds) ||
     selectedCandidateIds.length < 1 ||
