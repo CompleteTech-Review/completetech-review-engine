@@ -1,0 +1,490 @@
+{
+  "version": 1,
+  "corpusId": "visual-fallback-substitution-v1",
+  "comparatorVersion": "1.0.0",
+  "evaluatorVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "light-reference-swap-moved-source-line",
+      "kind": "defect",
+      "base": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "altA" }, { "key": "altB" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "button.label",
+            "theme": "light",
+            "file": "src/button.css",
+            "line": 10,
+            "key": "missing",
+            "fallbacks": [
+              { "kind": "reference", "key": "altA", "file": "src/button.css", "line": 10 }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "altA" }, { "key": "altB" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "button.label",
+            "theme": "light",
+            "file": "src/button.css",
+            "line": 34,
+            "key": "missing",
+            "fallbacks": [
+              { "kind": "reference", "key": "altB", "file": "src/button.css", "line": 34 }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "theme": "light",
+          "id": "button.label",
+          "classification": "fallback-substituted",
+          "baseStatus": "fallback",
+          "headStatus": "fallback",
+          "baseReference": "altA",
+          "headReference": "altB"
+        }
+      ]
+    },
+    {
+      "id": "shared-identity-isolated-by-theme",
+      "kind": "defect",
+      "base": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "altA" }, { "key": "altB" }]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark.json",
+            "complete": true,
+            "tokens": [{ "key": "altA" }, { "key": "altB" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "shared.surface",
+            "theme": "light",
+            "file": "src/card.css",
+            "line": 3,
+            "key": "missing",
+            "fallbacks": [{ "kind": "reference", "key": "altA", "file": "src/card.css", "line": 3 }]
+          },
+          {
+            "id": "shared.surface",
+            "theme": "dark",
+            "file": "src/card.css",
+            "line": 3,
+            "key": "missing",
+            "fallbacks": [{ "kind": "reference", "key": "altA", "file": "src/card.css", "line": 3 }]
+          }
+        ]
+      },
+      "head": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "altA" }, { "key": "altB" }]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark.json",
+            "complete": true,
+            "tokens": [{ "key": "altA" }, { "key": "altB" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "shared.surface",
+            "theme": "light",
+            "file": "src/card.css",
+            "line": 3,
+            "key": "missing",
+            "fallbacks": [{ "kind": "reference", "key": "altA", "file": "src/card.css", "line": 3 }]
+          },
+          {
+            "id": "shared.surface",
+            "theme": "dark",
+            "file": "src/card.css",
+            "line": 8,
+            "key": "missing",
+            "fallbacks": [{ "kind": "reference", "key": "altB", "file": "src/card.css", "line": 8 }]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "theme": "dark",
+          "id": "shared.surface",
+          "classification": "fallback-substituted",
+          "baseStatus": "fallback",
+          "headStatus": "fallback",
+          "baseReference": "altA",
+          "headReference": "altB"
+        }
+      ]
+    },
+    {
+      "id": "reference-to-literal-and-literal-to-reference",
+      "kind": "defect",
+      "base": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "altA" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "to-literal",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 1,
+            "key": "missing",
+            "fallbacks": [{ "kind": "reference", "key": "altA", "file": "src/a.css", "line": 1 }]
+          },
+          {
+            "id": "to-reference",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 2,
+            "key": "missing",
+            "fallbacks": [
+              { "kind": "literal", "value": "PRIVATE_BASE_LITERAL", "file": "src/a.css", "line": 2 }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "altA" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "to-literal",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 1,
+            "key": "missing",
+            "fallbacks": [
+              { "kind": "literal", "value": "PRIVATE_HEAD_LITERAL", "file": "src/a.css", "line": 1 }
+            ]
+          },
+          {
+            "id": "to-reference",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 2,
+            "key": "missing",
+            "fallbacks": [{ "kind": "reference", "key": "altA", "file": "src/a.css", "line": 2 }]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "theme": "light",
+          "id": "to-literal",
+          "classification": "fallback-substituted",
+          "baseStatus": "fallback",
+          "headStatus": "literal-fallback",
+          "baseReference": "altA"
+        },
+        {
+          "theme": "light",
+          "id": "to-reference",
+          "classification": "fallback-substituted",
+          "baseStatus": "literal-fallback",
+          "headStatus": "fallback",
+          "headReference": "altA"
+        }
+      ]
+    },
+    {
+      "id": "unreachable-candidate-moved-same-reference-wins",
+      "kind": "clean",
+      "base": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "winner" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "stable.winner",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 4,
+            "key": "missing",
+            "fallbacks": [
+              { "kind": "reference", "key": "deadA", "file": "src/a.css", "line": 4 },
+              { "kind": "reference", "key": "winner", "file": "src/a.css", "line": 4 },
+              { "kind": "reference", "key": "deadB", "file": "src/a.css", "line": 4 }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "winner" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "stable.winner",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 4,
+            "key": "missing",
+            "fallbacks": [
+              { "kind": "reference", "key": "deadB", "file": "src/a.css", "line": 4 },
+              { "kind": "reference", "key": "deadA", "file": "src/a.css", "line": 4 },
+              { "kind": "reference", "key": "winner", "file": "src/a.css", "line": 4 }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "same-reference-wins-at-different-index",
+      "kind": "clean",
+      "base": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "winner" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "stable.index",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 5,
+            "key": "missing",
+            "fallbacks": [
+              { "kind": "reference", "key": "winner", "file": "src/a.css", "line": 5 },
+              { "kind": "literal", "value": "OLD_UNREACHABLE", "file": "src/a.css", "line": 5 }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "winner" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "stable.index",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 5,
+            "key": "missing",
+            "fallbacks": [
+              { "kind": "reference", "key": "dead", "file": "src/a.css", "line": 5 },
+              { "kind": "reference", "key": "winner", "file": "src/a.css", "line": 5 }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "primary-restored",
+      "kind": "defect",
+      "base": {
+        "themes": [
+          { "name": "light", "file": "themes/light.json", "complete": true, "tokens": [] }
+        ],
+        "usages": [
+          {
+            "id": "restored",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 6,
+            "key": "primary",
+            "fallbacks": [{ "kind": "reference", "key": "alt", "file": "src/a.css", "line": 6 }]
+          }
+        ]
+      },
+      "head": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "primary" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "restored",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 6,
+            "key": "primary",
+            "fallbacks": [{ "kind": "reference", "key": "alt", "file": "src/a.css", "line": 6 }]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "theme": "light",
+          "id": "restored",
+          "classification": "primary-restored",
+          "baseStatus": "exhausted",
+          "headStatus": "primary"
+        }
+      ]
+    },
+    {
+      "id": "fallback-chain-exhausted",
+      "kind": "defect",
+      "base": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "alt" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "exhausted",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 7,
+            "key": "missing",
+            "fallbacks": [{ "kind": "reference", "key": "alt", "file": "src/a.css", "line": 7 }]
+          }
+        ]
+      },
+      "head": {
+        "themes": [
+          { "name": "light", "file": "themes/light.json", "complete": true, "tokens": [] }
+        ],
+        "usages": [
+          {
+            "id": "exhausted",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 7,
+            "key": "missing",
+            "fallbacks": [{ "kind": "reference", "key": "alt", "file": "src/a.css", "line": 7 }]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "theme": "light",
+          "id": "exhausted",
+          "classification": "chain-exhausted",
+          "baseStatus": "fallback",
+          "headStatus": "exhausted",
+          "baseReference": "alt"
+        }
+      ]
+    },
+    {
+      "id": "uncertain-candidate-before-winner",
+      "kind": "defect",
+      "base": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "winnerA" }, { "key": "winnerB" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "uncertain-first",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 8,
+            "key": "missing",
+            "fallbacks": [
+              { "kind": "unsupported", "file": "src/a.css", "line": 8 },
+              { "kind": "reference", "key": "winnerA", "file": "src/a.css", "line": 8 }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "winnerA" }, { "key": "winnerB" }]
+          }
+        ],
+        "usages": [
+          {
+            "id": "uncertain-first",
+            "theme": "light",
+            "file": "src/a.css",
+            "line": 8,
+            "key": "missing",
+            "fallbacks": [{ "kind": "reference", "key": "winnerB", "file": "src/a.css", "line": 8 }]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "theme": "light",
+          "id": "uncertain-first",
+          "classification": "uncertain",
+          "baseStatus": "uncertain",
+          "headStatus": "fallback",
+          "headReference": "winnerB"
+        }
+      ]
+    }
+  ]
+}
