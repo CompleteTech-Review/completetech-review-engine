@@ -65,78 +65,105 @@ export function createAdmittedEvidenceReportAdapter(runtime: Pick<EvidenceRuntim
       !report ||
       !(report instanceof Uint8Array) ||
       !Array.isArray(selections) ||
-      selections.length !== 1 ||
-      typeof binding.installationId !== 'string' ||
-      !ID.test(binding.installationId) ||
-      typeof binding.repositoryId !== 'string' ||
-      !ID.test(binding.repositoryId) ||
-      typeof binding.repository !== 'string' ||
-      !REPOSITORY.test(binding.repository) ||
-      typeof binding.reviewRunId !== 'string' ||
-      !/^[0-9a-f-]{36}$/.test(binding.reviewRunId) ||
-      typeof binding.artifactId !== 'string' ||
-      !/^[0-9a-f-]{36}$/.test(binding.artifactId) ||
-      typeof binding.headSha !== 'string' ||
-      !SHA.test(binding.headSha)
+      selections.length !== 1
+    )
+      invalid();
+    const {
+      tenantId,
+      installationId,
+      repositoryId,
+      repository,
+      reviewRunId,
+      artifactId,
+      headSha,
+      expiresAt,
+    } = binding;
+    if (
+      typeof installationId !== 'string' ||
+      !ID.test(installationId) ||
+      typeof repositoryId !== 'string' ||
+      !ID.test(repositoryId) ||
+      typeof repository !== 'string' ||
+      !REPOSITORY.test(repository) ||
+      typeof reviewRunId !== 'string' ||
+      !/^[0-9a-f-]{36}$/.test(reviewRunId) ||
+      typeof artifactId !== 'string' ||
+      !/^[0-9a-f-]{36}$/.test(artifactId) ||
+      typeof headSha !== 'string' ||
+      !SHA.test(headSha)
     )
       invalid();
     const selected = selections[0];
+    if (!selected) invalid();
+    const {
+      runId: selectedRunId,
+      repository: selectedRepository,
+      repositoryId: selectedRepositoryId,
+      installationId: selectedInstallationId,
+      artifactId: selectedArtifactId,
+      headSha: selectedHeadSha,
+      changedFilesHeadSha,
+      format,
+      origin,
+      provenance,
+      changedFiles,
+      repositoryRoot,
+    } = selected;
     if (
-      !selected ||
-      selected.runId !== binding.reviewRunId ||
-      selected.repository !== binding.repository ||
-      selected.repositoryId !== binding.repositoryId ||
-      selected.installationId !== binding.installationId ||
-      selected.artifactId !== binding.artifactId ||
-      selected.headSha !== binding.headSha ||
-      selected.changedFilesHeadSha !== binding.headSha ||
-      !JSON_EVIDENCE_ORIGINS.includes(selected.origin) ||
-      !Array.isArray(selected.changedFiles) ||
-      selected.changedFiles.length === 0
+      selectedRunId !== reviewRunId ||
+      selectedRepository !== repository ||
+      selectedRepositoryId !== repositoryId ||
+      selectedInstallationId !== installationId ||
+      selectedArtifactId !== artifactId ||
+      selectedHeadSha !== headSha ||
+      changedFilesHeadSha !== headSha ||
+      !JSON_EVIDENCE_ORIGINS.includes(origin) ||
+      !Array.isArray(changedFiles) ||
+      changedFiles.length === 0
     )
       invalid();
     const maxBytes =
-      selected.format === 'junit'
+      format === 'junit'
         ? JUNIT_MAX_BYTES
-        : selected.format === 'lcov' || selected.format === 'cobertura-xml'
+        : format === 'lcov' || format === 'cobertura-xml'
           ? COVERAGE_MAX_BYTES
-          : selected.format === 'eslint-json' || selected.format === 'vitest-json'
+          : format === 'eslint-json' || format === 'vitest-json'
             ? TOOL_JSON_MAX_BYTES
             : 0;
-    if (maxBytes === 0 || report.byteLength < 1 || report.byteLength > maxBytes) invalid();
+    const byteLength = report.byteLength;
+    if (maxBytes === 0 || byteLength < 1 || byteLength > maxBytes) invalid();
 
     const common = {
       binding: {
-        tenantId: binding.tenantId,
-        reviewRunId: binding.reviewRunId,
-        artifactId: binding.artifactId,
-        headSha: binding.headSha,
+        tenantId,
+        reviewRunId,
+        artifactId,
+        headSha,
       },
-      expiresAt: binding.expiresAt,
-      provenance: selected.provenance,
+      expiresAt,
+      provenance,
     };
-    if (selected.format === 'junit') {
+    const rootOption = repositoryRoot ? { repositoryRoot } : undefined;
+    if (format === 'junit') {
       await runtime.ingest({
         ...common,
         report: {
           kind: 'junit',
           bytes: report,
-          changedFiles: selected.changedFiles,
-          ...(selected.repositoryRoot
-            ? { options: { repositoryRoot: selected.repositoryRoot } }
-            : {}),
+          changedFiles,
+          ...(rootOption ? { options: rootOption } : {}),
         },
       });
-    } else if (selected.format === 'lcov' || selected.format === 'cobertura-xml') {
+    } else if (format === 'lcov' || format === 'cobertura-xml') {
       await runtime.ingest({
         ...common,
         report: {
           kind: 'coverage',
           bytes: report,
-          changedFiles: selected.changedFiles,
+          changedFiles,
           options: {
-            format: selected.format,
-            ...(selected.repositoryRoot ? { repositoryRoot: selected.repositoryRoot } : {}),
+            format,
+            ...rootOption,
           },
         },
       });
@@ -146,11 +173,11 @@ export function createAdmittedEvidenceReportAdapter(runtime: Pick<EvidenceRuntim
         report: {
           kind: 'tool-json',
           bytes: report,
-          changedFiles: selected.changedFiles,
+          changedFiles,
           options: {
-            format: selected.format,
-            origin: selected.origin,
-            ...(selected.repositoryRoot ? { repositoryRoot: selected.repositoryRoot } : {}),
+            format,
+            origin,
+            ...rootOption,
           },
         },
       });
