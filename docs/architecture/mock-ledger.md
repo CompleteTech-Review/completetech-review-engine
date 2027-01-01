@@ -82,3 +82,19 @@ execution store, verifies each lookup contains only that run's committed event a
 reservation, and checks stable event identity across replay. Unknown runs and rolled-back
 attempts return no rows; a retry makes the event visible. The test retains the worker-role
 privilege assertions, so inspection does not grant ledger access to the worker.
+
+The worker suite also proves rejection of present but ineligible developer reservations.
+Each rejected run has its own reservation changed independently: an incorrect idempotency
+key, requested units other than one, nonzero requested cost, or a `released` status. Each
+case has a separate run with a valid reservation to verify neighboring rows stay unchanged.
+The execution store rejects each request before invoking its callback; the run remains
+`admitted` with no execution evidence or usage event. A valid reservation succeeds, and
+replay returns the same receipt without invoking the callback a second time. These checks
+cover the worker's fixture account, run-bound key, one-unit, zero-cost and reserved-status
+predicates against the owned PostgreSQL fixture.
+
+Run the worker PostgreSQL suite with:
+
+```bash
+CTR_FIXTURE_TESTS=1 pnpm --filter @ctr/worker exec vitest run test/mock-ledger.test.mjs --maxWorkers=1
+```
