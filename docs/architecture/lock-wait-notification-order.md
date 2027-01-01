@@ -1,0 +1,7 @@
+# Lock wait notification order evidence
+
+`compareLockWaitNotificationOrder` compares bounded, caller-normalized wait sites and notifying paths across two snapshots. Each wait path lists ordered points, an identified condition, predicate and state scope, a wait mode, and explicit guard acquisition intervals. A notification path identifies the same condition, predicate and scope, records a guarded predicate update before notification, and states whether its overlap with the wait path is feasible, uncertain or impossible.
+
+The analyzer reports only a new gap-before-registration where the last matching predicate check precedes waiter registration, the waiter has released every shared guard in that interval, and a feasible notifying path can update that exact predicate under a shared guard before notifying. It does not treat an atomic unlock-and-wait as a gap. Reacquisition followed by a fresh check is represented by ordered points and guard intervals; a guard held from that check through registration prevents a finding. Different conditions, predicates or scopes do not match. An uncertain relevant path overlap or incomplete inventory returns inconclusive.
+
+Inputs are synthetic normalized evidence supplied by a caller; the analyzer does not extract code paths, prove input completeness or establish an observed race. Findings and inconclusive results remain `model_inferred`. It performs no tool execution and adds no shared export or production wiring.
