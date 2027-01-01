@@ -1,0 +1,604 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "scoped-multi-manifest",
+      "description": "Scoped npm package @aurora/ui-kit appears in three manifests with an addition, a removal, and a simultaneous version replacement.",
+      "trusted": {
+        "repository": "fictional/aurora-mono",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "2222222222222222222222222222222222222222"
+      },
+      "input": {
+        "binding": {
+          "repository": "fictional/aurora-mono",
+          "baseSha": "1111111111111111111111111111111111111111",
+          "headSha": "2222222222222222222222222222222222222222"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "removed",
+            "version": "1.8.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "2.1.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "apps/admin/package-lock.json",
+            "action": "added",
+            "version": "2.1.0",
+            "source": "lockfile-diff"
+          },
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "packages/shared/package-lock.json",
+            "action": "removed",
+            "version": "1.8.0",
+            "source": "dependency-review"
+          }
+        ]
+      },
+      "expectedOutcome": "delta",
+      "unavailable": false,
+      "expectedChanges": [
+        {
+          "ecosystem": "npm",
+          "packageName": "@aurora/ui-kit",
+          "manifest": "apps/admin/package-lock.json",
+          "action": "added",
+          "version": "2.1.0",
+          "source": "lockfile-diff"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@aurora/ui-kit",
+          "manifest": "apps/web/package-lock.json",
+          "action": "added",
+          "version": "2.1.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@aurora/ui-kit",
+          "manifest": "apps/web/package-lock.json",
+          "action": "removed",
+          "version": "1.8.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@aurora/ui-kit",
+          "manifest": "packages/shared/package-lock.json",
+          "action": "removed",
+          "version": "1.8.0",
+          "source": "dependency-review"
+        }
+      ]
+    },
+    {
+      "id": "same-name-distinct-ecosystems",
+      "description": "Identical package name core-util appears in npm, pypi, and cargo ecosystems with simultaneous replacement, addition, and removal.",
+      "trusted": {
+        "repository": "fictional/polyglot-mono",
+        "baseSha": "3333333333333333333333333333333333333333",
+        "headSha": "4444444444444444444444444444444444444444"
+      },
+      "input": {
+        "binding": {
+          "repository": "fictional/polyglot-mono",
+          "baseSha": "3333333333333333333333333333333333333333",
+          "headSha": "4444444444444444444444444444444444444444"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "fictional/polyglot-mono",
+            "baseSha": "3333333333333333333333333333333333333333",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "core-util",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "removed",
+            "version": "2.4.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/polyglot-mono",
+            "baseSha": "3333333333333333333333333333333333333333",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "core-util",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "3.0.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/polyglot-mono",
+            "baseSha": "3333333333333333333333333333333333333333",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "core-util",
+            "ecosystem": "pypi",
+            "manifest": "services/api/uv.lock",
+            "action": "added",
+            "version": "1.2.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/polyglot-mono",
+            "baseSha": "3333333333333333333333333333333333333333",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "core-util",
+            "ecosystem": "cargo",
+            "manifest": "crates/worker/Cargo.lock",
+            "action": "removed",
+            "version": "0.9.1",
+            "source": "lockfile-diff"
+          }
+        ]
+      },
+      "expectedOutcome": "delta",
+      "unavailable": false,
+      "expectedChanges": [
+        {
+          "ecosystem": "cargo",
+          "packageName": "core-util",
+          "manifest": "crates/worker/Cargo.lock",
+          "action": "removed",
+          "version": "0.9.1",
+          "source": "lockfile-diff"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "core-util",
+          "manifest": "apps/web/package-lock.json",
+          "action": "added",
+          "version": "3.0.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "core-util",
+          "manifest": "apps/web/package-lock.json",
+          "action": "removed",
+          "version": "2.4.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "pypi",
+          "packageName": "core-util",
+          "manifest": "services/api/uv.lock",
+          "action": "added",
+          "version": "1.2.0",
+          "source": "dependency-review"
+        }
+      ]
+    },
+    {
+      "id": "exact-duplicates-collapse",
+      "description": "Exact duplicate rows for a scoped package and an equal-name package in another ecosystem collapse to one tuple each.",
+      "trusted": {
+        "repository": "fictional/aurora-mono",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "2222222222222222222222222222222222222222"
+      },
+      "input": {
+        "binding": {
+          "repository": "fictional/aurora-mono",
+          "baseSha": "1111111111111111111111111111111111111111",
+          "headSha": "2222222222222222222222222222222222222222"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "2.1.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "2.1.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "core-util",
+            "ecosystem": "pypi",
+            "manifest": "services/jobs/uv.lock",
+            "action": "removed",
+            "version": "0.7.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "core-util",
+            "ecosystem": "pypi",
+            "manifest": "services/jobs/uv.lock",
+            "action": "removed",
+            "version": "0.7.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "2.1.0",
+            "source": "dependency-review"
+          }
+        ]
+      },
+      "expectedOutcome": "delta",
+      "unavailable": false,
+      "expectedChanges": [
+        {
+          "ecosystem": "npm",
+          "packageName": "@aurora/ui-kit",
+          "manifest": "apps/web/package-lock.json",
+          "action": "added",
+          "version": "2.1.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "pypi",
+          "packageName": "core-util",
+          "manifest": "services/jobs/uv.lock",
+          "action": "removed",
+          "version": "0.7.0",
+          "source": "dependency-review"
+        }
+      ]
+    },
+    {
+      "id": "shuffled-rows-deterministic",
+      "description": "Rows presented in arbitrary shuffled order normalize identically regardless of input order.",
+      "trusted": {
+        "repository": "fictional/polyglot-mono",
+        "baseSha": "3333333333333333333333333333333333333333",
+        "headSha": "4444444444444444444444444444444444444444"
+      },
+      "input": {
+        "binding": {
+          "repository": "fictional/polyglot-mono",
+          "baseSha": "3333333333333333333333333333333333333333",
+          "headSha": "4444444444444444444444444444444444444444"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "fictional/polyglot-mono",
+            "baseSha": "3333333333333333333333333333333333333333",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "core-util",
+            "ecosystem": "pypi",
+            "manifest": "services/api/uv.lock",
+            "action": "added",
+            "version": "1.2.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/polyglot-mono",
+            "baseSha": "3333333333333333333333333333333333333333",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "apps/portal/package-lock.json",
+            "action": "added",
+            "version": "2.1.0",
+            "source": "lockfile-diff"
+          },
+          {
+            "repository": "fictional/polyglot-mono",
+            "baseSha": "3333333333333333333333333333333333333333",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "core-util",
+            "ecosystem": "cargo",
+            "manifest": "crates/worker/Cargo.lock",
+            "action": "removed",
+            "version": "0.9.1",
+            "source": "dependency-review"
+          }
+        ]
+      },
+      "expectedOutcome": "delta",
+      "unavailable": false,
+      "expectedChanges": [
+        {
+          "ecosystem": "cargo",
+          "packageName": "core-util",
+          "manifest": "crates/worker/Cargo.lock",
+          "action": "removed",
+          "version": "0.9.1",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@aurora/ui-kit",
+          "manifest": "apps/portal/package-lock.json",
+          "action": "added",
+          "version": "2.1.0",
+          "source": "lockfile-diff"
+        },
+        {
+          "ecosystem": "pypi",
+          "packageName": "core-util",
+          "manifest": "services/api/uv.lock",
+          "action": "added",
+          "version": "1.2.0",
+          "source": "dependency-review"
+        }
+      ]
+    },
+    {
+      "id": "complete-clean-empty",
+      "description": "Complete comparison with zero dependency changes represents a verified clean result.",
+      "trusted": {
+        "repository": "fictional/aurora-mono",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "2222222222222222222222222222222222222222"
+      },
+      "input": {
+        "binding": {
+          "repository": "fictional/aurora-mono",
+          "baseSha": "1111111111111111111111111111111111111111",
+          "headSha": "2222222222222222222222222222222222222222"
+        },
+        "complete": true,
+        "changes": []
+      },
+      "expectedOutcome": "delta",
+      "unavailable": false,
+      "expectedChanges": []
+    },
+    {
+      "id": "source-conflict-same-identity",
+      "description": "Two records share ecosystem, packageName, manifest, action, and version but disagree on source attribution; normalizer must reject without returning a usable delta.",
+      "trusted": {
+        "repository": "fictional/aurora-mono",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "2222222222222222222222222222222222222222"
+      },
+      "input": {
+        "binding": {
+          "repository": "fictional/aurora-mono",
+          "baseSha": "1111111111111111111111111111111111111111",
+          "headSha": "2222222222222222222222222222222222222222"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "2.1.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "2.1.0",
+            "source": "lockfile-diff"
+          }
+        ]
+      },
+      "expectedOutcome": "reject",
+      "expectedError": "invalid dependency review input",
+      "unavailable": true,
+      "expectedChanges": []
+    },
+    {
+      "id": "different-revisions-stale-envelope",
+      "description": "Envelope headSha differs from the trusted revision binding; normalizer must reject without returning a usable delta.",
+      "trusted": {
+        "repository": "fictional/aurora-mono",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "2222222222222222222222222222222222222222"
+      },
+      "input": {
+        "binding": {
+          "repository": "fictional/aurora-mono",
+          "baseSha": "1111111111111111111111111111111111111111",
+          "headSha": "5555555555555555555555555555555555555555"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "fictional/aurora-mono",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "5555555555555555555555555555555555555555",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "2.1.0",
+            "source": "dependency-review"
+          }
+        ]
+      },
+      "expectedOutcome": "reject",
+      "expectedError": "invalid dependency review input",
+      "unavailable": true,
+      "expectedChanges": []
+    },
+    {
+      "id": "different-revisions-mixed-row",
+      "description": "Envelope matches trusted revisions, but one row carries a different baseSha; normalizer must reject without returning a usable delta.",
+      "trusted": {
+        "repository": "fictional/polyglot-mono",
+        "baseSha": "3333333333333333333333333333333333333333",
+        "headSha": "4444444444444444444444444444444444444444"
+      },
+      "input": {
+        "binding": {
+          "repository": "fictional/polyglot-mono",
+          "baseSha": "3333333333333333333333333333333333333333",
+          "headSha": "4444444444444444444444444444444444444444"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "fictional/polyglot-mono",
+            "baseSha": "3333333333333333333333333333333333333333",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "core-util",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "3.0.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/polyglot-mono",
+            "baseSha": "6666666666666666666666666666666666666666",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "core-util",
+            "ecosystem": "pypi",
+            "manifest": "services/api/uv.lock",
+            "action": "removed",
+            "version": "1.1.0",
+            "source": "dependency-review"
+          }
+        ]
+      },
+      "expectedOutcome": "reject",
+      "expectedError": "invalid dependency review input",
+      "unavailable": true,
+      "expectedChanges": []
+    },
+    {
+      "id": "partial-inventory-visible-changes",
+      "description": "Incomplete inventory carries visible changes; complete stays false so the result never counts as clean and the case is reported as unavailable.",
+      "trusted": {
+        "repository": "fictional/polyglot-mono",
+        "baseSha": "3333333333333333333333333333333333333333",
+        "headSha": "4444444444444444444444444444444444444444"
+      },
+      "input": {
+        "binding": {
+          "repository": "fictional/polyglot-mono",
+          "baseSha": "3333333333333333333333333333333333333333",
+          "headSha": "4444444444444444444444444444444444444444"
+        },
+        "complete": false,
+        "changes": [
+          {
+            "repository": "fictional/polyglot-mono",
+            "baseSha": "3333333333333333333333333333333333333333",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "@aurora/ui-kit",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "2.1.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "fictional/polyglot-mono",
+            "baseSha": "3333333333333333333333333333333333333333",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "core-util",
+            "ecosystem": "cargo",
+            "manifest": "crates/worker/Cargo.lock",
+            "action": "removed",
+            "version": "0.9.1",
+            "source": "lockfile-diff"
+          }
+        ]
+      },
+      "expectedOutcome": "partial",
+      "unavailable": true,
+      "expectedChanges": [
+        {
+          "ecosystem": "cargo",
+          "packageName": "core-util",
+          "manifest": "crates/worker/Cargo.lock",
+          "action": "removed",
+          "version": "0.9.1",
+          "source": "lockfile-diff"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@aurora/ui-kit",
+          "manifest": "apps/web/package-lock.json",
+          "action": "added",
+          "version": "2.1.0",
+          "source": "dependency-review"
+        }
+      ]
+    },
+    {
+      "id": "partial-inventory-empty",
+      "description": "Incomplete inventory with zero visible changes must stay marked incomplete and never count as clean.",
+      "trusted": {
+        "repository": "fictional/aurora-mono",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "2222222222222222222222222222222222222222"
+      },
+      "input": {
+        "binding": {
+          "repository": "fictional/aurora-mono",
+          "baseSha": "1111111111111111111111111111111111111111",
+          "headSha": "2222222222222222222222222222222222222222"
+        },
+        "complete": false,
+        "changes": []
+      },
+      "expectedOutcome": "partial",
+      "unavailable": true,
+      "expectedChanges": []
+    }
+  ]
+}
