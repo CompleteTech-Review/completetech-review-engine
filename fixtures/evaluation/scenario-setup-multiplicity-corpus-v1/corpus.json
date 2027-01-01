@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "scenario-setup-multiplicity-corpus-v1",
+  "agentId": "spectrace",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline labels for repeated Gherkin setup identity loss during Rule relocation; no quality floor or CI gate is defined.",
+  "cases": [
+    {
+      "id": "seeded-repeated-identity-replaced-for-one-same-named-scenario",
+      "complete": true,
+      "correspondenceComplete": true,
+      "linkedTargets": [
+        { "kind": "issue", "identifier": "north/orders#41", "source": "issue-link" },
+        {
+          "kind": "project_requirement",
+          "identifier": "north/roadmap/REQ-9",
+          "source": "project-field"
+        }
+      ],
+      "before": {
+        "features": [
+          {
+            "path": "features/orders.feature",
+            "featureBackgroundSteps": [{ "id": "open-session", "line": 2 }],
+            "rules": [
+              {
+                "id": "legacy-a",
+                "backgroundSteps": [
+                  { "id": "verify-account", "line": 10 },
+                  { "id": "verify-account", "line": 11 },
+                  { "id": "load-order", "line": 12 }
+                ]
+              },
+              {
+                "id": "legacy-b",
+                "backgroundSteps": [
+                  { "id": "verify-account", "line": 20 },
+                  { "id": "verify-account", "line": 21 },
+                  { "id": "load-order", "line": 22 }
+                ]
+              }
+            ],
+            "scenarios": [
+              {
+                "id": "checkout-primary",
+                "line": 15,
+                "name": "checkout succeeds",
+                "ruleId": "legacy-a",
+                "references": [{ "kind": "issue", "identifier": "north/orders#41" }]
+              },
+              {
+                "id": "checkout-sibling",
+                "line": 25,
+                "name": "checkout succeeds",
+                "ruleId": "legacy-b",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "north/roadmap/REQ-9" }
+                ]
+              }
+            ]
+          }
+        ],
+        "complete": true
+      },
+      "after": {
+        "features": [
+          {
+            "path": "features/orders.feature",
+            "featureBackgroundSteps": [{ "id": "open-session", "line": 2 }],
+            "rules": [
+              {
+                "id": "current-a",
+                "backgroundSteps": [
+                  { "id": "verify-account", "line": 30 },
+                  { "id": "authorize-order", "line": 31 },
+                  { "id": "load-order", "line": 32 }
+                ]
+              },
+              {
+                "id": "legacy-b",
+                "backgroundSteps": [
+                  { "id": "verify-account", "line": 20 },
+                  { "id": "verify-account", "line": 21 },
+                  { "id": "load-order", "line": 22 }
+                ]
+              }
+            ],
+            "scenarios": [
+              {
+                "id": "checkout-primary",
+                "line": 35,
+                "name": "checkout succeeds",
+                "ruleId": "current-a",
+                "references": [{ "kind": "issue", "identifier": "north/orders#41" }]
+              },
+              {
+                "id": "checkout-sibling",
+                "line": 45,
+                "name": "checkout succeeds",
+                "ruleId": "legacy-b",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "north/roadmap/REQ-9" }
+                ]
+              }
+            ]
+          }
+        ],
+        "complete": true
+      },
+      "expected": {
+        "losses": [
+          {
+            "scenarioId": "checkout-primary",
+            "path": "features/orders.feature",
+            "beforeLine": 15,
+            "afterLine": 35,
+            "lostSteps": [{ "id": "verify-account", "line": 11 }],
+            "authorizedRequirements": [
+              { "kind": "issue", "identifier": "north/orders#41", "source": "issue-link" }
+            ]
+          }
+        ],
+        "resolved": [
+          {
+            "path": "features/orders.feature",
+            "line": 35,
+            "scenario": "checkout succeeds",
+            "kind": "issue",
+            "identifier": "north/orders#41",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-equivalent-rule-to-feature-relocation",
+      "complete": true,
+      "correspondenceComplete": true,
+      "linkedTargets": [
+        { "kind": "issue", "identifier": "north/orders#52", "source": "issue-link" }
+      ],
+      "before": {
+        "features": [
+          {
+            "path": "features/returns.feature",
+            "featureBackgroundSteps": [{ "id": "open-session", "line": 2 }],
+            "rules": [
+              {
+                "id": "returns-old",
+                "backgroundSteps": [
+                  { "id": "verify-account", "line": 10 },
+                  { "id": "load-order", "line": 11 }
+                ]
+              }
+            ],
+            "scenarios": [
+              {
+                "id": "return-valid",
+                "line": 15,
+                "name": "return is accepted",
+                "ruleId": "returns-old",
+                "references": [{ "kind": "issue", "identifier": "north/orders#52" }]
+              }
+            ]
+          }
+        ],
+        "complete": true
+      },
+      "after": {
+        "features": [
+          {
+            "path": "features/returns.feature",
+            "featureBackgroundSteps": [
+              { "id": "open-session", "line": 2 },
+              { "id": "verify-account", "line": 20 }
+            ],
+            "rules": [
+              { "id": "returns-new", "backgroundSteps": [{ "id": "load-order", "line": 21 }] }
+            ],
+            "scenarios": [
+              {
+                "id": "return-valid",
+                "line": 25,
+                "name": "return is accepted",
+                "ruleId": "returns-new",
+                "references": [{ "kind": "issue", "identifier": "north/orders#52" }]
+              }
+            ]
+          }
+        ],
+        "complete": true
+      },
+      "expected": { "losses": [], "resolved": [] }
+    },
+    {
+      "id": "incomplete-rule-membership-unscored",
+      "complete": false,
+      "correspondenceComplete": true,
+      "linkedTargets": [
+        { "kind": "issue", "identifier": "north/orders#63", "source": "issue-link" }
+      ],
+      "before": {
+        "features": [
+          {
+            "path": "features/capture.feature",
+            "featureBackgroundSteps": [],
+            "rules": [
+              { "id": "capture-old", "backgroundSteps": [{ "id": "capture-auth", "line": 5 }] }
+            ],
+            "scenarios": [
+              {
+                "id": "capture-payment",
+                "line": 8,
+                "name": "payment captures",
+                "ruleId": "capture-old",
+                "references": [{ "kind": "issue", "identifier": "north/orders#63" }]
+              }
+            ]
+          }
+        ],
+        "complete": true
+      },
+      "after": {
+        "features": [
+          {
+            "path": "features/capture.feature",
+            "featureBackgroundSteps": [],
+            "rules": [{ "id": "capture-new", "backgroundSteps": [] }],
+            "scenarios": [
+              {
+                "id": "capture-payment",
+                "line": 18,
+                "name": "payment captures",
+                "references": [{ "kind": "issue", "identifier": "north/orders#63" }]
+              }
+            ]
+          }
+        ],
+        "complete": false
+      },
+      "expected": { "losses": [], "resolved": [] }
+    }
+  ]
+}
