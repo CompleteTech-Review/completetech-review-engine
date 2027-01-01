@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import styles from './agent-stages.module.css';
+import { CiAvailabilityNotice, type CiAvailabilityObservation } from './ci-availability';
 
 export type AgentStatus =
   | 'pending'
@@ -47,6 +48,8 @@ export type AgentStagesData = {
   findingCount?: number | null;
   unresolvedCount?: number | null;
   severityCounts?: Partial<Record<Severity, number | null>> | null;
+  /** Customer CI evidence availability at the reviewed head. Absent or null is unknown. */
+  ciAvailability?: CiAvailabilityObservation | null;
   steps: readonly ModelStep[];
 };
 
@@ -136,6 +139,7 @@ export function AgentStages({ agent }: { agent: AgentStagesData }) {
           <dd>{valueOrUnavailable(agent.unresolvedCount)}</dd>
         </div>
       </dl>
+      <CiAvailabilityNotice observation={agent.ciAvailability} />
       <h3>Severity breakdown</h3>
       {agent.severityCounts === null || agent.severityCounts === undefined ? (
         <p>Severity counts not available.</p>

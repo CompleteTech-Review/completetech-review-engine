@@ -1,7 +1,9 @@
+import type { AgentStagesData } from './agent-stages';
+import { CiAvailabilitySummary } from './ci-availability';
 import { ReviewHeads } from './stage-graph';
 import styles from './stage-graph.module.css';
 
-export function ReviewSummary() {
+export function ReviewSummary({ agents = [] }: { agents?: readonly AgentStagesData[] }) {
   return (
     <>
       <div className={styles.summary}>
@@ -15,6 +17,7 @@ export function ReviewSummary() {
         </section>
       </div>
       <p>All sections below show partial results for the reviewed head above.</p>
+      <CiAvailabilitySummary agents={agents} />
     </>
   );
 }

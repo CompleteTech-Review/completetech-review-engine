@@ -20,6 +20,7 @@ const agents: AgentStagesData[] = [
     findingCount: 1,
     unresolvedCount: 1,
     severityCounts: { blocker: 0, high: 1, medium: 0, low: 0, info: 0 },
+    ciAvailability: { state: 'unknown' },
     steps: [
       { id: 'security-model', model: 'Security model', contextMode: 'Focused', findingCount: 1 },
     ],
@@ -30,6 +31,7 @@ const agents: AgentStagesData[] = [
     findingCount: 1,
     unresolvedCount: 1,
     severityCounts: { blocker: 0, high: 0, medium: 0, low: 1, info: 0 },
+    ciAvailability: { state: 'none' },
     steps: [
       {
         id: 'quality-model',
@@ -39,6 +41,25 @@ const agents: AgentStagesData[] = [
         vote: 'Comment',
         elapsedMs: 1200,
         costUsd: 0.32,
+      },
+    ],
+  },
+  {
+    name: 'Supply chain (supply-chain)',
+    status: 'completed',
+    findingCount: 0,
+    unresolvedCount: 0,
+    severityCounts: { blocker: 0, high: 0, medium: 0, low: 0, info: 0 },
+    ciAvailability: { state: 'available' },
+    steps: [
+      {
+        id: 'supply-chain-model',
+        model: 'Supply chain model',
+        contextMode: 'Focused',
+        findingCount: 0,
+        vote: 'Approve',
+        elapsedMs: 850,
+        costUsd: 0.14,
       },
     ],
   },
@@ -64,12 +85,12 @@ export default function ReviewPage() {
     <main className={`shell ${styles.review}`}>
       <h1>Pull request review preview</h1>
       <p>Example data only. This preview does not connect to GitHub or represent your access.</p>
-      <ReviewSummary />
+      <ReviewSummary agents={agents} />
       <StageGraph stages={stages} />
       <section aria-label="Agent timelines">
         <h2>Agent timelines</h2>
         {agents.map((agent) => (
-          <AgentStages key={agent.name} agent={agent} />
+          <AgentStages key={agent.id ?? agent.name} agent={agent} />
         ))}
       </section>
       <FusionMemberCards records={fusionMembers} />
