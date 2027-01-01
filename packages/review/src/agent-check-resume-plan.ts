@@ -1,4 +1,5 @@
 import type { SpecialistResultStatus } from '@ctr/core';
+import { CheckConclusionSchema } from '@ctr/core';
 import { CheckRunLifecycleError, dashboardRunUrl, type CheckRunRecord } from './check-run.js';
 import { AGGREGATE_CHECK_NAME } from './publication-schema.js';
 
@@ -91,6 +92,13 @@ export function planAgentCheckResume(options: AgentCheckResumePlanOptions): Agen
   };
   const hasIdCollision = (check: CheckRunRecord | undefined): boolean =>
     hasValidCheckId(check) && (idOwners.get(check.id)?.size ?? 0) > 1;
+  const lifecycleRank = (check: CheckRunRecord): number | undefined => {
+    if (check.status === 'queued' && check.conclusion === null) return 0;
+    if (check.status === 'in_progress' && check.conclusion === null) return 1;
+    if (check.status === 'completed' && CheckConclusionSchema.safeParse(check.conclusion).success)
+      return 2;
+    return undefined;
+  };
 
   if (options.enabled === true) {
     for (const check of options.inventory) {
@@ -136,15 +144,24 @@ export function planAgentCheckResume(options: AgentCheckResumePlanOptions): Agen
     if (
       observed.length > 1 ||
       (prior && !matchesExpected(prior)) ||
+      (prior && lifecycleRank(prior) === undefined) ||
       hasIdCollision(prior) ||
-      observed.some(hasIdCollision)
+      observed.some((check) => hasIdCollision(check) || lifecycleRank(check) === undefined)
     ) {
       unresolvedAgentIds.push(agentId);
       continue;
     }
     if (observed.length === 1) {
       const remote = observed[0]!;
-      if (!matchesExpected(remote) || (prior && prior.id !== remote.id)) {
+      if (
+        !matchesExpected(remote) ||
+        (prior &&
+          (prior.id !== remote.id ||
+            lifecycleRank(remote)! < lifecycleRank(prior)! ||
+            (prior.status === 'completed' &&
+              remote.status === 'completed' &&
+              prior.conclusion !== remote.conclusion)))
+      ) {
         unresolvedAgentIds.push(agentId);
       } else {
         confirmedAgentIds.push(agentId);
