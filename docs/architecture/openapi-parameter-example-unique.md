@@ -1,0 +1,11 @@
+# OpenAPI parameter examples and `uniqueItems`
+
+`compareOpenApiParameterExampleUnique` is an offline, bounded comparator for retained OpenAPI parameters. It reports an unchanged scalar array example when its parameter's inline array schema changes from `uniqueItems` omitted or false to true and the example contains JSON type aware duplicates. Findings identify index pairs only and never copy example values. The result is deterministic `static_tool` evidence; it does not claim that a validator, request or API test ran.
+
+Operations are retained by exact path and lowercase method. Effective parameter identity is location plus name; header names compare case insensitively and other locations compare case sensitively. Path-level parameters are inherited and matching operation-level parameters override them. Duplicate identities within either declaration list, malformed supported structures, or unsupported members make the comparison inconclusive. Added, removed or changed examples are not reported.
+
+The supported subset is OpenAPI 3.0.x and 3.1.x, inline query, header, path and cookie parameters with array schemas whose item type is string, number, integer or boolean, and scalar array examples supplied as Parameter `example`, named Parameter `examples` entries containing only `value`, Schema `example`, or Schema `examples`. Integer examples must be safe integers. `uniqueItems`, `minItems` and `maxItems` are validated; size constraints do not generate findings. Schema members outside the supported subset and object or nested array example values are inconclusive. Named examples are identified by their name; schema examples are identified by their position.
+
+The helper bounds each document to 20,000 visited values, depth 12, 1,000 entries per object or array and 512 UTF-16 units per string or key. Example arrays are limited to 100 items. Invalid, cyclic, non-JSON or oversized graphs throw `invalid or oversized input`. Outputs contain only operation and parameter identity, example identity, duplicate index pairs, a fixed code and `static_tool` evidence.
+
+Request body examples and array-size changes are outside this comparator. It performs no network access, reference resolution, tool invocation or public package export. Callers must provide trustworthy complete decoded documents and detect duplicate JSON keys lost during parsing.
