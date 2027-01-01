@@ -1,0 +1,301 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "pr-101",
+      "title": "Switch to expiry-only and remove recent-searches, the last expiring family",
+      "input": {
+        "capacities": [
+          {
+            "environment": "prod",
+            "resource": "catalog",
+            "capacity": "bounded",
+            "source": { "file": "cache.yaml", "line": 4 }
+          }
+        ],
+        "policies": [
+          {
+            "environment": "prod",
+            "resource": "catalog",
+            "currentMode": "capacity-based",
+            "proposedMode": "expiry-only",
+            "source": { "file": "cache.yaml", "line": 9 }
+          }
+        ],
+        "inventories": [
+          {
+            "environment": "prod",
+            "resource": "catalog",
+            "complete": true,
+            "source": { "file": "families.yaml", "line": 2 },
+            "families": [
+              {
+                "name": "products",
+                "expiry": "non-expiring",
+                "source": { "file": "families.yaml", "line": 5 }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "expiry-only-without-expiring-families",
+          "environment": "prod",
+          "resource": "catalog",
+          "currentMode": "capacity-based",
+          "proposedMode": "expiry-only",
+          "policyChanged": true,
+          "familyCount": 1,
+          "expiringFamilyCount": 0,
+          "evidenceGaps": [],
+          "sources": [
+            { "role": "capacity", "file": "cache.yaml", "line": 4 },
+            { "role": "policy", "file": "cache.yaml", "line": 9 },
+            { "role": "inventory", "file": "families.yaml", "line": 2 },
+            { "role": "family", "file": "families.yaml", "line": 5 }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "pr-102",
+      "title": "Switch to expiry-only and retain expiring recent-searches",
+      "input": {
+        "capacities": [
+          {
+            "environment": "prod",
+            "resource": "catalog",
+            "capacity": "bounded",
+            "source": { "file": "cache.yaml", "line": 4 }
+          }
+        ],
+        "policies": [
+          {
+            "environment": "prod",
+            "resource": "catalog",
+            "currentMode": "capacity-based",
+            "proposedMode": "expiry-only",
+            "source": { "file": "cache.yaml", "line": 9 }
+          }
+        ],
+        "inventories": [
+          {
+            "environment": "prod",
+            "resource": "catalog",
+            "complete": true,
+            "source": { "file": "families.yaml", "line": 2 },
+            "families": [
+              {
+                "name": "recent-searches",
+                "expiry": "expiring",
+                "source": { "file": "families.yaml", "line": 8 }
+              },
+              {
+                "name": "products",
+                "expiry": "non-expiring",
+                "source": { "file": "families.yaml", "line": 5 }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "eligible",
+          "environment": "prod",
+          "resource": "catalog",
+          "currentMode": "capacity-based",
+          "proposedMode": "expiry-only",
+          "policyChanged": true,
+          "familyCount": 2,
+          "expiringFamilyCount": 1,
+          "evidenceGaps": [],
+          "sources": [
+            { "role": "capacity", "file": "cache.yaml", "line": 4 },
+            { "role": "policy", "file": "cache.yaml", "line": 9 },
+            { "role": "inventory", "file": "families.yaml", "line": 2 },
+            { "role": "family", "file": "families.yaml", "line": 5 },
+            { "role": "family", "file": "families.yaml", "line": 8 }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "pr-103",
+      "title": "Keep the existing expiry-only policy with no expiring families",
+      "input": {
+        "capacities": [
+          {
+            "environment": "staging",
+            "resource": "catalog",
+            "capacity": "bounded",
+            "source": { "file": "cache.yaml", "line": 15 }
+          }
+        ],
+        "policies": [
+          {
+            "environment": "staging",
+            "resource": "catalog",
+            "currentMode": "expiry-only",
+            "proposedMode": "expiry-only",
+            "source": { "file": "cache.yaml", "line": 20 }
+          }
+        ],
+        "inventories": [
+          {
+            "environment": "staging",
+            "resource": "catalog",
+            "complete": true,
+            "source": { "file": "families.yaml", "line": 12 },
+            "families": [
+              {
+                "name": "products",
+                "expiry": "non-expiring",
+                "source": { "file": "families.yaml", "line": 15 }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "no-eligible-entries",
+          "environment": "staging",
+          "resource": "catalog",
+          "currentMode": "expiry-only",
+          "proposedMode": "expiry-only",
+          "policyChanged": false,
+          "familyCount": 1,
+          "expiringFamilyCount": 0,
+          "evidenceGaps": [],
+          "sources": [
+            { "role": "capacity", "file": "cache.yaml", "line": 15 },
+            { "role": "policy", "file": "cache.yaml", "line": 20 },
+            { "role": "inventory", "file": "families.yaml", "line": 12 },
+            { "role": "family", "file": "families.yaml", "line": 15 }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "pr-104",
+      "title": "Explicitly disable eviction for the archive",
+      "input": {
+        "capacities": [
+          {
+            "environment": "prod",
+            "resource": "archive",
+            "capacity": "bounded",
+            "source": { "file": "archive.yaml", "line": 3 }
+          }
+        ],
+        "policies": [
+          {
+            "environment": "prod",
+            "resource": "archive",
+            "currentMode": "capacity-based",
+            "proposedMode": "no-eviction",
+            "source": { "file": "archive.yaml", "line": 5 }
+          }
+        ],
+        "inventories": [
+          {
+            "environment": "prod",
+            "resource": "archive",
+            "complete": true,
+            "source": { "file": "archive.yaml", "line": 10 },
+            "families": [
+              {
+                "name": "snapshots",
+                "expiry": "non-expiring",
+                "source": { "file": "archive.yaml", "line": 11 }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "explicit-no-eviction",
+          "environment": "prod",
+          "resource": "archive",
+          "currentMode": "capacity-based",
+          "proposedMode": "no-eviction",
+          "policyChanged": true,
+          "familyCount": 1,
+          "expiringFamilyCount": 0,
+          "evidenceGaps": [],
+          "sources": [
+            { "role": "capacity", "file": "archive.yaml", "line": 3 },
+            { "role": "policy", "file": "archive.yaml", "line": 5 },
+            { "role": "inventory", "file": "archive.yaml", "line": 10 },
+            { "role": "family", "file": "archive.yaml", "line": 11 }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "pr-105",
+      "title": "Propose expiry-only with a partial catalog inventory",
+      "input": {
+        "capacities": [
+          {
+            "environment": "prod",
+            "resource": "catalog",
+            "capacity": "bounded",
+            "source": { "file": "cache.yaml", "line": 4 }
+          }
+        ],
+        "policies": [
+          {
+            "environment": "prod",
+            "resource": "catalog",
+            "currentMode": "capacity-based",
+            "proposedMode": "expiry-only",
+            "source": { "file": "cache.yaml", "line": 9 }
+          }
+        ],
+        "inventories": [
+          {
+            "environment": "prod",
+            "resource": "catalog",
+            "complete": false,
+            "source": { "file": "families.yaml", "line": 2 },
+            "families": [
+              {
+                "name": "products",
+                "expiry": "non-expiring",
+                "source": { "file": "families.yaml", "line": 5 }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "evidence-incomplete",
+          "environment": "prod",
+          "resource": "catalog",
+          "currentMode": "capacity-based",
+          "proposedMode": "expiry-only",
+          "policyChanged": true,
+          "familyCount": 1,
+          "expiringFamilyCount": 0,
+          "evidenceGaps": ["family-inventory-incomplete"],
+          "sources": [
+            { "role": "capacity", "file": "cache.yaml", "line": 4 },
+            { "role": "policy", "file": "cache.yaml", "line": 9 },
+            { "role": "inventory", "file": "families.yaml", "line": 2 },
+            { "role": "family", "file": "families.yaml", "line": 5 }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
