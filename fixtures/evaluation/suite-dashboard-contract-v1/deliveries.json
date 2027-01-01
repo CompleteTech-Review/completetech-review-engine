@@ -1,0 +1,130 @@
+[
+  {
+    "report": {
+      "version": 1,
+      "runKind": "nightly",
+      "runIdentity": "90453b76583cfcd31508d51c81f7a54718f8806305db1b6d20fe6fe9f120eebc",
+      "status": "partial",
+      "expectedRuns": 3,
+      "completedRuns": 1,
+      "missing": [
+        {
+          "corpusDigest": "15a395841c5e1e47d627158ebe2137048a455079e58335aa92487afb253f4c8d",
+          "configurationDigest": "b1e303c9b14dff7e4c7a48cd2544ae469fb1af7be1a44db5db647357785a131b"
+        }
+      ],
+      "duplicate": [
+        {
+          "corpusDigest": "603038965e372ce18160f20ea495b774b372a4f0c0f4e042ba7532ef1983c50e",
+          "configurationDigest": "da97655c69a7230946045397b301871d158d5276d4cbfd889af9e5f993b7b77a",
+          "runIds": ["00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000003"]
+        }
+      ],
+      "unexpected": [],
+      "unfinished": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000003",
+          "status": "failed"
+        }
+      ],
+      "groups": [
+        {
+          "corpusDigest": "603038965e372ce18160f20ea495b774b372a4f0c0f4e042ba7532ef1983c50e",
+          "configurationDigests": [
+            "b1e303c9b14dff7e4c7a48cd2544ae469fb1af7be1a44db5db647357785a131b"
+          ],
+          "completedRuns": 1,
+          "completedCases": 1,
+          "metrics": {
+            "truePositives": 0,
+            "falsePositives": 0,
+            "falseNegatives": 0,
+            "precision": null,
+            "recall": null,
+            "blockingTruePositives": 0,
+            "blockingFalsePositives": 0,
+            "blockingPrecision": null,
+            "cleanCases": 1,
+            "falseBlocks": 0,
+            "falseBlockRate": 0,
+            "inlineCommentsPerPr": 0
+          },
+          "timeToFirstReview": null,
+          "timeToFirstReviewStatus": "not_measured",
+          "costPerPr": null,
+          "costPerPrStatus": "not_measured"
+        }
+      ]
+    },
+    "notification": "failed"
+  },
+  {
+    "report": {
+      "version": 1,
+      "runKind": "pre-release",
+      "runIdentity": "fed566effb6ec116b6c1313c1e46575b1aa7fa4db523846e3f25b906570bc8b6",
+      "status": "complete",
+      "expectedRuns": 2,
+      "completedRuns": 2,
+      "missing": [],
+      "duplicate": [],
+      "unexpected": [],
+      "unfinished": [],
+      "groups": [
+        {
+          "corpusDigest": "603038965e372ce18160f20ea495b774b372a4f0c0f4e042ba7532ef1983c50e",
+          "configurationDigests": [
+            "b1e303c9b14dff7e4c7a48cd2544ae469fb1af7be1a44db5db647357785a131b"
+          ],
+          "completedRuns": 1,
+          "completedCases": 1,
+          "metrics": {
+            "truePositives": 0,
+            "falsePositives": 0,
+            "falseNegatives": 0,
+            "precision": null,
+            "recall": null,
+            "blockingTruePositives": 0,
+            "blockingFalsePositives": 0,
+            "blockingPrecision": null,
+            "cleanCases": 1,
+            "falseBlocks": 0,
+            "falseBlockRate": 0,
+            "inlineCommentsPerPr": 0
+          },
+          "timeToFirstReview": null,
+          "timeToFirstReviewStatus": "not_measured",
+          "costPerPr": null,
+          "costPerPrStatus": "not_measured"
+        },
+        {
+          "corpusDigest": "603038965e372ce18160f20ea495b774b372a4f0c0f4e042ba7532ef1983c50e",
+          "configurationDigests": [
+            "291818e6254b8f769043f621f50c75cdbc44815b1cbd97051d47b5a6399a7135"
+          ],
+          "completedRuns": 1,
+          "completedCases": 1,
+          "metrics": {
+            "truePositives": 1,
+            "falsePositives": 0,
+            "falseNegatives": 1,
+            "precision": 1,
+            "recall": 0.5,
+            "blockingTruePositives": 1,
+            "blockingFalsePositives": 0,
+            "blockingPrecision": 1,
+            "cleanCases": 0,
+            "falseBlocks": 0,
+            "falseBlockRate": null,
+            "inlineCommentsPerPr": 0
+          },
+          "timeToFirstReview": null,
+          "timeToFirstReviewStatus": "not_measured",
+          "costPerPr": null,
+          "costPerPrStatus": "not_measured"
+        }
+      ]
+    },
+    "notification": "not-needed"
+  }
+]

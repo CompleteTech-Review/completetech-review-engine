@@ -22,6 +22,7 @@ const validBaseReport = {
   groups: [
     {
       corpusDigest: 'b'.repeat(64),
+      configurationDigests: ['c'.repeat(64)],
       completedRuns: 1,
       completedCases: 24,
       metrics: {
@@ -50,6 +51,51 @@ describe('quality suite results boundary validation', () => {
     expect(kinds.has('pre-release')).toBe(true);
   });
 
+  it('parses and renders the producer generated shared contract fixture', () => {
+    const parsed = syntheticSuiteFixtures.map(parseSuiteSummary);
+    expect(parsed.every((entry) => entry.ok)).toBe(true);
+    const preRelease = parsed.find((entry) => entry.ok && entry.value.runKind === 'pre-release');
+    const nightly = parsed.find((entry) => entry.ok && entry.value.runKind === 'nightly');
+    expect(preRelease?.ok && preRelease.value).toMatchObject({
+      status: 'complete',
+      notification: 'not-needed',
+      completedRuns: 2,
+      groups: [
+        {
+          completedRuns: 1,
+          corpusDigest: '603038965e372ce18160f20ea495b774b372a4f0c0f4e042ba7532ef1983c50e',
+        },
+        {
+          completedRuns: 1,
+          corpusDigest: '603038965e372ce18160f20ea495b774b372a4f0c0f4e042ba7532ef1983c50e',
+        },
+      ],
+    });
+    if (preRelease?.ok) {
+      expect(preRelease.value.groups[0]?.configurationDigests).not.toEqual(
+        preRelease.value.groups[1]?.configurationDigests,
+      );
+    }
+    expect(nightly?.ok && nightly.value).toMatchObject({
+      status: 'partial',
+      notification: 'failed',
+      duplicateCount: 1,
+      failedRunCount: 1,
+    });
+
+    const html = renderToStaticMarkup(<SuiteResults />);
+    const document = new JSDOM(html).window.document;
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('Pre-release');
+    expect(text).toContain('Outcome: Complete');
+    expect(text).toContain('Duplicate slots: 1');
+    expect(text).toContain('Notification: Failed (evaluation outcome unaffected)');
+    expect(text).toContain('Blocking precision: Unavailable');
+    expect(text).toContain('False-block rate: 0.0%');
+    expect(text).toContain('Inline comments per PR: 0.0');
+    expect(text).toContain('Configurations:');
+  });
+
   it('rejects malformed envelopes and out-of-range fields without echoing raw input', () => {
     const secret = 'raw-secret-provider-output-do-not-leak';
     const invalidInputs: unknown[] = [
@@ -67,6 +113,34 @@ describe('quality suite results boundary validation', () => {
       { notification: 'sent', report: { ...validBaseReport, expectedRuns: 1.5 } },
       { notification: 'sent', report: { ...validBaseReport, expectedRuns: 1001 } },
       { notification: 'sent', report: { ...validBaseReport, completedRuns: 3 } },
+      {
+        notification: 'sent',
+        report: {
+          ...validBaseReport,
+          groups: [{ ...validBaseReport.groups[0]!, completedRuns: 2 }],
+        },
+      },
+      {
+        notification: 'sent',
+        report: {
+          ...validBaseReport,
+          groups: [{ ...validBaseReport.groups[0]!, completedRuns: 0 }],
+        },
+      },
+      {
+        notification: 'not-needed',
+        report: { ...validBaseReport, status: 'partial' },
+      },
+      {
+        notification: 'failed',
+        report: {
+          ...validBaseReport,
+          status: 'complete',
+          expectedRuns: 1,
+          completedRuns: 1,
+          missing: [],
+        },
+      },
       {
         notification: 'sent',
         report: {
@@ -278,11 +352,11 @@ describe('quality suite results rendering', () => {
     expect(text).toContain('Nightly');
     expect(text).toContain('Pre-release');
     expect(text).toContain('separate from the sample agent time series');
-    expect(text).toContain('1 / 2 completed');
+    expect(text).toContain('1 / 3 completed');
     expect(text).toContain('2 / 2 completed');
     expect(text).toContain('Outcome: Partial');
     expect(text).toContain('Outcome: Complete');
-    expect(text).toContain('92.0%');
+    expect(text).toContain('100.0%');
     expect(text).not.toContain('NaN');
     expect(text).not.toContain('Infinity');
   });
@@ -299,7 +373,7 @@ describe('quality suite results rendering', () => {
               runIdentity: '1'.repeat(64),
               status: 'partial',
               expectedRuns: 3,
-              completedRuns: 1,
+              completedRuns: 0,
               missing: [{ corpusDigest: '2'.repeat(64), configurationDigest: '3'.repeat(64) }],
               duplicate: [],
               unexpected: [],
@@ -315,7 +389,7 @@ describe('quality suite results rendering', () => {
               runIdentity: '4'.repeat(64),
               status: 'partial',
               expectedRuns: 2,
-              completedRuns: 1,
+              completedRuns: 0,
               missing: [{ corpusDigest: '5'.repeat(64), configurationDigest: '6'.repeat(64) }],
               duplicate: [],
               unexpected: [],
@@ -329,10 +403,10 @@ describe('quality suite results rendering', () => {
               version: 1,
               runKind: 'pre-release',
               runIdentity: '7'.repeat(64),
-              status: 'complete',
+              status: 'partial',
               expectedRuns: 2,
-              completedRuns: 2,
-              missing: [],
+              completedRuns: 0,
+              missing: [{ corpusDigest: '8'.repeat(64), configurationDigest: '9'.repeat(64) }],
               duplicate: [],
               unexpected: [],
               unfinished: [],
@@ -360,11 +434,11 @@ describe('quality suite results rendering', () => {
     expect(missingOnly).toContain('Missing data: 1');
     expect(missingOnly).toContain('Notification: Sent');
 
-    const completeButNotificationFailed = articles[2]!.textContent ?? '';
-    expect(completeButNotificationFailed).toContain('Outcome: Complete');
-    expect(completeButNotificationFailed).toContain('Failed runs: 0');
-    expect(completeButNotificationFailed).toContain('Missing data: 0');
-    expect(completeButNotificationFailed).toContain(
+    const partialButNotificationFailed = articles[2]!.textContent ?? '';
+    expect(partialButNotificationFailed).toContain('Outcome: Partial');
+    expect(partialButNotificationFailed).toContain('Failed runs: 0');
+    expect(partialButNotificationFailed).toContain('Missing data: 1');
+    expect(partialButNotificationFailed).toContain(
       'Notification: Failed (evaluation outcome unaffected)',
     );
   });
@@ -430,6 +504,7 @@ describe('quality suite results rendering', () => {
               groups: [
                 {
                   corpusDigest: 'e'.repeat(64),
+                  configurationDigests: ['f'.repeat(64)],
                   completedRuns: 0,
                   completedCases: 0,
                   metrics: null,
@@ -483,5 +558,34 @@ describe('quality suite results rendering', () => {
     expect(html).not.toContain('rawReceipt');
     expect(html).not.toContain('providerOutput');
     expect(html).toContain('Outcome: Invalid summary input');
+  });
+
+  it('renders the safe error view for contradictory group counts and notification states', () => {
+    const html = renderToStaticMarkup(
+      <SuiteResults
+        entries={[
+          {
+            notification: 'sent',
+            report: {
+              ...validBaseReport,
+              groups: [{ ...validBaseReport.groups[0]!, completedRuns: 0 }],
+            },
+          },
+          {
+            notification: 'failed',
+            report: {
+              ...validBaseReport,
+              status: 'complete',
+              expectedRuns: 1,
+              completedRuns: 1,
+              missing: [],
+            },
+          },
+        ]}
+      />,
+    );
+    expect(html.match(/Outcome: Invalid summary input/g)).toHaveLength(2);
+    expect(html).toContain('Metric group counts do not match completed runs.');
+    expect(html).toContain('Notification status does not match the suite outcome.');
   });
 });

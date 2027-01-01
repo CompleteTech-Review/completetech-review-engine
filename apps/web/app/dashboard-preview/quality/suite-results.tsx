@@ -1,3 +1,4 @@
+import contractFixture from '../../../../../fixtures/evaluation/suite-dashboard-contract-v1/deliveries.json';
 import styles from './quality.module.css';
 
 export type SuiteRunKind = 'nightly' | 'pre-release';
@@ -15,6 +16,7 @@ export interface SuiteMetricDisplay {
 
 export interface SuiteGroupDisplay {
   readonly corpusDigest: string;
+  readonly configurationDigests: readonly string[];
   readonly completedRuns: number;
   readonly completedCases: number;
   readonly metrics: SuiteMetricDisplay | null;
@@ -241,12 +243,19 @@ export function parseSuiteSummary(input: unknown): ParseSuiteSummaryResult {
   if ((status === 'complete') !== isComplete) {
     return { ok: false, reason: 'Suite outcome status does not match its summary.' };
   }
+  if ((status === 'complete') !== (notification === 'not-needed')) {
+    return { ok: false, reason: 'Notification status does not match the suite outcome.' };
+  }
 
   const groups: SuiteGroupDisplay[] = [];
   for (const group of report.groups) {
     if (
       !isPlainObject(group) ||
       !isSafeToken(group.corpusDigest) ||
+      !Array.isArray(group.configurationDigests) ||
+      group.configurationDigests.length === 0 ||
+      group.configurationDigests.length > MAX_EXPECTED_RUNS ||
+      !group.configurationDigests.every(isSafeToken) ||
       !isSafeCount(group.completedRuns, MAX_EXPECTED_RUNS) ||
       !isSafeCount(group.completedCases, 100000)
     ) {
@@ -258,12 +267,17 @@ export function parseSuiteSummary(input: unknown): ParseSuiteSummaryResult {
     }
     groups.push({
       corpusDigest: group.corpusDigest,
+      configurationDigests: group.configurationDigests,
       completedRuns: group.completedRuns,
       completedCases: group.completedCases,
       metrics: parsedMetrics.value,
       timeToFirstReviewStatus: 'not_measured',
       costPerPrStatus: 'not_measured',
     });
+  }
+
+  if (groups.reduce((total, group) => total + group.completedRuns, 0) !== report.completedRuns) {
+    return { ok: false, reason: 'Metric group counts do not match completed runs.' };
   }
 
   return {
@@ -285,108 +299,7 @@ export function parseSuiteSummary(input: unknown): ParseSuiteSummaryResult {
   };
 }
 
-// Synthetic offline fixtures modeled on docs/evaluation/full-suite-results.md.
-// Digests and metrics are illustrative only, not live runs or evaluation receipts.
-export const syntheticSuiteFixtures: readonly unknown[] = [
-  {
-    notification: 'sent',
-    report: {
-      version: 1,
-      runKind: 'nightly',
-      runIdentity: '1111111111111111111111111111111111111111111111111111111111111111',
-      status: 'partial',
-      expectedRuns: 2,
-      completedRuns: 1,
-      missing: [
-        {
-          corpusDigest: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-          configurationDigest: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        },
-      ],
-      duplicate: [],
-      unexpected: [],
-      unfinished: [],
-      groups: [
-        {
-          corpusDigest: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-          completedRuns: 1,
-          completedCases: 24,
-          metrics: {
-            precision: 0.92,
-            recall: 0.85,
-            blockingPrecision: null,
-            falseBlockRate: 0,
-            inlineCommentsPerPr: 1.2,
-          },
-          timeToFirstReviewStatus: 'not_measured',
-          costPerPrStatus: 'not_measured',
-        },
-      ],
-    },
-  },
-  {
-    notification: 'failed',
-    report: {
-      version: 1,
-      runKind: 'nightly',
-      runIdentity: '2222222222222222222222222222222222222222222222222222222222222222',
-      status: 'partial',
-      expectedRuns: 2,
-      completedRuns: 1,
-      missing: [],
-      duplicate: [],
-      unexpected: [],
-      unfinished: [{ runId: 'run-failed-example-1', status: 'failed' }],
-      groups: [
-        {
-          corpusDigest: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
-          completedRuns: 1,
-          completedCases: 16,
-          metrics: {
-            precision: 0.88,
-            recall: null,
-            blockingPrecision: 1,
-            falseBlockRate: 0,
-            inlineCommentsPerPr: 0,
-          },
-          timeToFirstReviewStatus: 'not_measured',
-          costPerPrStatus: 'not_measured',
-        },
-      ],
-    },
-  },
-  {
-    notification: 'not-needed',
-    report: {
-      version: 1,
-      runKind: 'pre-release',
-      runIdentity: '3333333333333333333333333333333333333333333333333333333333333333',
-      status: 'complete',
-      expectedRuns: 2,
-      completedRuns: 2,
-      missing: [],
-      duplicate: [],
-      unexpected: [],
-      unfinished: [],
-      groups: [
-        {
-          corpusDigest: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
-          completedRuns: 2,
-          completedCases: 48,
-          metrics: {
-            precision: 0.94,
-            recall: 0.9,
-            blockingPrecision: 1,
-            falseBlockRate: 0,
-            inlineCommentsPerPr: 0.8,
-          },
-          timeToFirstReviewStatus: 'not_measured',
-          costPerPrStatus: 'not_measured',
-        },
-      ],
-    },
-  },
-];
+export const syntheticSuiteFixtures: readonly unknown[] = contractFixture;
 
 function formatRate(value: number | null): string {
   if (value === null) return 'Unavailable';
@@ -497,12 +410,16 @@ export function SuiteResults({
               <p>No metrics available.</p>
             ) : (
               summary.groups.map((group) => (
-                <div className={styles.suiteGroup} key={group.corpusDigest}>
+                <div
+                  className={styles.suiteGroup}
+                  key={`${group.corpusDigest}-${group.configurationDigests.join('-')}`}
+                >
                   <p>
                     Corpus {shortDigest(group.corpusDigest)} · {group.completedRuns} completed{' '}
                     {group.completedRuns === 1 ? 'run' : 'runs'} · {group.completedCases} completed{' '}
                     {group.completedCases === 1 ? 'case' : 'cases'}
                   </p>
+                  <p>Configurations: {group.configurationDigests.map(shortDigest).join(', ')}</p>
                   {group.metrics === null ? (
                     <p>No metrics available for this corpus group.</p>
                   ) : (
