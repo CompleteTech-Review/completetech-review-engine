@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { compareCodepoints } from './ordering.js';
+import { sanitizePublishedText } from './sanitize.js';
 
 const NonNegativeMicros = z.number().int().min(0);
 const Count = z.number().int().min(0);
@@ -209,12 +211,12 @@ export function buildCostPerPullRequestReport(
 
   return CostPerPullRequestReportSchema.parse({
     byPreset: [...byPreset.values()]
-      .sort((left, right) => left.preset.localeCompare(right.preset))
+      .sort((left, right) => compareCodepoints(left.preset, right.preset))
       .map(summarizePreset),
     weekly: [...weekly.values()]
       .sort(
         (left, right) =>
-          left.week.localeCompare(right.week) || left.preset.localeCompare(right.preset),
+          compareCodepoints(left.week, right.week) || compareCodepoints(left.preset, right.preset),
       )
       .map(summarizeWeek),
   });
@@ -224,12 +226,25 @@ function formatMicros(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
+function formatTableCell(value: string): string {
+  return sanitizePublishedText(value, { singleLine: true })
+    .replace(/[\r\n\u2028\u2029]+/g, ' ')
+    .trim();
+}
+
 /**
  * Render a report for a weekly digest or an evaluation report. Amounts stay in ledger
  * micros so the caller can apply the account currency rather than assuming USD.
  */
 export function renderCostPerPullRequestReport(report: CostPerPullRequestReport): string {
   const parsed = CostPerPullRequestReportSchema.parse(report);
+  const byPreset = [...parsed.byPreset].sort((left, right) =>
+    compareCodepoints(left.preset, right.preset),
+  );
+  const weekly = [...parsed.weekly].sort(
+    (left, right) =>
+      compareCodepoints(left.week, right.week) || compareCodepoints(left.preset, right.preset),
+  );
   const lines: string[] = [
     '# Cost per pull request by preset',
     '',
@@ -241,12 +256,12 @@ export function renderCostPerPullRequestReport(report: CostPerPullRequestReport)
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
   ];
 
-  if (parsed.byPreset.length === 0) {
+  if (byPreset.length === 0) {
     lines.push('| _none_ | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |');
   } else {
-    for (const summary of parsed.byPreset) {
+    for (const summary of byPreset) {
       lines.push(
-        `| ${summary.preset} | ${summary.pullRequests} | ${summary.runs} | ${formatMicros(summary.totalCommittedMicros)} | ${formatMicros(summary.totalReservedMicros)} | ${formatMicros(summary.totalActualMicros)} | ${formatMicros(summary.averageActualMicros)} | ${formatMicros(summary.medianActualMicros)} | ${formatMicros(summary.p95ActualMicros)} |`,
+        `| ${formatTableCell(summary.preset)} | ${summary.pullRequests} | ${summary.runs} | ${formatMicros(summary.totalCommittedMicros)} | ${formatMicros(summary.totalReservedMicros)} | ${formatMicros(summary.totalActualMicros)} | ${formatMicros(summary.averageActualMicros)} | ${formatMicros(summary.medianActualMicros)} | ${formatMicros(summary.p95ActualMicros)} |`,
       );
     }
   }
@@ -259,12 +274,12 @@ export function renderCostPerPullRequestReport(report: CostPerPullRequestReport)
     '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
   );
 
-  if (parsed.weekly.length === 0) {
+  if (weekly.length === 0) {
     lines.push('| _none_ | _none_ | 0 | 0 | 0 | 0 | 0 | 0 |');
   } else {
-    for (const week of parsed.weekly) {
+    for (const week of weekly) {
       lines.push(
-        `| ${week.week} | ${week.preset} | ${week.pullRequests} | ${week.runs} | ${formatMicros(week.totalCommittedMicros)} | ${formatMicros(week.totalReservedMicros)} | ${formatMicros(week.totalActualMicros)} | ${formatMicros(week.averageActualMicros)} |`,
+        `| ${week.week} | ${formatTableCell(week.preset)} | ${week.pullRequests} | ${week.runs} | ${formatMicros(week.totalCommittedMicros)} | ${formatMicros(week.totalReservedMicros)} | ${formatMicros(week.totalActualMicros)} | ${formatMicros(week.averageActualMicros)} |`,
       );
     }
   }

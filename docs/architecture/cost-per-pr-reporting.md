@@ -31,15 +31,22 @@ Each row carries:
   count, totals and average actual spend per PR.
 - Duplicate `reviewRunId` values are rejected. Empty input produces empty tables, not a
   fabricated row.
-- Results are sorted by preset and by week/preset, so weekly and evaluation reports are
-  reproducible.
+- Results keep exact preset identities for accounting and are sorted with
+  `compareCodepoints` (locale-independent UTF-16 code-unit order) by preset and by
+  week/preset, so distinct names that `localeCompare` can tie (such as NFC/NFD variants
+  or visually similar Unicode strings) always produce a reproducible total order.
 
 ## Reporting and pricing
 
-`renderCostPerPullRequestReport` produces a Markdown report with a per-preset table and a
-weekly table. Amounts remain in ledger micros so the caller can apply the account
-currency; 1,000,000 micros equals one currency unit. The per-preset average, median and
-p95 are the inputs for comparing presets and pricing decisions.
+`renderCostPerPullRequestReport` sorts both tables with `compareCodepoints` without
+mutating its input and produces a Markdown report with a per-preset table and a weekly
+table. Each preset name is rendered as one literal table cell with
+`sanitizePublishedText(preset, { singleLine: true })` and remaining line separators
+(`\r`, `\n`, `\u2028`, `\u2029`) normalized to spaces, neutralizing pipes, escapes,
+formatting punctuation, links, mentions and embedded markup while keeping exact preset
+identities in the structured report. Amounts remain in ledger micros so the caller can
+apply the account currency; 1,000,000 micros equals one currency unit. The per-preset
+average, median and p95 are the inputs for comparing presets and pricing decisions.
 
 The weekly table is the direct source for a weekly digest; the per-preset table is the
 source for evaluation reports and pricing reviews. No database or network access is
