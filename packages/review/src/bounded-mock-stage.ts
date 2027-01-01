@@ -1,3 +1,4 @@
+import { performance } from 'node:perf_hooks';
 import { Worker } from 'node:worker_threads';
 import type { MockReviewResult, ReviewInput } from './types.js';
 import type { DryRunPayload } from './publisher.js';
@@ -116,6 +117,7 @@ function executeStage(
     return Promise.resolve(failure('failed'));
   if (signal?.aborted) return Promise.resolve(failure('cancelled'));
   return new Promise((resolve) => {
+    const startedAt = performance.now();
     let worker: Worker;
     try {
       worker = new Worker(
@@ -138,6 +140,7 @@ function executeStage(
     }
     let settled = false;
     let expired = false;
+    const hasExpired = (): boolean => expired || !(performance.now() - startedAt < timeoutMs);
     const finish = (result: MockStageResult): void => {
       if (settled) return;
       settled = true;
@@ -147,7 +150,18 @@ function executeStage(
         () => {
           clearTimeout(timer);
           signal?.removeEventListener('abort', aborted);
-          resolve(signal?.aborted ? failure('cancelled') : expired ? failure('timed_out') : result);
+          if (signal?.aborted) {
+            resolve(failure('cancelled'));
+            return;
+          }
+          // Recheck the monotonic deadline after termination so a delayed timer
+          // callback cannot let a late completion publish a passing result.
+          if (hasExpired()) {
+            expired = true;
+            resolve(failure('timed_out'));
+            return;
+          }
+          resolve(result);
         },
         () => {
           clearTimeout(timer);
