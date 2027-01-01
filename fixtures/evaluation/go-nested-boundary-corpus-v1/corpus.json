@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "go-nested-boundary-corpus-v1",
+  "revisions": {
+    "insideBoth": {
+      "modulePath": "example.org/shop",
+      "sameModulePackagePaths": [
+        "example.org/shop/pay/internal/card/api",
+        "example.org/shop/pay/internal/cards/api",
+        "example.org/shop/payout/api",
+        "example.org/shop/pay/internal/card/internal/codec",
+        "example.org/shop/pay/internal/card/internal/schema"
+      ],
+      "inventory": {
+        "complete": true,
+        "packages": [
+          {
+            "importPath": "example.org/shop/pay/internal/card/api",
+            "imports": ["example.org/shop/pay/internal/card/internal/codec"]
+          },
+          {
+            "importPath": "example.org/shop/pay/internal/cards/api",
+            "imports": ["example.org/shop/pay/internal/card/internal/schema"]
+          },
+          { "importPath": "example.org/shop/payout/api", "imports": [] },
+          { "importPath": "example.org/shop/pay/internal/card/internal/codec", "imports": [] },
+          { "importPath": "example.org/shop/pay/internal/card/internal/schema", "imports": [] }
+        ]
+      }
+    },
+    "outerOnly": {
+      "modulePath": "example.org/shop",
+      "sameModulePackagePaths": [
+        "example.org/shop/pay/internal/card/api",
+        "example.org/shop/pay/internal/cards/api",
+        "example.org/shop/payout/api",
+        "example.org/shop/pay/internal/card/internal/codec",
+        "example.org/shop/pay/internal/card/internal/schema"
+      ],
+      "inventory": {
+        "complete": true,
+        "packages": [
+          { "importPath": "example.org/shop/pay/internal/card/api", "imports": [] },
+          {
+            "importPath": "example.org/shop/pay/internal/cards/api",
+            "imports": [
+              "example.org/shop/pay/internal/card/internal/schema",
+              "example.org/shop/pay/internal/card/internal/codec"
+            ]
+          },
+          { "importPath": "example.org/shop/payout/api", "imports": [] },
+          { "importPath": "example.org/shop/pay/internal/card/internal/codec", "imports": [] },
+          { "importPath": "example.org/shop/pay/internal/card/internal/schema", "imports": [] }
+        ]
+      }
+    },
+    "outsideBoth": {
+      "modulePath": "example.org/shop",
+      "sameModulePackagePaths": [
+        "example.org/shop/pay/internal/card/api",
+        "example.org/shop/pay/internal/cards/api",
+        "example.org/shop/payout/api",
+        "example.org/shop/pay/internal/card/internal/codec",
+        "example.org/shop/pay/internal/card/internal/schema"
+      ],
+      "inventory": {
+        "complete": true,
+        "packages": [
+          { "importPath": "example.org/shop/pay/internal/card/api", "imports": [] },
+          {
+            "importPath": "example.org/shop/pay/internal/cards/api",
+            "imports": ["example.org/shop/pay/internal/card/internal/schema"]
+          },
+          {
+            "importPath": "example.org/shop/payout/api",
+            "imports": [
+              "example.org/shop/pay/internal/card/internal/codec",
+              "example.org/shop/pay/internal/card/internal/codec"
+            ]
+          },
+          { "importPath": "example.org/shop/pay/internal/card/internal/codec", "imports": [] },
+          { "importPath": "example.org/shop/pay/internal/card/internal/schema", "imports": [] }
+        ]
+      }
+    },
+    "clean": {
+      "modulePath": "example.org/shop",
+      "sameModulePackagePaths": [
+        "example.org/shop/pay/internal/card/api",
+        "example.org/shop/pay/internal/card/internal/codec"
+      ],
+      "inventory": {
+        "complete": true,
+        "packages": [
+          {
+            "importPath": "example.org/shop/pay/internal/card/api",
+            "imports": ["example.org/shop/pay/internal/card/internal/codec"]
+          },
+          { "importPath": "example.org/shop/pay/internal/card/internal/codec", "imports": [] }
+        ]
+      }
+    },
+    "unconfirmed": {
+      "modulePath": "example.org/shop",
+      "sameModulePackagePaths": ["example.org/shop/pay/internal/card/api"],
+      "inventory": {
+        "complete": true,
+        "packages": [
+          {
+            "importPath": "example.org/shop/pay/internal/card/api",
+            "imports": ["example.org/shop/pay/internal/card/internal/codec"]
+          }
+        ]
+      }
+    },
+    "incomplete": {
+      "modulePath": "example.org/shop",
+      "sameModulePackagePaths": [
+        "example.org/shop/pay/internal/card/api",
+        "example.org/shop/pay/internal/card/internal/codec"
+      ],
+      "inventory": {
+        "complete": false,
+        "packages": [
+          {
+            "importPath": "example.org/shop/pay/internal/card/api",
+            "imports": ["example.org/shop/pay/internal/card/internal/codec"]
+          },
+          { "importPath": "example.org/shop/pay/internal/card/internal/codec", "imports": [] }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "both-to-outer-only",
+      "before": "insideBoth",
+      "after": "outerOnly",
+      "labels": [
+        {
+          "importer": "example.org/shop/pay/internal/cards/api",
+          "target": "example.org/shop/pay/internal/card/internal/codec",
+          "boundary": "example.org/shop/pay/internal/card",
+          "status": "new"
+        },
+        {
+          "importer": "example.org/shop/pay/internal/cards/api",
+          "target": "example.org/shop/pay/internal/card/internal/schema",
+          "boundary": "example.org/shop/pay/internal/card",
+          "status": "persistent"
+        }
+      ]
+    },
+    {
+      "id": "outer-only-to-outside",
+      "before": "outerOnly",
+      "after": "outsideBoth",
+      "labels": [
+        {
+          "importer": "example.org/shop/payout/api",
+          "target": "example.org/shop/pay/internal/card/internal/codec",
+          "boundary": "example.org/shop/pay",
+          "status": "new"
+        },
+        {
+          "importer": "example.org/shop/payout/api",
+          "target": "example.org/shop/pay/internal/card/internal/codec",
+          "boundary": "example.org/shop/pay/internal/card",
+          "status": "new"
+        },
+        {
+          "importer": "example.org/shop/pay/internal/cards/api",
+          "target": "example.org/shop/pay/internal/card/internal/schema",
+          "boundary": "example.org/shop/pay/internal/card",
+          "status": "persistent"
+        }
+      ]
+    },
+    {
+      "id": "outside-retained",
+      "before": "outsideBoth",
+      "after": "outsideBoth",
+      "labels": [
+        {
+          "importer": "example.org/shop/payout/api",
+          "target": "example.org/shop/pay/internal/card/internal/codec",
+          "boundary": "example.org/shop/pay",
+          "status": "persistent"
+        },
+        {
+          "importer": "example.org/shop/payout/api",
+          "target": "example.org/shop/pay/internal/card/internal/codec",
+          "boundary": "example.org/shop/pay/internal/card",
+          "status": "persistent"
+        },
+        {
+          "importer": "example.org/shop/pay/internal/cards/api",
+          "target": "example.org/shop/pay/internal/card/internal/schema",
+          "boundary": "example.org/shop/pay/internal/card",
+          "status": "persistent"
+        }
+      ]
+    },
+    {
+      "id": "return-inside-both",
+      "before": "outsideBoth",
+      "after": "clean",
+      "labels": []
+    }
+  ],
+  "unavailable": [
+    { "id": "unconfirmed-target", "before": "clean", "after": "unconfirmed" },
+    { "id": "incomplete-list", "before": "clean", "after": "incomplete" }
+  ]
+}
