@@ -1,0 +1,327 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-statuses-exchange-header-decoders",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Report",
+                  "headers": {
+                    "X-Result": {
+                      "content": { "application/json": { "schema": { "type": "object" } } }
+                    }
+                  }
+                },
+                "206": {
+                  "description": "Partial report",
+                  "headers": {
+                    "X-Result": { "content": { "text/csv": { "schema": { "type": "string" } } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Report",
+                  "headers": {
+                    "x-result": { "content": { "text/csv": { "schema": { "type": "string" } } } }
+                  }
+                },
+                "206": {
+                  "description": "Partial report",
+                  "headers": {
+                    "x-result": {
+                      "content": { "application/json": { "schema": { "type": "object" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "lost-response-header-media-type",
+          "path": "/reports",
+          "method": "get",
+          "status": "200",
+          "header": "x-result",
+          "mediaType": "application/json",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "lost-response-header-media-type",
+          "path": "/reports",
+          "method": "get",
+          "status": "206",
+          "header": "x-result",
+          "mediaType": "text/csv",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "case-only-header-rename-is-clean",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Report",
+                  "headers": {
+                    "X-Result": {
+                      "content": { "application/json": { "schema": { "type": "object" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Report",
+                  "headers": {
+                    "x-result": {
+                      "content": { "application/json": { "schema": { "type": "object" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "removed-header-is-outside-media-change-rule",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Report",
+                  "headers": {
+                    "X-Result": {
+                      "content": { "application/json": { "schema": { "type": "object" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": { "get": { "responses": { "200": { "description": "Report" } } } }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "content-type-change-is-ignored",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Report",
+                  "headers": {
+                    "Content-Type": {
+                      "content": { "application/json": { "schema": { "type": "object" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Report",
+                  "headers": {
+                    "content-type": {
+                      "content": { "text/plain": { "schema": { "type": "string" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "reused-header-name-on-another-operation-is-independent",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Report",
+                  "headers": {
+                    "X-Result": {
+                      "content": { "application/json": { "schema": { "type": "object" } } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/exports": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Export",
+                  "headers": {
+                    "X-Result": { "content": { "text/csv": { "schema": { "type": "string" } } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Report",
+                  "headers": {
+                    "X-Result": {
+                      "content": { "application/json": { "schema": { "type": "object" } } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/exports": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Export",
+                  "headers": {
+                    "x-result": {
+                      "content": { "application/json": { "schema": { "type": "object" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "lost-response-header-media-type",
+          "path": "/exports",
+          "method": "post",
+          "status": "200",
+          "header": "x-result",
+          "mediaType": "text/csv",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "mixed-content-and-schema-is-inconclusive",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Report",
+                  "headers": {
+                    "X-Result": {
+                      "content": { "application/json": { "schema": { "type": "object" } } },
+                      "schema": { "type": "object" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": { "/reports": { "get": { "responses": { "200": { "description": "Report" } } } } }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "malformed-schema-declaration-is-inconclusive",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Report",
+                  "headers": { "X-Result": { "schema": "string" } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": { "/reports": { "get": { "responses": { "200": { "description": "Report" } } } } }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
