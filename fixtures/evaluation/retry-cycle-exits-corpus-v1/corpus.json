@@ -1,0 +1,367 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "last-exit-lost",
+      "description": "A new retry from review to declined shortens the cycle as checkout loses its only route to cancel.",
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "declined", "classification": "error" },
+              { "id": "review" },
+              { "id": "verify" },
+              { "id": "help" },
+              { "id": "cancel", "classification": "safe_exit" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "declined", "trigger": "user", "action": "other" },
+              { "from": "declined", "to": "review", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "verify", "trigger": "user", "action": "retry" },
+              { "from": "verify", "to": "declined", "trigger": "user", "action": "retry" },
+              { "from": "declined", "to": "cancel", "trigger": "user", "action": "other" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "declined", "classification": "error" },
+              { "id": "review" },
+              { "id": "verify" },
+              { "id": "help" },
+              { "id": "cancel", "classification": "safe_exit" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "declined", "trigger": "user", "action": "other" },
+              { "from": "declined", "to": "review", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "verify", "trigger": "user", "action": "retry" },
+              { "from": "verify", "to": "declined", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "declined", "trigger": "user", "action": "retry" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "flowId": "checkout",
+          "errorStateId": "declined",
+          "cycleStateIds": ["declined", "review", "verify"],
+          "cycleWitness": ["declined", "review", "declined"],
+          "lostDestinations": [{ "stateId": "cancel", "classification": "safe_exit" }],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "moved-exit",
+      "description": "Moving cancel from declined to verify keeps an exit reachable outside the shorter witness.",
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "declined", "classification": "error" },
+              { "id": "review" },
+              { "id": "verify" },
+              { "id": "help" },
+              { "id": "cancel", "classification": "safe_exit" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "declined", "trigger": "user", "action": "other" },
+              { "from": "declined", "to": "review", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "verify", "trigger": "user", "action": "retry" },
+              { "from": "verify", "to": "declined", "trigger": "user", "action": "retry" },
+              { "from": "declined", "to": "cancel", "trigger": "user", "action": "other" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "declined", "classification": "error" },
+              { "id": "review" },
+              { "id": "verify" },
+              { "id": "help" },
+              { "id": "cancel", "classification": "safe_exit" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "declined", "trigger": "user", "action": "other" },
+              { "from": "declined", "to": "review", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "verify", "trigger": "user", "action": "retry" },
+              { "from": "verify", "to": "declined", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "declined", "trigger": "user", "action": "retry" },
+              { "from": "verify", "to": "cancel", "trigger": "user", "action": "other" }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unreachable-exit",
+      "description": "Only the disconnected help branch now offers cancel. The retry component cannot reach it.",
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "declined", "classification": "error" },
+              { "id": "review" },
+              { "id": "verify" },
+              { "id": "help" },
+              { "id": "cancel", "classification": "safe_exit" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "declined", "trigger": "user", "action": "other" },
+              { "from": "declined", "to": "review", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "verify", "trigger": "user", "action": "retry" },
+              { "from": "verify", "to": "declined", "trigger": "user", "action": "retry" },
+              { "from": "declined", "to": "cancel", "trigger": "user", "action": "other" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "declined", "classification": "error" },
+              { "id": "review" },
+              { "id": "verify" },
+              { "id": "help" },
+              { "id": "cancel", "classification": "safe_exit" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "declined", "trigger": "user", "action": "other" },
+              { "from": "declined", "to": "review", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "verify", "trigger": "user", "action": "retry" },
+              { "from": "verify", "to": "declined", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "declined", "trigger": "user", "action": "retry" },
+              { "from": "help", "to": "cancel", "trigger": "user", "action": "other" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "flowId": "checkout",
+          "errorStateId": "declined",
+          "cycleStateIds": ["declined", "review", "verify"],
+          "cycleWitness": ["declined", "review", "declined"],
+          "lostDestinations": [{ "stateId": "cancel", "classification": "safe_exit" }],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "inner-self-loop",
+      "description": "A new self-retry inside the existing two-state draft cycle replaces its only path to saved.",
+      "previous": {
+        "flows": [
+          {
+            "id": "draft",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "error", "classification": "error" },
+              { "id": "retry" },
+              { "id": "saved", "classification": "success" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "error", "trigger": "user", "action": "other" },
+              { "from": "error", "to": "retry", "trigger": "user", "action": "retry" },
+              { "from": "retry", "to": "error", "trigger": "user", "action": "retry" },
+              { "from": "retry", "to": "saved", "trigger": "user", "action": "other" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "draft",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "error", "classification": "error" },
+              { "id": "retry" },
+              { "id": "saved", "classification": "success" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "error", "trigger": "user", "action": "other" },
+              { "from": "error", "to": "retry", "trigger": "user", "action": "retry" },
+              { "from": "retry", "to": "error", "trigger": "user", "action": "retry" },
+              { "from": "error", "to": "error", "trigger": "user", "action": "retry" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "flowId": "draft",
+          "errorStateId": "error",
+          "cycleStateIds": ["error", "retry"],
+          "cycleWitness": ["error", "error"],
+          "lostDestinations": [{ "stateId": "saved", "classification": "success" }],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "shared-errors",
+      "description": "Card and zip lose different destinations on two overlapping retry paths. Timeout shares the component but never had an exit.",
+      "previous": {
+        "flows": [
+          {
+            "id": "billing",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "zip", "classification": "error" },
+              { "id": "card", "classification": "error" },
+              { "id": "timeout", "classification": "error" },
+              { "id": "receipt", "classification": "success" },
+              { "id": "cancel", "classification": "safe_exit" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "zip", "trigger": "user", "action": "other" },
+              { "from": "start", "to": "card", "trigger": "user", "action": "other" },
+              { "from": "start", "to": "timeout", "trigger": "user", "action": "other" },
+              { "from": "zip", "to": "receipt", "trigger": "user", "action": "other" },
+              { "from": "zip", "to": "cancel", "trigger": "user", "action": "other" },
+              { "from": "card", "to": "receipt", "trigger": "user", "action": "other" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "billing",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "zip", "classification": "error" },
+              { "id": "card", "classification": "error" },
+              { "id": "timeout", "classification": "error" },
+              { "id": "receipt", "classification": "success" },
+              { "id": "cancel", "classification": "safe_exit" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "card", "trigger": "user", "action": "other" },
+              { "from": "card", "to": "zip", "trigger": "user", "action": "retry" },
+              { "from": "zip", "to": "timeout", "trigger": "user", "action": "retry" },
+              { "from": "timeout", "to": "card", "trigger": "user", "action": "retry" },
+              { "from": "zip", "to": "card", "trigger": "user", "action": "retry" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "flowId": "billing",
+          "errorStateId": "card",
+          "cycleStateIds": ["card", "timeout", "zip"],
+          "cycleWitness": ["card", "zip", "card"],
+          "lostDestinations": [{ "stateId": "receipt", "classification": "success" }],
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "flowId": "billing",
+          "errorStateId": "zip",
+          "cycleStateIds": ["card", "timeout", "zip"],
+          "cycleWitness": ["card", "zip", "card"],
+          "lostDestinations": [
+            { "stateId": "cancel", "classification": "safe_exit" },
+            { "stateId": "receipt", "classification": "success" }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-head",
+      "description": "The same apparent checkout trap is inconclusive with an incomplete head flow.",
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "declined", "classification": "error" },
+              { "id": "review" },
+              { "id": "verify" },
+              { "id": "help" },
+              { "id": "cancel", "classification": "safe_exit" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "declined", "trigger": "user", "action": "other" },
+              { "from": "declined", "to": "review", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "verify", "trigger": "user", "action": "retry" },
+              { "from": "verify", "to": "declined", "trigger": "user", "action": "retry" },
+              { "from": "declined", "to": "cancel", "trigger": "user", "action": "other" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "incomplete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "declined", "classification": "error" },
+              { "id": "review" },
+              { "id": "verify" },
+              { "id": "help" },
+              { "id": "cancel", "classification": "safe_exit" }
+            ],
+            "transitions": [
+              { "from": "start", "to": "declined", "trigger": "user", "action": "other" },
+              { "from": "declined", "to": "review", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "verify", "trigger": "user", "action": "retry" },
+              { "from": "verify", "to": "declined", "trigger": "user", "action": "retry" },
+              { "from": "review", "to": "declined", "trigger": "user", "action": "retry" }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
