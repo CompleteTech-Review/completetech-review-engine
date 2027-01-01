@@ -6,10 +6,14 @@ const identifier = z
   .min(1)
   .max(200)
   .refine((value) => value.trim().length > 0);
-const comparisonWindowSchema = z.strictObject({
-  from: z.iso.datetime({ offset: true }),
-  to: z.iso.datetime({ offset: true }),
-});
+const comparisonWindowSchema = z
+  .strictObject({
+    from: z.iso.datetime({ offset: true }),
+    to: z.iso.datetime({ offset: true }),
+  })
+  .refine(({ from, to }) => compareInstants(from, to) < 0, {
+    message: 'Comparison window must end after it starts',
+  });
 const dashboardBindingSchema = z.strictObject({
   dashboardId: identifier,
   dashboardRevision: identifier,
@@ -68,12 +72,42 @@ function bindingKey(value: z.infer<typeof observationSchema>) {
   ]);
 }
 
+function instantParts(value: string) {
+  const suffix = /(Z|[+-]\d{2}:\d{2})$/i.exec(value)?.[0];
+  if (!suffix) throw new Error('Invalid comparison timestamp');
+  const body = value.slice(0, -suffix.length);
+  const fractionMatch = /\.(\d+)$/.exec(body);
+  const wholeSeconds = fractionMatch ? body.slice(0, -fractionMatch[0].length) : body;
+  const seconds = Date.parse(`${wholeSeconds}${suffix}`) / 1000;
+  return { seconds, fraction: (fractionMatch?.[1] ?? '').replace(/0+$/, '') };
+}
+
+function compareInstants(left: string, right: string) {
+  const a = instantParts(left);
+  const b = instantParts(right);
+  if (a.seconds !== b.seconds) return a.seconds < b.seconds ? -1 : 1;
+  const width = Math.max(a.fraction.length, b.fraction.length);
+  const aFraction = a.fraction.padEnd(width, '0');
+  const bFraction = b.fraction.padEnd(width, '0');
+  return aFraction === bFraction ? 0 : aFraction < bFraction ? -1 : 1;
+}
+
+function referenceAttestationKey(value: z.infer<typeof observationSchema>) {
+  return JSON.stringify([
+    bindingKey(value),
+    value.origin,
+    value.source,
+    value.outcome,
+    value.evidenceLevel,
+  ]);
+}
+
 /** Assess normalized Grafana observations only after binding them to stable identities. */
 export function assessSignalWatchDashboardPanels(input: unknown) {
   const parsed = inputSchema.parse(input);
   const referenceBindings = new Map<string, string>();
   for (const observation of parsed.observations) {
-    const key = bindingKey(observation);
+    const key = referenceAttestationKey(observation);
     const previous = referenceBindings.get(observation.evidenceRef);
     if (previous !== undefined && previous !== key) {
       throw new Error('SignalWatch conflicting evidence reference');

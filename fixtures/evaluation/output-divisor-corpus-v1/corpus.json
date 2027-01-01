@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-smaller-divisor-excludes-valid-values",
+      "before": {
+        "type": "object",
+        "properties": { "batchSize": { "type": "integer", "multipleOf": 6 } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "batchSize": { "type": "integer", "multipleOf": 4 } }
+      },
+      "expected": [
+        {
+          "code": "tightened-multiple-of",
+          "path": ["batchSize"],
+          "beforeMultipleOf": 6,
+          "afterMultipleOf": 4,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "nested-divisor-added",
+      "before": {
+        "type": "object",
+        "properties": {
+          "limits": { "type": "object", "properties": { "window": { "type": "integer" } } }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "limits": {
+            "type": "object",
+            "properties": { "window": { "type": "integer", "multipleOf": 5 } }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "tightened-multiple-of",
+          "path": ["limits", "window"],
+          "afterMultipleOf": 5,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "nested-and-literal-dotted-paths",
+      "before": {
+        "type": "object",
+        "properties": {
+          "limits": {
+            "type": "object",
+            "properties": { "window": { "type": "integer", "multipleOf": 2 } }
+          },
+          "limits.window": { "type": "integer", "multipleOf": 3 }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "limits": {
+            "type": "object",
+            "properties": { "window": { "type": "integer", "multipleOf": 4 } }
+          },
+          "limits.window": { "type": "integer", "multipleOf": 5 }
+        }
+      },
+      "expected": [
+        {
+          "code": "tightened-multiple-of",
+          "path": ["limits", "window"],
+          "beforeMultipleOf": 2,
+          "afterMultipleOf": 4,
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "tightened-multiple-of",
+          "path": ["limits.window"],
+          "beforeMultipleOf": 3,
+          "afterMultipleOf": 5,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "true-relaxation",
+      "before": {
+        "type": "object",
+        "properties": { "step": { "type": "integer", "multipleOf": 6 } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "step": { "type": "integer", "multipleOf": 3 } }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-enum-interaction",
+      "before": {
+        "type": "object",
+        "properties": { "step": { "type": "integer", "multipleOf": 2 } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "step": { "type": "integer", "multipleOf": 2, "enum": [2, 4, 6] } }
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive", "evidenceLevel": "model_inferred" }]
+    },
+    {
+      "id": "corrected-seeded-revision",
+      "before": {
+        "type": "object",
+        "properties": { "batchSize": { "type": "integer", "multipleOf": 6 } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "batchSize": { "type": "integer", "multipleOf": 6 } }
+      },
+      "expected": []
+    },
+    {
+      "id": "independent-clean-changes",
+      "before": {
+        "type": "object",
+        "properties": {
+          "attempts": { "type": "integer", "multipleOf": 2 },
+          "quota": { "type": "integer" }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "attempts": { "type": "integer", "multipleOf": 2 },
+          "quota": { "type": "integer" }
+        }
+      },
+      "expected": []
+    }
+  ]
+}

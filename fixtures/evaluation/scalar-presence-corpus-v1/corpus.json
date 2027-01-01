@@ -1,0 +1,386 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "optional-scalar-loses-synthetic-oneof",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.profile.v1.User",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "age",
+                  "type": "int32",
+                  "syntax": "proto3",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "synthetic_optional"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.profile.v1.User",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "age",
+                  "type": "int32",
+                  "syntax": "proto3",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "lost-explicit-scalar-presence",
+          "fullName": "fictional.profile.v1.User",
+          "fieldNumber": 1
+        }
+      ],
+      "measured": true
+    },
+    {
+      "id": "pure-field-rename-retains-label-by-number",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.orders.v1.Order",
+              "fields": [
+                {
+                  "number": 4,
+                  "name": "quantity",
+                  "type": "int32",
+                  "syntax": "proto2",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.orders.v1.Order",
+              "fields": [
+                {
+                  "number": 4,
+                  "name": "count",
+                  "type": "int32",
+                  "syntax": "proto3",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "lost-explicit-scalar-presence",
+          "fullName": "fictional.orders.v1.Order",
+          "fieldNumber": 4
+        }
+      ],
+      "measured": true
+    },
+    {
+      "id": "same-field-number-in-distinct-packages",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Record",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "string",
+                  "syntax": "proto2",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.catalog.v1.Record",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "string",
+                  "syntax": "proto2",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Record",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.catalog.v1.Record",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "synthetic_optional"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "lost-explicit-scalar-presence",
+          "fullName": "fictional.billing.v1.Record",
+          "fieldNumber": 1
+        }
+      ],
+      "measured": true
+    },
+    {
+      "id": "repeated-scalar-excluded",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.events.v1.Batch",
+              "fields": [
+                {
+                  "number": 7,
+                  "name": "ids",
+                  "type": "int64",
+                  "syntax": "proto2",
+                  "kind": "scalar",
+                  "repeated": true,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.events.v1.Batch",
+              "fields": [
+                {
+                  "number": 7,
+                  "name": "ids",
+                  "type": "int64",
+                  "syntax": "proto3",
+                  "kind": "scalar",
+                  "repeated": true,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [],
+      "measured": true
+    },
+    {
+      "id": "message-field-and-scalar-type-change-excluded",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.api.v1.Envelope",
+              "fields": [
+                {
+                  "number": 2,
+                  "name": "child",
+                  "type": "fictional.api.v1.Child",
+                  "syntax": "proto2",
+                  "kind": "message",
+                  "repeated": false,
+                  "oneof": "none"
+                },
+                {
+                  "number": 3,
+                  "name": "code",
+                  "type": "int32",
+                  "syntax": "proto2",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.api.v1.Envelope",
+              "fields": [
+                {
+                  "number": 2,
+                  "name": "child",
+                  "type": "fictional.api.v1.Child",
+                  "syntax": "proto3",
+                  "kind": "message",
+                  "repeated": false,
+                  "oneof": "none"
+                },
+                {
+                  "number": 3,
+                  "name": "code",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [],
+      "measured": true
+    },
+    {
+      "id": "syntax-unavailable-coverage-only",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.coverage.v1.Item",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "int32",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.coverage.v1.Item",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "int32",
+                  "syntax": "proto3",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [],
+      "measured": false,
+      "coverage": ["unavailable-syntax"]
+    },
+    {
+      "id": "incomplete-message-coverage-only",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.coverage.v1.Partial",
+              "incomplete": true,
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "int32",
+                  "syntax": "proto2",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.coverage.v1.Partial",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "int32",
+                  "syntax": "proto3",
+                  "kind": "scalar",
+                  "repeated": false,
+                  "oneof": "none"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [],
+      "measured": false,
+      "coverage": ["incomplete-message"]
+    }
+  ]
+}

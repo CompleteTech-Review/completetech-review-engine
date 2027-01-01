@@ -1,0 +1,367 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "row-span-overflow",
+      "provenance": { "status": "executed", "tool": "grid-lint", "toolVersion": "1.0.0" },
+      "mappings": {
+        "version": "grid-span-corpus-v1",
+        "rules": [
+          {
+            "tool": "grid-lint",
+            "toolVersion": "1.0.0",
+            "rule": "grid-cell-range",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "grids": [{ "id": "results-grid", "rowCount": 4, "columnCount": 3 }],
+      "observations": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/results-grid.tsx", "line": 12, "column": 5 },
+          "gridId": "results-grid",
+          "rowIndex": 3,
+          "columnIndex": 1,
+          "rowSpan": 3,
+          "columnSpan": 1
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/results-grid.tsx", "lines": [{ "start": 10, "end": 20 }] }
+      ],
+      "expected": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/results-grid.tsx", "line": 12, "column": 5 },
+          "gridId": "results-grid",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedInconclusive": 0,
+      "expectedUnchanged": 0
+    },
+    {
+      "id": "column-span-overflow",
+      "provenance": { "status": "executed", "tool": "grid-lint", "toolVersion": "1.0.0" },
+      "mappings": {
+        "version": "grid-span-corpus-v1",
+        "rules": [
+          {
+            "tool": "grid-lint",
+            "toolVersion": "1.0.0",
+            "rule": "grid-cell-range",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "grids": [{ "id": "results-grid", "rowCount": 4, "columnCount": 3 }],
+      "observations": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/results-grid.tsx", "line": 15, "column": 7 },
+          "gridId": "results-grid",
+          "rowIndex": 1,
+          "columnIndex": 2,
+          "rowSpan": 1,
+          "columnSpan": 3
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/results-grid.tsx", "lines": [{ "start": 10, "end": 20 }] }
+      ],
+      "expected": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/results-grid.tsx", "line": 15, "column": 7 },
+          "gridId": "results-grid",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedInconclusive": 0,
+      "expectedUnchanged": 0
+    },
+    {
+      "id": "exact-boundary-spans",
+      "provenance": { "status": "executed", "tool": "grid-lint", "toolVersion": "1.0.0" },
+      "mappings": {
+        "version": "grid-span-corpus-v1",
+        "rules": [
+          {
+            "tool": "grid-lint",
+            "toolVersion": "1.0.0",
+            "rule": "grid-cell-range",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "grids": [{ "id": "results-grid", "rowCount": 4, "columnCount": 3 }],
+      "observations": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/results-grid.tsx", "line": 14, "column": 5 },
+          "gridId": "results-grid",
+          "rowIndex": 2,
+          "columnIndex": 1,
+          "rowSpan": 3,
+          "columnSpan": 3
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/results-grid.tsx", "line": 18, "column": 5 },
+          "gridId": "results-grid",
+          "rowIndex": 4,
+          "columnIndex": 3,
+          "rowSpan": 1,
+          "columnSpan": 1
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/results-grid.tsx", "lines": [{ "start": 10, "end": 20 }] }
+      ],
+      "expected": [],
+      "expectedInconclusive": 0,
+      "expectedUnchanged": 0
+    },
+    {
+      "id": "second-grid-different-dimensions",
+      "provenance": { "status": "executed", "tool": "grid-lint", "toolVersion": "1.0.0" },
+      "mappings": {
+        "version": "grid-span-corpus-v1",
+        "rules": [
+          {
+            "tool": "grid-lint",
+            "toolVersion": "1.0.0",
+            "rule": "grid-cell-range",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "grids": [
+        { "id": "primary-grid", "rowCount": 4, "columnCount": 3 },
+        { "id": "summary-grid", "rowCount": 2, "columnCount": 5 }
+      ],
+      "observations": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/dashboard-grids.tsx", "line": 11, "column": 5 },
+          "gridId": "primary-grid",
+          "rowIndex": 3,
+          "columnIndex": 1,
+          "rowSpan": 1,
+          "columnSpan": 1
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/dashboard-grids.tsx", "line": 16, "column": 5 },
+          "gridId": "summary-grid",
+          "rowIndex": 2,
+          "columnIndex": 1,
+          "rowSpan": 2,
+          "columnSpan": 1
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/dashboard-grids.tsx", "line": 19, "column": 5 },
+          "gridId": "summary-grid",
+          "rowIndex": 1,
+          "columnIndex": 4,
+          "rowSpan": 1,
+          "columnSpan": 2
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/dashboard-grids.tsx", "lines": [{ "start": 10, "end": 22 }] }
+      ],
+      "expected": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/dashboard-grids.tsx", "line": 16, "column": 5 },
+          "gridId": "summary-grid",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedInconclusive": 0,
+      "expectedUnchanged": 0
+    },
+    {
+      "id": "corrected-head",
+      "provenance": { "status": "executed", "tool": "grid-lint", "toolVersion": "1.0.0" },
+      "mappings": {
+        "version": "grid-span-corpus-v1",
+        "rules": [
+          {
+            "tool": "grid-lint",
+            "toolVersion": "1.0.0",
+            "rule": "grid-cell-range",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "grids": [{ "id": "results-grid", "rowCount": 4, "columnCount": 3 }],
+      "observations": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/results-grid.tsx", "line": 12, "column": 5 },
+          "gridId": "results-grid",
+          "rowIndex": 3,
+          "columnIndex": 1,
+          "rowSpan": 2,
+          "columnSpan": 1
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/results-grid.tsx", "line": 15, "column": 7 },
+          "gridId": "results-grid",
+          "rowIndex": 1,
+          "columnIndex": 2,
+          "rowSpan": 1,
+          "columnSpan": 2
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/results-grid.tsx", "lines": [{ "start": 10, "end": 20 }] }
+      ],
+      "expected": [],
+      "expectedInconclusive": 0,
+      "expectedUnchanged": 0
+    },
+    {
+      "id": "unchanged-outside-diff",
+      "provenance": { "status": "executed", "tool": "grid-lint", "toolVersion": "1.0.0" },
+      "mappings": {
+        "version": "grid-span-corpus-v1",
+        "rules": [
+          {
+            "tool": "grid-lint",
+            "toolVersion": "1.0.0",
+            "rule": "grid-cell-range",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "grids": [{ "id": "results-grid", "rowCount": 4, "columnCount": 3 }],
+      "observations": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/results-grid.tsx", "line": 25, "column": 5 },
+          "gridId": "results-grid",
+          "rowIndex": 3,
+          "columnIndex": 1,
+          "rowSpan": 3,
+          "columnSpan": 1
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/results-grid.tsx", "line": 30, "column": 7 },
+          "gridId": "results-grid",
+          "rowIndex": 1,
+          "columnIndex": 2,
+          "rowSpan": 1,
+          "columnSpan": 3
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/results-grid.tsx", "lines": [{ "start": 10, "end": 20 }] }
+      ],
+      "expected": [],
+      "expectedInconclusive": 0,
+      "expectedUnchanged": 2
+    },
+    {
+      "id": "virtualized-unknown-totals",
+      "provenance": { "status": "executed", "tool": "grid-lint", "toolVersion": "1.0.0" },
+      "mappings": {
+        "version": "grid-span-corpus-v1",
+        "rules": [
+          {
+            "tool": "grid-lint",
+            "toolVersion": "1.0.0",
+            "rule": "grid-cell-range",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "grids": [{ "id": "virtual-grid", "rowCount": -1, "columnCount": -1 }],
+      "observations": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/virtual-grid.tsx", "line": 12, "column": 5 },
+          "gridId": "virtual-grid",
+          "rowIndex": 500,
+          "columnIndex": 1,
+          "rowSpan": 5,
+          "columnSpan": 1
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/virtual-grid.tsx", "line": 16, "column": 5 },
+          "gridId": "virtual-grid",
+          "rowIndex": 1,
+          "columnIndex": 120,
+          "rowSpan": 1,
+          "columnSpan": 4
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/virtual-grid.tsx", "lines": [{ "start": 10, "end": 20 }] }
+      ],
+      "expected": [],
+      "expectedInconclusive": 2,
+      "expectedUnchanged": 0
+    },
+    {
+      "id": "unresolved-grid-ownership",
+      "provenance": { "status": "executed", "tool": "grid-lint", "toolVersion": "1.0.0" },
+      "mappings": {
+        "version": "grid-span-corpus-v1",
+        "rules": [
+          {
+            "tool": "grid-lint",
+            "toolVersion": "1.0.0",
+            "rule": "grid-cell-range",
+            "findingType": "aria",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "grids": [{ "id": "results-grid", "rowCount": 4, "columnCount": 3 }],
+      "observations": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/components/detached-cell.tsx", "line": 14, "column": 5 },
+          "gridId": null,
+          "rowIndex": 8,
+          "columnIndex": 6,
+          "rowSpan": 2,
+          "columnSpan": 2
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/detached-cell.tsx", "lines": [{ "start": 10, "end": 20 }] }
+      ],
+      "expected": [],
+      "expectedInconclusive": 1,
+      "expectedUnchanged": 0
+    }
+  ]
+}
