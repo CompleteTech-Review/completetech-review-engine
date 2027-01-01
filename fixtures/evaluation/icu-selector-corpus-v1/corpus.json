@@ -1,0 +1,242 @@
+{
+  "version": "icu-selector-corpus-v1",
+  "categoryTable": {
+    "version": "synthetic-icu-categories-1",
+    "locales": {
+      "en-XA": {
+        "cardinal": ["one", "other"],
+        "ordinal": ["one", "two", "few", "other"]
+      },
+      "fr-XB": {
+        "cardinal": ["one", "many", "other"],
+        "ordinal": ["other"]
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "cardinal-category-rejected",
+      "targetLocale": "en-XA",
+      "target": [
+        {
+          "id": "cart.count",
+          "location": { "file": "messages/en-XA.json", "line": 4, "column": 7 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "branches": [
+                { "selector": "two", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "code": "unsupported-plural-category",
+          "messageId": "cart.count",
+          "location": { "file": "messages/en-XA.json", "line": 4, "column": 7 },
+          "argument": "count",
+          "argumentKind": "plural",
+          "selector": "two",
+          "path": ["count"]
+        }
+      ]
+    },
+    {
+      "id": "ordinal-categories-accepted",
+      "targetLocale": "en-XA",
+      "target": [
+        {
+          "id": "ranking.position",
+          "location": { "file": "messages/en-XA.json", "line": 9, "column": 3 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "rank",
+              "kind": "selectordinal",
+              "branches": [
+                { "selector": "one", "arguments": [] },
+                { "selector": "two", "arguments": [] },
+                { "selector": "few", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "nested-ordinal-kind-and-location",
+      "targetLocale": "fr-XB",
+      "target": [
+        {
+          "id": "checkout.summary",
+          "location": { "file": "checkout/fr-XB.json", "line": 21, "column": 11 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "gender",
+              "kind": "select",
+              "branches": [
+                {
+                  "selector": "female",
+                  "arguments": [
+                    {
+                      "name": "count",
+                      "kind": "plural",
+                      "branches": [
+                        {
+                          "selector": "one",
+                          "arguments": [
+                            {
+                              "name": "rank",
+                              "kind": "selectordinal",
+                              "branches": [
+                                { "selector": "one", "arguments": [] },
+                                { "selector": "other", "arguments": [] }
+                              ]
+                            }
+                          ]
+                        },
+                        { "selector": "other", "arguments": [] }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "code": "unsupported-plural-category",
+          "messageId": "checkout.summary",
+          "location": { "file": "checkout/fr-XB.json", "line": 21, "column": 11 },
+          "argument": "rank",
+          "argumentKind": "selectordinal",
+          "selector": "one",
+          "path": ["gender", "female", "count", "one", "rank"]
+        }
+      ]
+    },
+    {
+      "id": "exact-numeric-branch-accepted",
+      "targetLocale": "en-XA",
+      "target": [
+        {
+          "id": "cart.exact-zero",
+          "location": { "file": "messages/en-XA.json", "line": 15 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "branches": [
+                { "selector": "=0", "arguments": [] },
+                { "selector": "one", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "corrected-translation",
+      "targetLocale": "fr-XB",
+      "target": [
+        {
+          "id": "cart.items",
+          "location": { "file": "messages/fr-XB.json", "line": 6, "column": 5 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "items",
+              "kind": "plural",
+              "branches": [
+                { "selector": "one", "arguments": [] },
+                { "selector": "many", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "unavailable-target-locale",
+      "targetLocale": "fr-CA",
+      "target": [
+        {
+          "id": "cart.total",
+          "location": { "file": "messages/fr-CA.json", "line": 2, "column": 1 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "amount",
+              "kind": "plural",
+              "branches": [
+                { "selector": "invented", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "code": "missing-locale-data",
+          "reason": "target-locale-missing-in-cldr-data"
+        }
+      ]
+    },
+    {
+      "id": "unavailable-message-syntax",
+      "targetLocale": "en-XA",
+      "target": [
+        {
+          "id": "legacy.rich-text",
+          "location": { "file": "messages/en-XA.json", "line": 33, "column": 2 },
+          "status": "unavailable",
+          "reason": "parser-not-run"
+        }
+      ],
+      "expected": [
+        {
+          "code": "syntax-unavailable",
+          "messageId": "legacy.rich-text",
+          "location": { "file": "messages/en-XA.json", "line": 33, "column": 2 },
+          "reason": "parser-not-run"
+        }
+      ]
+    },
+    {
+      "id": "unsupported-message-syntax",
+      "targetLocale": "en-XA",
+      "target": [
+        {
+          "id": "legacy.custom-tag",
+          "location": { "file": "messages/en-XA.json", "line": 41 },
+          "status": "unsupported",
+          "reason": "custom-tag"
+        }
+      ],
+      "expected": [
+        {
+          "code": "unsupported-syntax",
+          "messageId": "legacy.custom-tag",
+          "location": { "file": "messages/en-XA.json", "line": 41 },
+          "reason": "custom-tag"
+        }
+      ]
+    }
+  ]
+}

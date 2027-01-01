@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "one-of-two-references-removed",
+      "previous": {
+        "inventoryComplete": true,
+        "authorizedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/orders#41",
+            "source": "linked-issue"
+          }
+        ],
+        "scenarios": [
+          {
+            "path": "features/orders.feature",
+            "line": 8,
+            "name": "create order",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/orders#41"
+              }
+            ]
+          },
+          {
+            "path": "features/orders.feature",
+            "line": 17,
+            "name": "cancel order",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/orders#41"
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "authorizedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/orders#41",
+            "source": "linked-issue"
+          }
+        ],
+        "scenarios": [
+          {
+            "path": "features/orders.feature",
+            "line": 8,
+            "name": "create order",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/orders#41"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [],
+      "availability": {
+        "status": "available"
+      }
+    },
+    {
+      "id": "last-reference-lost",
+      "previous": {
+        "inventoryComplete": true,
+        "authorizedTargets": [
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-7",
+            "source": "project-field"
+          }
+        ],
+        "scenarios": [
+          {
+            "path": "features/orders.feature",
+            "line": 22,
+            "name": "reject invalid quantity",
+            "references": [
+              {
+                "kind": "project_requirement",
+                "identifier": "acme/roadmap/REQ-7"
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "authorizedTargets": [
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-7",
+            "source": "project-field"
+          }
+        ],
+        "scenarios": []
+      },
+      "expected": [
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-7",
+          "source": "project-field",
+          "reason": "last-scenario-reference-lost",
+          "previousScenarios": [
+            {
+              "path": "features/orders.feature",
+              "line": 22,
+              "scenario": "reject invalid quantity",
+              "evidenceLevel": "model_inferred"
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "availability": {
+        "status": "available"
+      }
+    },
+    {
+      "id": "removed-from-authorized-inventory",
+      "previous": {
+        "inventoryComplete": true,
+        "authorizedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/orders#52",
+            "source": "linked-issue"
+          }
+        ],
+        "scenarios": [
+          {
+            "path": "features/refunds.feature",
+            "line": 11,
+            "name": "refund settled order",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/orders#52"
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "authorizedTargets": [],
+        "scenarios": []
+      },
+      "expected": [
+        {
+          "kind": "issue",
+          "identifier": "acme/orders#52",
+          "source": "linked-issue",
+          "reason": "removed-from-authorized-inventory",
+          "previousScenarios": [
+            {
+              "path": "features/refunds.feature",
+              "line": 11,
+              "scenario": "refund settled order",
+              "evidenceLevel": "model_inferred"
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "availability": {
+        "status": "available"
+      }
+    },
+    {
+      "id": "moved-scenario-keeps-coverage",
+      "previous": {
+        "inventoryComplete": true,
+        "authorizedTargets": [
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-9",
+            "source": "project-field"
+          }
+        ],
+        "scenarios": [
+          {
+            "path": "features/legacy.feature",
+            "line": 6,
+            "name": "apply discount",
+            "references": [
+              {
+                "kind": "project_requirement",
+                "identifier": "acme/roadmap/REQ-9"
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "authorizedTargets": [
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-9",
+            "source": "project-field"
+          }
+        ],
+        "scenarios": [
+          {
+            "path": "features/pricing.feature",
+            "line": 31,
+            "name": "apply discount",
+            "references": [
+              {
+                "kind": "project_requirement",
+                "identifier": "acme/roadmap/REQ-9"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [],
+      "availability": {
+        "status": "available"
+      }
+    },
+    {
+      "id": "ambiguous-previous-target-sources",
+      "previous": {
+        "inventoryComplete": true,
+        "authorizedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/orders#63",
+            "source": "linked-issue"
+          },
+          {
+            "kind": "issue",
+            "identifier": "acme/orders#63",
+            "source": "project-field"
+          }
+        ],
+        "scenarios": [
+          {
+            "path": "features/orders.feature",
+            "line": 14,
+            "name": "ship paid order",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/orders#63"
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "authorizedTargets": [],
+        "scenarios": []
+      },
+      "expected": [],
+      "availability": {
+        "status": "unavailable",
+        "reason": "previous authorized identity has conflicting sources"
+      }
+    },
+    {
+      "id": "ambiguous-head-target-sources",
+      "previous": {
+        "inventoryComplete": true,
+        "authorizedTargets": [
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-12",
+            "source": "project-field"
+          }
+        ],
+        "scenarios": [
+          {
+            "path": "features/shipping.feature",
+            "line": 19,
+            "name": "calculate delivery window",
+            "references": [
+              {
+                "kind": "project_requirement",
+                "identifier": "acme/roadmap/REQ-12"
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "authorizedTargets": [
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-12",
+            "source": "project-field"
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-12",
+            "source": "imported-project"
+          }
+        ],
+        "scenarios": []
+      },
+      "expected": [],
+      "availability": {
+        "status": "unavailable",
+        "reason": "head authorized identity has conflicting sources"
+      }
+    },
+    {
+      "id": "incomplete-head-snapshot",
+      "previous": {
+        "inventoryComplete": true,
+        "authorizedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/orders#77",
+            "source": "linked-issue"
+          }
+        ],
+        "scenarios": [
+          {
+            "path": "features/orders.feature",
+            "line": 27,
+            "name": "preserve audit record",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/orders#77"
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": false,
+        "authorizedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/orders#77",
+            "source": "linked-issue"
+          }
+        ],
+        "scenarios": []
+      },
+      "expected": [],
+      "availability": {
+        "status": "unavailable",
+        "reason": "head scenario inventory is incomplete"
+      }
+    },
+    {
+      "id": "incomplete-previous-snapshot",
+      "previous": {
+        "inventoryComplete": false,
+        "authorizedTargets": [
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-15",
+            "source": "project-field"
+          }
+        ],
+        "scenarios": [
+          {
+            "path": "features/accounts.feature",
+            "line": 9,
+            "name": "lock inactive account",
+            "references": [
+              {
+                "kind": "project_requirement",
+                "identifier": "acme/roadmap/REQ-15"
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "authorizedTargets": [],
+        "scenarios": []
+      },
+      "expected": [],
+      "availability": {
+        "status": "unavailable",
+        "reason": "previous scenario inventory is incomplete"
+      }
+    },
+    {
+      "id": "scenario-tag-does-not-authorize-target",
+      "previous": {
+        "inventoryComplete": true,
+        "authorizedTargets": [],
+        "scenarios": [
+          {
+            "path": "features/admin.feature",
+            "line": 4,
+            "name": "tagged candidate requirement",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/orders#88"
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "authorizedTargets": [],
+        "scenarios": []
+      },
+      "expected": [],
+      "availability": {
+        "status": "available"
+      }
+    }
+  ]
+}
