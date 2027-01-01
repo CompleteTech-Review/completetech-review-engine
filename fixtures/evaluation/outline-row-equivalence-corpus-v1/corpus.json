@@ -1,0 +1,527 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "outline-row-equivalence-corpus-v1",
+  "agentId": "spectrace",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic Scenario Outlines with hand-labeled collapse groups and skipped outlines for analyzeGherkinOutlineRowCollapse.",
+  "cases": [
+    {
+      "id": "unused-column-and-ragged-sibling",
+      "description": "Only the audit note varies within each route. Row 11 lacks that column, row 14 repeats row 10, and row 16 changes the hub.",
+      "input": {
+        "outlines": [
+          {
+            "path": "features/routing.feature",
+            "line": 4,
+            "name": "choose a lane",
+            "references": [{ "kind": "issue", "identifier": "cedar/parcels#14" }],
+            "steps": [
+              {
+                "line": 5,
+                "text": "Given hub <hubCode>",
+                "placeholders": ["hubCode"],
+                "placeholderSpans": [{ "start": 10, "end": 19, "name": "hubCode" }],
+                "argumentKind": "none"
+              },
+              {
+                "line": 6,
+                "text": "Then take <routeCode>",
+                "placeholders": ["routeCode"],
+                "placeholderSpans": [{ "start": 10, "end": 21, "name": "routeCode" }],
+                "argumentKind": "none"
+              }
+            ],
+            "examples": [
+              {
+                "line": 8,
+                "name": "weekday",
+                "headers": ["hubCode", "routeCode", "auditNote"],
+                "rows": [
+                  { "line": 10, "cells": ["ALDER-7", "RAVEN-2", "NOTE-A"] },
+                  { "line": 11, "cells": ["ALDER-7", "RAVEN-2"] },
+                  { "line": 12, "cells": ["ALDER-7", "HERON-5", "NOTE-B"] },
+                  { "line": 13, "cells": ["ALDER-7", "RAVEN-2", "NOTE-C"] },
+                  { "line": 14, "cells": ["ALDER-7", "RAVEN-2", "NOTE-A"] },
+                  { "line": 15, "cells": ["ALDER-7", "HERON-5", "NOTE-D"] },
+                  { "line": 16, "cells": ["BIRCH-9", "RAVEN-2", "NOTE-E"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "issue", "identifier": "cedar/parcels#14" }],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "collapseGroups": [
+          {
+            "caseId": "unused-column-and-ragged-sibling",
+            "path": "features/routing.feature",
+            "outlineLine": 4,
+            "scenario": "choose a lane",
+            "references": [{ "kind": "issue", "identifier": "cedar/parcels#14" }],
+            "rows": [
+              {
+                "path": "features/routing.feature",
+                "outlineLine": 4,
+                "examplesLine": 8,
+                "rowLine": 10,
+                "scenario": "choose a lane",
+                "examplesName": "weekday"
+              },
+              {
+                "path": "features/routing.feature",
+                "outlineLine": 4,
+                "examplesLine": 8,
+                "rowLine": 13,
+                "scenario": "choose a lane",
+                "examplesName": "weekday"
+              },
+              {
+                "path": "features/routing.feature",
+                "outlineLine": 4,
+                "examplesLine": 8,
+                "rowLine": 14,
+                "scenario": "choose a lane",
+                "examplesName": "weekday"
+              }
+            ],
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "caseId": "unused-column-and-ragged-sibling",
+            "path": "features/routing.feature",
+            "outlineLine": 4,
+            "scenario": "choose a lane",
+            "references": [{ "kind": "issue", "identifier": "cedar/parcels#14" }],
+            "rows": [
+              {
+                "path": "features/routing.feature",
+                "outlineLine": 4,
+                "examplesLine": 8,
+                "rowLine": 12,
+                "scenario": "choose a lane",
+                "examplesName": "weekday"
+              },
+              {
+                "path": "features/routing.feature",
+                "outlineLine": 4,
+                "examplesLine": 8,
+                "rowLine": 15,
+                "scenario": "choose a lane",
+                "examplesName": "weekday"
+              }
+            ],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "skippedOutlines": []
+      }
+    },
+    {
+      "id": "repeated-placeholder-across-blocks",
+      "description": "Both steps repeat the stamp. Two different splits of the printed code and a change to the unused lot produce the same steps across reordered headers. Row 18 prints a longer code.",
+      "input": {
+        "outlines": [
+          {
+            "path": "features/labels.feature",
+            "line": 3,
+            "name": "print a tracking label",
+            "references": [{ "kind": "issue", "identifier": "cedar/parcels#15" }],
+            "steps": [
+              {
+                "line": 4,
+                "text": "Given <stamp><stamp><tail>",
+                "placeholders": ["stamp", "tail"],
+                "placeholderSpans": [
+                  { "start": 6, "end": 13, "name": "stamp" },
+                  { "start": 13, "end": 20, "name": "stamp" },
+                  { "start": 20, "end": 26, "name": "tail" }
+                ],
+                "argumentKind": "none"
+              },
+              {
+                "line": 5,
+                "text": "Then print <stamp><stamp><tail>",
+                "placeholders": ["stamp", "tail"],
+                "placeholderSpans": [
+                  { "start": 11, "end": 18, "name": "stamp" },
+                  { "start": 18, "end": 25, "name": "stamp" },
+                  { "start": 25, "end": 31, "name": "tail" }
+                ],
+                "argumentKind": "none"
+              }
+            ],
+            "examples": [
+              {
+                "line": 8,
+                "name": "manual",
+                "references": [{ "kind": "project_requirement", "identifier": "cedar/plan/LBL-3" }],
+                "headers": ["stamp", "tail", "lotName"],
+                "rows": [{ "line": 10, "cells": ["SQ", "SQSQ-47", "LOT-AMBER"] }]
+              },
+              {
+                "line": 14,
+                "name": "imported",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "cedar/plan/LBL-3" },
+                  { "kind": "issue", "identifier": "cedar/parcels#15" }
+                ],
+                "headers": ["lotName", "tail", "stamp"],
+                "rows": [
+                  { "line": 16, "cells": ["LOT-LILAC", "SQSQ-47", "SQ"] },
+                  { "line": 17, "cells": ["LOT-PEARL", "-47", "SQSQ"] },
+                  { "line": 18, "cells": ["LOT-AZURE", "SQ-47", "SQSQ"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "cedar/parcels#15" },
+          { "kind": "project_requirement", "identifier": "cedar/plan/LBL-3" }
+        ],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "collapseGroups": [
+          {
+            "caseId": "repeated-placeholder-across-blocks",
+            "path": "features/labels.feature",
+            "outlineLine": 3,
+            "scenario": "print a tracking label",
+            "references": [
+              { "kind": "issue", "identifier": "cedar/parcels#15" },
+              { "kind": "project_requirement", "identifier": "cedar/plan/LBL-3" }
+            ],
+            "rows": [
+              {
+                "path": "features/labels.feature",
+                "outlineLine": 3,
+                "examplesLine": 8,
+                "rowLine": 10,
+                "scenario": "print a tracking label",
+                "examplesName": "manual"
+              },
+              {
+                "path": "features/labels.feature",
+                "outlineLine": 3,
+                "examplesLine": 14,
+                "rowLine": 16,
+                "scenario": "print a tracking label",
+                "examplesName": "imported"
+              },
+              {
+                "path": "features/labels.feature",
+                "outlineLine": 3,
+                "examplesLine": 14,
+                "rowLine": 17,
+                "scenario": "print a tracking label",
+                "examplesName": "imported"
+              }
+            ],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "skippedOutlines": []
+      }
+    },
+    {
+      "id": "equal-steps-separate-scopes",
+      "description": "The same scan collapses separately under two block requirements. A second scan appears just once per scope.",
+      "input": {
+        "outlines": [
+          {
+            "path": "features/scanning.feature",
+            "line": 6,
+            "name": "register a scan",
+            "references": [{ "kind": "issue", "identifier": "cedar/parcels#16" }],
+            "steps": [
+              {
+                "line": 7,
+                "text": "When scanning <itemCode>",
+                "placeholders": ["itemCode"],
+                "placeholderSpans": [{ "start": 14, "end": 24, "name": "itemCode" }],
+                "argumentKind": "none"
+              }
+            ],
+            "examples": [
+              {
+                "line": 10,
+                "name": "arrival",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "cedar/plan/SCAN-1" }
+                ],
+                "headers": ["itemCode", "readerId"],
+                "rows": [
+                  { "line": 12, "cells": ["BUNDLE-88", "READER-A"] },
+                  { "line": 13, "cells": ["BUNDLE-88", "READER-B"] },
+                  { "line": 14, "cells": ["BUNDLE-99", "READER-C"] }
+                ]
+              },
+              {
+                "line": 17,
+                "name": "departure",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "cedar/plan/SCAN-2" }
+                ],
+                "headers": ["itemCode", "readerId"],
+                "rows": [
+                  { "line": 19, "cells": ["BUNDLE-88", "READER-D"] },
+                  { "line": 20, "cells": ["BUNDLE-88", "READER-E"] },
+                  { "line": 21, "cells": ["BUNDLE-99", "READER-F"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "cedar/parcels#16" },
+          { "kind": "project_requirement", "identifier": "cedar/plan/SCAN-1" },
+          { "kind": "project_requirement", "identifier": "cedar/plan/SCAN-2" }
+        ],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "collapseGroups": [
+          {
+            "caseId": "equal-steps-separate-scopes",
+            "path": "features/scanning.feature",
+            "outlineLine": 6,
+            "scenario": "register a scan",
+            "references": [
+              { "kind": "issue", "identifier": "cedar/parcels#16" },
+              { "kind": "project_requirement", "identifier": "cedar/plan/SCAN-1" }
+            ],
+            "rows": [
+              {
+                "path": "features/scanning.feature",
+                "outlineLine": 6,
+                "examplesLine": 10,
+                "rowLine": 12,
+                "scenario": "register a scan",
+                "examplesName": "arrival"
+              },
+              {
+                "path": "features/scanning.feature",
+                "outlineLine": 6,
+                "examplesLine": 10,
+                "rowLine": 13,
+                "scenario": "register a scan",
+                "examplesName": "arrival"
+              }
+            ],
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "caseId": "equal-steps-separate-scopes",
+            "path": "features/scanning.feature",
+            "outlineLine": 6,
+            "scenario": "register a scan",
+            "references": [
+              { "kind": "issue", "identifier": "cedar/parcels#16" },
+              { "kind": "project_requirement", "identifier": "cedar/plan/SCAN-2" }
+            ],
+            "rows": [
+              {
+                "path": "features/scanning.feature",
+                "outlineLine": 6,
+                "examplesLine": 17,
+                "rowLine": 19,
+                "scenario": "register a scan",
+                "examplesName": "departure"
+              },
+              {
+                "path": "features/scanning.feature",
+                "outlineLine": 6,
+                "examplesLine": 17,
+                "rowLine": 20,
+                "scenario": "register a scan",
+                "examplesName": "departure"
+              }
+            ],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "skippedOutlines": []
+      }
+    },
+    {
+      "id": "literal-duplicates",
+      "description": "Identical inputs repeat within one block and under reordered headers in another. Even the unused cells agree.",
+      "input": {
+        "outlines": [
+          {
+            "path": "features/marking.feature",
+            "line": 3,
+            "name": "mark a parcel",
+            "references": [{ "kind": "issue", "identifier": "cedar/parcels#17" }],
+            "steps": [
+              {
+                "line": 4,
+                "text": "Then mark <parcelCode>",
+                "placeholders": ["parcelCode"],
+                "placeholderSpans": [{ "start": 10, "end": 22, "name": "parcelCode" }],
+                "argumentKind": "none"
+              }
+            ],
+            "examples": [
+              {
+                "line": 6,
+                "headers": ["parcelCode", "auditNote"],
+                "rows": [
+                  { "line": 8, "cells": ["BOX-67", "NOTE-OCHRE"] },
+                  { "line": 9, "cells": ["BOX-67", "NOTE-OCHRE"] }
+                ]
+              },
+              {
+                "line": 11,
+                "headers": ["auditNote", "parcelCode"],
+                "rows": [{ "line": 13, "cells": ["NOTE-OCHRE", "BOX-67"] }]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "issue", "identifier": "cedar/parcels#17" }],
+        "inventoryComplete": true
+      },
+      "expected": { "collapseGroups": [], "skippedOutlines": [] }
+    },
+    {
+      "id": "step-boundaries",
+      "description": "Rows 9 and 10 collide if steps are joined with a newline. Rows 11 and 12 collide if steps are concatenated directly.",
+      "input": {
+        "outlines": [
+          {
+            "path": "features/stops.feature",
+            "line": 3,
+            "name": "record the endpoints",
+            "references": [{ "kind": "issue", "identifier": "cedar/parcels#18" }],
+            "steps": [
+              {
+                "line": 4,
+                "text": "Given <originCode>",
+                "placeholders": ["originCode"],
+                "placeholderSpans": [{ "start": 6, "end": 18, "name": "originCode" }],
+                "argumentKind": "none"
+              },
+              {
+                "line": 5,
+                "text": "Then <destinationCode>",
+                "placeholders": ["destinationCode"],
+                "placeholderSpans": [{ "start": 5, "end": 22, "name": "destinationCode" }],
+                "argumentKind": "none"
+              }
+            ],
+            "examples": [
+              {
+                "line": 7,
+                "headers": ["originCode", "destinationCode"],
+                "rows": [
+                  { "line": 9, "cells": ["Cove\nThen Hollow", "Vale"] },
+                  { "line": 10, "cells": ["Cove", "Hollow\nThen Vale"] },
+                  { "line": 11, "cells": ["BayThen Arbor", "Isle"] },
+                  { "line": 12, "cells": ["Bay", "ArborThen Isle"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "issue", "identifier": "cedar/parcels#18" }],
+        "inventoryComplete": true
+      },
+      "expected": { "collapseGroups": [], "skippedOutlines": [] }
+    },
+    {
+      "id": "step-order",
+      "description": "The two rows contain the same actions in opposite order.",
+      "input": {
+        "outlines": [
+          {
+            "path": "features/pickup.feature",
+            "line": 5,
+            "name": "prepare a pickup",
+            "references": [{ "kind": "issue", "identifier": "cedar/parcels#19" }],
+            "steps": [
+              {
+                "line": 6,
+                "text": "<firstAction>",
+                "placeholders": ["firstAction"],
+                "placeholderSpans": [{ "start": 0, "end": 13, "name": "firstAction" }],
+                "argumentKind": "none"
+              },
+              {
+                "line": 7,
+                "text": "<secondAction>",
+                "placeholders": ["secondAction"],
+                "placeholderSpans": [{ "start": 0, "end": 14, "name": "secondAction" }],
+                "argumentKind": "none"
+              }
+            ],
+            "examples": [
+              {
+                "line": 9,
+                "headers": ["firstAction", "secondAction"],
+                "rows": [
+                  { "line": 11, "cells": ["Reserve a slot", "Confirm pickup"] },
+                  { "line": 12, "cells": ["Confirm pickup", "Reserve a slot"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "issue", "identifier": "cedar/parcels#19" }],
+        "inventoryComplete": true
+      },
+      "expected": { "collapseGroups": [], "skippedOutlines": [] }
+    },
+    {
+      "id": "unsupported-argument",
+      "description": "A document string could distinguish rows with identical step text. Only the skip location and reason should be reported.",
+      "input": {
+        "outlines": [
+          {
+            "path": "features/manifest.feature",
+            "line": 4,
+            "name": "attach a manifest",
+            "references": [{ "kind": "issue", "identifier": "cedar/parcels#20" }],
+            "steps": [
+              {
+                "line": 5,
+                "text": "Given manifest <batchCode>",
+                "placeholders": ["batchCode"],
+                "placeholderSpans": [{ "start": 15, "end": 26, "name": "batchCode" }],
+                "argumentKind": "doc_string"
+              }
+            ],
+            "examples": [
+              {
+                "line": 10,
+                "headers": ["batchCode", "manifestBody"],
+                "rows": [
+                  { "line": 12, "cells": ["RUN-42", "LIST-RED"] },
+                  { "line": 13, "cells": ["RUN-42", "LIST-BLUE"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "issue", "identifier": "cedar/parcels#20" }],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "collapseGroups": [],
+        "skippedOutlines": [
+          {
+            "path": "features/manifest.feature",
+            "outlineLine": 4,
+            "scenario": "attach a manifest",
+            "reason": "unsupported_step_argument",
+            "stepLines": [5],
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    }
+  ]
+}
