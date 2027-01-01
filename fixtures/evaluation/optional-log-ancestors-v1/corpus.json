@@ -1,0 +1,500 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-field-parent-transition",
+      "description": "Two strict consumers share a required nested leaf; a required sibling, unrelated optional branch, pre-existing optional ancestor, and tolerant consumer are controls.",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0",
+            "events": [
+              {
+                "name": "request",
+                "complete": true,
+                "fields": [
+                  {
+                    "path": ["payload"],
+                    "required": true
+                  },
+                  {
+                    "path": ["payload", "user"],
+                    "required": true
+                  },
+                  {
+                    "path": ["payload", "user", "id"],
+                    "required": true
+                  },
+                  {
+                    "path": ["audit"],
+                    "required": true
+                  },
+                  {
+                    "path": ["audit", "id"],
+                    "required": true
+                  },
+                  {
+                    "path": ["payload", "legacy"],
+                    "required": false
+                  },
+                  {
+                    "path": ["payload", "legacy", "id"],
+                    "required": true
+                  },
+                  {
+                    "path": ["metadata"],
+                    "required": false
+                  },
+                  {
+                    "path": ["metadata", "source"],
+                    "required": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0",
+            "events": [
+              {
+                "name": "request",
+                "complete": true,
+                "fields": [
+                  {
+                    "path": ["payload"],
+                    "required": false
+                  },
+                  {
+                    "path": ["payload", "user"],
+                    "required": true
+                  },
+                  {
+                    "path": ["payload", "user", "id"],
+                    "required": true
+                  },
+                  {
+                    "path": ["audit"],
+                    "required": true
+                  },
+                  {
+                    "path": ["audit", "id"],
+                    "required": true
+                  },
+                  {
+                    "path": ["payload", "legacy"],
+                    "required": false
+                  },
+                  {
+                    "path": ["payload", "legacy", "id"],
+                    "required": true
+                  },
+                  {
+                    "path": ["metadata"],
+                    "required": false
+                  },
+                  {
+                    "path": ["metadata", "source"],
+                    "required": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "user-reader-a",
+            "schemaVersion": "consumer-v1",
+            "requirements": [
+              {
+                "event": "request",
+                "path": ["payload", "user", "id"],
+                "requiresPresence": true
+              }
+            ]
+          },
+          {
+            "id": "user-reader-b",
+            "schemaVersion": "consumer-v1",
+            "requirements": [
+              {
+                "event": "request",
+                "path": ["payload", "user", "id"],
+                "requiresPresence": true
+              }
+            ]
+          },
+          {
+            "id": "audit-reader",
+            "schemaVersion": "consumer-v1",
+            "requirements": [
+              {
+                "event": "request",
+                "path": ["audit", "id"],
+                "requiresPresence": true
+              }
+            ]
+          },
+          {
+            "id": "legacy-reader",
+            "schemaVersion": "consumer-v1",
+            "requirements": [
+              {
+                "event": "request",
+                "path": ["payload", "legacy", "id"],
+                "requiresPresence": true
+              }
+            ]
+          },
+          {
+            "id": "tolerant-reader",
+            "schemaVersion": "consumer-v1",
+            "requirements": [
+              {
+                "event": "request",
+                "path": ["payload", "user", "id"],
+                "requiresPresence": false
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "newly-optional-ancestor",
+          "consumerId": "user-reader-a",
+          "schemaVersion": "consumer-v1",
+          "event": "request",
+          "path": ["payload", "user", "id"],
+          "ancestorPath": ["payload"]
+        },
+        {
+          "code": "newly-optional-ancestor",
+          "consumerId": "user-reader-b",
+          "schemaVersion": "consumer-v1",
+          "event": "request",
+          "path": ["payload", "user", "id"],
+          "ancestorPath": ["payload"]
+        }
+      ]
+    },
+    {
+      "id": "repeated-leaf-distinct-branches",
+      "description": "The same leaf name appears in two branches; only one branch loses a required ancestor.",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0",
+            "events": [
+              {
+                "name": "request",
+                "complete": true,
+                "fields": [
+                  {
+                    "path": ["record"],
+                    "required": true
+                  },
+                  {
+                    "path": ["record", "left"],
+                    "required": true
+                  },
+                  {
+                    "path": ["record", "left", "id"],
+                    "required": true
+                  },
+                  {
+                    "path": ["record", "right"],
+                    "required": true
+                  },
+                  {
+                    "path": ["record", "right", "id"],
+                    "required": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0",
+            "events": [
+              {
+                "name": "request",
+                "complete": true,
+                "fields": [
+                  {
+                    "path": ["record"],
+                    "required": true
+                  },
+                  {
+                    "path": ["record", "left"],
+                    "required": false
+                  },
+                  {
+                    "path": ["record", "left", "id"],
+                    "required": true
+                  },
+                  {
+                    "path": ["record", "right"],
+                    "required": true
+                  },
+                  {
+                    "path": ["record", "right", "id"],
+                    "required": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "left-reader",
+            "schemaVersion": "consumer-v1",
+            "requirements": [
+              {
+                "event": "request",
+                "path": ["record", "left", "id"],
+                "requiresPresence": true
+              }
+            ]
+          },
+          {
+            "id": "right-reader",
+            "schemaVersion": "consumer-v1",
+            "requirements": [
+              {
+                "event": "request",
+                "path": ["record", "right", "id"],
+                "requiresPresence": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "newly-optional-ancestor",
+          "consumerId": "left-reader",
+          "schemaVersion": "consumer-v1",
+          "event": "request",
+          "path": ["record", "left", "id"],
+          "ancestorPath": ["record", "left"]
+        }
+      ]
+    },
+    {
+      "id": "unchanged-clean-control",
+      "description": "An unrelated optional branch remains optional while the required consumer path is unchanged.",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0",
+            "events": [
+              {
+                "name": "request",
+                "complete": true,
+                "fields": [
+                  {
+                    "path": ["record"],
+                    "required": true
+                  },
+                  {
+                    "path": ["record", "id"],
+                    "required": true
+                  },
+                  {
+                    "path": ["metadata"],
+                    "required": false
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0",
+            "events": [
+              {
+                "name": "request",
+                "complete": true,
+                "fields": [
+                  {
+                    "path": ["record"],
+                    "required": true
+                  },
+                  {
+                    "path": ["record", "id"],
+                    "required": true
+                  },
+                  {
+                    "path": ["metadata"],
+                    "required": false
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "record-reader",
+            "schemaVersion": "consumer-v1",
+            "requirements": [
+              {
+                "event": "request",
+                "path": ["record", "id"],
+                "requiresPresence": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "missing-path-inconclusive",
+      "description": "The required leaf is absent from the newer complete inventory.",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0",
+            "events": [
+              {
+                "name": "request",
+                "complete": true,
+                "fields": [
+                  {
+                    "path": ["payload"],
+                    "required": true
+                  },
+                  {
+                    "path": ["payload", "id"],
+                    "required": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0",
+            "events": [
+              {
+                "name": "request",
+                "complete": true,
+                "fields": [
+                  {
+                    "path": ["payload"],
+                    "required": false
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "reader",
+            "schemaVersion": "consumer-v1",
+            "requirements": [
+              {
+                "event": "request",
+                "path": ["payload", "id"],
+                "requiresPresence": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "inconclusive",
+          "event": "request",
+          "path": ["payload", "id"]
+        }
+      ]
+    },
+    {
+      "id": "incomplete-schema-inconclusive",
+      "description": "An inventory explicitly marked incomplete cannot establish the comparison.",
+      "input": {
+        "before": {
+          "complete": false,
+          "contract": {
+            "version": "1.0",
+            "events": [
+              {
+                "name": "request",
+                "complete": true,
+                "fields": [
+                  {
+                    "path": ["payload"],
+                    "required": true
+                  },
+                  {
+                    "path": ["payload", "id"],
+                    "required": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0",
+            "events": [
+              {
+                "name": "request",
+                "complete": true,
+                "fields": [
+                  {
+                    "path": ["payload"],
+                    "required": false
+                  },
+                  {
+                    "path": ["payload", "id"],
+                    "required": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "reader",
+            "schemaVersion": "consumer-v1",
+            "requirements": [
+              {
+                "event": "request",
+                "path": ["payload", "id"],
+                "requiresPresence": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
