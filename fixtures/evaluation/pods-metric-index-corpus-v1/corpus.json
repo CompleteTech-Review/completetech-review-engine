@@ -1,0 +1,266 @@
+[
+  {
+    "id": "interleaved-baseline",
+    "headSha": "1111111111111111111111111111111111111111",
+    "changes": [
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "spec": {
+            "metrics": [
+              { "type": "Resource", "resource": { "name": "cpu" } },
+              {
+                "type": "Pods",
+                "pods": { "metric": {}, "target": { "type": "AverageValue", "averageValue": "2" } }
+              },
+              { "type": "ContainerResource", "containerResource": { "name": "memory" } },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "queue_depth" },
+                  "target": { "type": "Value", "averageValue": "3" }
+                }
+              },
+              {
+                "type": "Pods",
+                "pods": { "metric": { "name": "latency_ms" }, "target": { "type": "AverageValue" } }
+              },
+              { "type": "Resource", "resource": { "name": "memory" } },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "workers" },
+                  "target": { "type": "AverageValue", "averageValue": "0m" }
+                }
+              },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "backlog" },
+                  "target": { "type": "AverageValue", "averageValue": "-0.5" }
+                }
+              },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "throughput" },
+                  "target": { "type": "AverageValue", "averageValue": "1.25" }
+                }
+              },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "rate" },
+                  "target": { "type": "AverageValue", "averageValue": "250m" }
+                }
+              },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "encoded" },
+                  "target": { "type": "AverageValue", "averageValue": "1e3" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "expected": [
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 1,
+        "code": "invalid-metric-identity",
+        "reason": "Pods metric has no nonempty name."
+      },
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 3,
+        "code": "wrong-target-type",
+        "reason": "Pods target declares Value rather than AverageValue."
+      },
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 4,
+        "code": "missing-average-value",
+        "reason": "AverageValue target omits averageValue."
+      },
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 6,
+        "code": "nonpositive-average-value",
+        "reason": "Zero milli quantity is proven nonpositive."
+      },
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 7,
+        "code": "nonpositive-average-value",
+        "reason": "Negative decimal quantity is proven nonpositive."
+      },
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 10,
+        "code": "unsupported-average-value",
+        "reason": "Exponent syntax is unsupported, so its numeric sign is not classified."
+      }
+    ]
+  },
+  {
+    "id": "same-failure-moved",
+    "headSha": "2222222222222222222222222222222222222222",
+    "changes": [
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "spec": {
+            "metrics": [
+              { "type": "Resource", "resource": { "name": "cpu" } },
+              { "type": "ContainerResource", "containerResource": { "name": "memory" } },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "backlog" },
+                  "target": { "type": "AverageValue", "averageValue": "-0.5" }
+                }
+              },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "workers" },
+                  "target": { "type": "AverageValue", "averageValue": "0m" }
+                }
+              },
+              {
+                "type": "Pods",
+                "pods": { "metric": {}, "target": { "type": "AverageValue", "averageValue": "2" } }
+              },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "queue_depth" },
+                  "target": { "type": "Value", "averageValue": "3" }
+                }
+              },
+              {
+                "type": "Pods",
+                "pods": { "metric": { "name": "latency_ms" }, "target": { "type": "AverageValue" } }
+              },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "throughput" },
+                  "target": { "type": "AverageValue", "averageValue": "1.25" }
+                }
+              },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "rate" },
+                  "target": { "type": "AverageValue", "averageValue": "250m" }
+                }
+              },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "encoded" },
+                  "target": { "type": "AverageValue", "averageValue": "1e3" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "expected": [
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 2,
+        "code": "nonpositive-average-value",
+        "reason": "The same backlog metric remains negative after moving from index 7 to index 2."
+      },
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 3,
+        "code": "nonpositive-average-value",
+        "reason": "Zero milli quantity is proven nonpositive."
+      },
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 4,
+        "code": "invalid-metric-identity",
+        "reason": "Pods metric has no nonempty name."
+      },
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 5,
+        "code": "wrong-target-type",
+        "reason": "Pods target declares Value rather than AverageValue."
+      },
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 6,
+        "code": "missing-average-value",
+        "reason": "AverageValue target omits averageValue."
+      },
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "metricIndex": 9,
+        "code": "unsupported-average-value",
+        "reason": "Exponent syntax is unsupported, so its numeric sign is not classified."
+      }
+    ]
+  },
+  {
+    "id": "corrected-revision",
+    "headSha": "3333333333333333333333333333333333333333",
+    "changes": [
+      {
+        "file": "deploy/api-hpa.yaml",
+        "line": 21,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "spec": {
+            "metrics": [
+              { "type": "Resource", "resource": { "name": "cpu" } },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "backlog" },
+                  "target": { "type": "AverageValue", "averageValue": "0.75" }
+                }
+              },
+              { "type": "ContainerResource", "containerResource": { "name": "memory" } },
+              {
+                "type": "Pods",
+                "pods": {
+                  "metric": { "name": "workers" },
+                  "target": { "type": "AverageValue", "averageValue": "0.5m" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "expected": []
+  }
+]

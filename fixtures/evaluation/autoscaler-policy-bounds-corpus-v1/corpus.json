@@ -1,0 +1,176 @@
+{
+  "id": "autoscaler-policy-bounds",
+  "revision": "v1",
+  "source": "fictional authored manifests and labels; no cluster defaults assumed",
+  "cases": [
+    {
+      "id": "paired-broken-revision",
+      "headSha": "1111111111111111111111111111111111111111",
+      "changes": [
+        {
+          "file": "deploy/payments/hpa.yaml",
+          "line": 24,
+          "manifest": {
+            "apiVersion": "autoscaling/v2",
+            "kind": "HorizontalPodAutoscaler",
+            "metadata": { "name": "payments", "namespace": "apps" },
+            "spec": {
+              "behavior": {
+                "scaleUp": { "stabilizationWindowSeconds": 3601 },
+                "scaleDown": {
+                  "policies": [
+                    { "type": "Pods", "value": 2, "periodSeconds": 30 },
+                    { "type": "Percent", "value": 25, "periodSeconds": 1801 }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "file": "deploy/catalog/hpa.yaml",
+          "manifest": {
+            "apiVersion": "autoscaling/v2",
+            "kind": "HorizontalPodAutoscaler",
+            "metadata": { "name": "catalog", "namespace": "apps" },
+            "spec": {
+              "behavior": {
+                "scaleUp": { "stabilizationWindowSeconds": 0 },
+                "scaleDown": { "stabilizationWindowSeconds": 3600 }
+              }
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "file": "deploy/payments/hpa.yaml",
+          "code": "invalid-stabilization-window",
+          "direction": "scaleUp"
+        },
+        {
+          "file": "deploy/payments/hpa.yaml",
+          "code": "invalid-policy-period",
+          "direction": "scaleDown",
+          "policyIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "scale-up-corrected-scale-down-still-broken",
+      "headSha": "2222222222222222222222222222222222222222",
+      "changes": [
+        {
+          "file": "deploy/payments/hpa.yaml",
+          "line": 24,
+          "manifest": {
+            "apiVersion": "autoscaling/v2",
+            "kind": "HorizontalPodAutoscaler",
+            "metadata": { "name": "payments", "namespace": "apps" },
+            "spec": {
+              "behavior": {
+                "scaleUp": { "stabilizationWindowSeconds": 3600 },
+                "scaleDown": {
+                  "policies": [
+                    { "type": "Pods", "value": 2, "periodSeconds": 30 },
+                    { "type": "Percent", "value": 25, "periodSeconds": 1801 }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "file": "deploy/catalog/hpa.yaml",
+          "manifest": {
+            "apiVersion": "autoscaling/v2",
+            "kind": "HorizontalPodAutoscaler",
+            "metadata": { "name": "catalog", "namespace": "apps" },
+            "spec": { "behavior": { "scaleUp": {}, "scaleDown": {} } }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "file": "deploy/payments/hpa.yaml",
+          "code": "invalid-policy-period",
+          "direction": "scaleDown",
+          "policyIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "both-directions-corrected-boundaries",
+      "headSha": "3333333333333333333333333333333333333333",
+      "changes": [
+        {
+          "file": "deploy/payments/hpa.yaml",
+          "line": 24,
+          "manifest": {
+            "apiVersion": "autoscaling/v2",
+            "kind": "HorizontalPodAutoscaler",
+            "metadata": { "name": "payments", "namespace": "apps" },
+            "spec": {
+              "behavior": {
+                "scaleUp": {
+                  "stabilizationWindowSeconds": 0,
+                  "policies": [
+                    { "type": "Pods", "value": 1, "periodSeconds": 1 },
+                    { "type": "Percent", "value": 2147483647, "periodSeconds": 1800 }
+                  ]
+                },
+                "scaleDown": {
+                  "stabilizationWindowSeconds": 3600,
+                  "policies": [
+                    { "type": "Percent", "value": 250, "periodSeconds": 1 },
+                    { "type": "Pods", "value": 2147483647, "periodSeconds": 1800 }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "file": "deploy/catalog/hpa.yaml",
+          "manifest": {
+            "apiVersion": "autoscaling/v2",
+            "kind": "HorizontalPodAutoscaler",
+            "metadata": { "name": "catalog", "namespace": "apps" },
+            "spec": { "behavior": { "scaleUp": {}, "scaleDown": {} } }
+          }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "disabled-directions-and-omitted-fields",
+      "headSha": "4444444444444444444444444444444444444444",
+      "changes": [
+        {
+          "file": "deploy/worker/hpa.yaml",
+          "manifest": {
+            "apiVersion": "autoscaling/v2",
+            "kind": "HorizontalPodAutoscaler",
+            "metadata": { "name": "worker", "namespace": "jobs" },
+            "spec": {
+              "behavior": {
+                "scaleUp": { "selectPolicy": "Disabled" },
+                "scaleDown": { "selectPolicy": "Disabled", "policies": [] }
+              }
+            }
+          }
+        },
+        {
+          "file": "deploy/notifications/hpa.yaml",
+          "manifest": {
+            "apiVersion": "autoscaling/v2",
+            "kind": "HorizontalPodAutoscaler",
+            "metadata": { "name": "notifications", "namespace": "apps" },
+            "spec": { "behavior": { "scaleUp": {}, "scaleDown": null } }
+          }
+        }
+      ],
+      "expected": []
+    }
+  ]
+}

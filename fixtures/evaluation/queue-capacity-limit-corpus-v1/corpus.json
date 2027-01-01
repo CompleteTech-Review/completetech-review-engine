@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "description": "Fictional normalized queue settings and independent explicit limits. Expected observations are authored from these inputs, not generated from reviewQueueCapacity output.",
+  "cases": [
+    {
+      "id": "same-name-scopes-at-limit",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "settings": [
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r1",
+          "location": { "file": "config/billing.yaml", "line": 12 },
+          "capacity": { "kind": "finite", "value": 40, "unit": "messages" }
+        },
+        {
+          "queue": { "scope": "identity", "name": "events" },
+          "revision": "queues@r1",
+          "location": { "file": "config/identity.yaml", "line": 18 },
+          "capacity": { "kind": "finite", "value": 40, "unit": "messages" }
+        }
+      ],
+      "limits": [
+        {
+          "queue": { "scope": "identity", "name": "events" },
+          "revision": "queues@r1",
+          "location": { "file": "limits/review.json", "line": 4 },
+          "maximum": { "value": 40, "unit": "messages" }
+        },
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r1",
+          "location": { "file": "limits/review.json", "line": 3 },
+          "maximum": { "value": 40, "unit": "messages" }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "same-name-scopes-one-unit-over",
+      "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "settings": [
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r2",
+          "location": { "file": "config/billing.yaml", "line": 12 },
+          "capacity": { "kind": "finite", "value": 41, "unit": "messages" }
+        },
+        {
+          "queue": { "scope": "identity", "name": "events" },
+          "revision": "queues@r2",
+          "location": { "file": "config/identity.yaml", "line": 18 },
+          "capacity": { "kind": "finite", "value": 40, "unit": "messages" }
+        }
+      ],
+      "limits": [
+        {
+          "queue": { "scope": "identity", "name": "events" },
+          "revision": "queues@r2",
+          "location": { "file": "limits/review.json", "line": 4 },
+          "maximum": { "value": 40, "unit": "messages" }
+        },
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r2",
+          "location": { "file": "limits/review.json", "line": 3 },
+          "maximum": { "value": 40, "unit": "messages" }
+        }
+      ],
+      "expected": [
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r2",
+          "code": "capacity-exceeded",
+          "file": "config/billing.yaml",
+          "line": 12,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "unbounded-and-repaired-revision",
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+      "settings": [
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r3",
+          "location": { "file": "config/billing.yaml", "line": 13 },
+          "capacity": { "kind": "unbounded" }
+        },
+        {
+          "queue": { "scope": "identity", "name": "events" },
+          "revision": "queues@r3",
+          "location": { "file": "config/identity.yaml", "line": 19 },
+          "capacity": { "kind": "finite", "value": 40, "unit": "messages" }
+        }
+      ],
+      "limits": [
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r3",
+          "location": { "file": "limits/review.json", "line": 3 },
+          "maximum": { "value": 40, "unit": "messages" }
+        },
+        {
+          "queue": { "scope": "identity", "name": "events" },
+          "revision": "queues@r3",
+          "location": { "file": "limits/review.json", "line": 4 },
+          "maximum": { "value": 40, "unit": "messages" }
+        }
+      ],
+      "expected": [
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r3",
+          "code": "unbounded-capacity",
+          "file": "config/billing.yaml",
+          "line": 13,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "repaired-revision-at-limit",
+      "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+      "settings": [
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r4",
+          "location": { "file": "config/billing.yaml", "line": 14 },
+          "capacity": { "kind": "finite", "value": 40, "unit": "messages" }
+        }
+      ],
+      "limits": [
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r4",
+          "location": { "file": "limits/review.json", "line": 3 },
+          "maximum": { "value": 40, "unit": "messages" }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "missing-unknown-and-genuine-excess",
+      "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "settings": [
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r5",
+          "location": { "file": "config/billing.yaml", "line": 15 },
+          "capacity": { "kind": "finite", "value": 41, "unit": "messages" }
+        },
+        {
+          "queue": { "scope": "identity", "name": "events" },
+          "revision": "queues@r5",
+          "location": { "file": "config/identity.yaml", "line": 20 },
+          "capacity": { "kind": "unknown" }
+        }
+      ],
+      "limits": [
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r5",
+          "location": { "file": "limits/review.json", "line": 3 },
+          "maximum": { "value": 40, "unit": "messages" }
+        },
+        {
+          "queue": { "scope": "identity", "name": "events" },
+          "revision": "queues@r5",
+          "location": { "file": "limits/review.json", "line": 4 },
+          "maximum": { "value": 40, "unit": "messages" }
+        },
+        {
+          "queue": { "scope": "notifications", "name": "events" },
+          "revision": "queues@r5",
+          "location": { "file": "limits/review.json", "line": 5 },
+          "maximum": { "value": 25, "unit": "messages" }
+        }
+      ],
+      "expected": [
+        {
+          "queue": { "scope": "billing", "name": "events" },
+          "revision": "queues@r5",
+          "code": "capacity-exceeded",
+          "file": "config/billing.yaml",
+          "line": 15,
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "queue": { "scope": "identity", "name": "events" },
+          "revision": "queues@r5",
+          "code": "observation-missing",
+          "file": "config/identity.yaml",
+          "line": 20,
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "queue": { "scope": "notifications", "name": "events" },
+          "revision": "queues@r5",
+          "code": "observation-missing",
+          "file": "limits/review.json",
+          "line": 5,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
