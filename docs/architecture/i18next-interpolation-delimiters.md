@@ -1,0 +1,9 @@
+# i18next interpolation delimiter migration evidence
+
+`compareI18nextInterpolationDelimiters` compares caller supplied message records before and after an explicit i18next interpolation configuration change. Messages pair by namespace and message identity. The caller supplies each side's literal prefix and suffix and the set of variables available at the call site for each after record; this helper does not load resources, infer configuration, or run i18next.
+
+The scanner accepts bounded flat variable names made of Unicode letters, marks, numbers, underscore, dot, or hyphen, with optional surrounding whitespace. It counts repeated occurrences. A previously recognized name whose occurrence count falls under the after configuration is reported as `variable-became-literal`; new after occurrences beyond the before count are reported as `undeclared-variable` when the name is absent from the caller's declared values. These counts are per message and namespace. Diagnostics include identity and variable names only; resource text and token contents are never returned.
+
+Delimiter strings must be nonempty, short, and free of whitespace and braces. Delimiters across both configurations must be distinct and have no prefix relationship, which makes token boundaries unambiguous. Formatter syntax, nesting, malformed or incomplete pairs, stray closers, and nested delimiter text make that paired message unsupported and the result inconclusive. Unpaired identities are reported without being compared. Inputs and output are bounded by `I18NEXT_INTERPOLATION_DELIMITERS_LIMITS`; record and diagnostic ordering is deterministic.
+
+This is offline structural evidence with a `static_tool` ceiling. It assumes the caller's records and declared variable inventories are accurate. It does not execute templates, establish runtime interpolation behavior, or prove that caller values exist at runtime.
