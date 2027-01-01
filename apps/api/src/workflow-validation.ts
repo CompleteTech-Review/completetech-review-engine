@@ -1,4 +1,4 @@
-import { WORKFLOW_NODE_TYPES, WorkflowDocumentSchema } from '@ctr/core';
+import { WorkflowDocumentSchema } from '@ctr/core';
 import type { FastifyInstance } from 'fastify';
 
 const GATE_NODE_TYPES = new Set(['budget', 'consensus', 'human']);
@@ -46,11 +46,7 @@ function capturePolicySnapshot(
     for (let index = 0; index < gateCount; index++) {
       if (!Object.hasOwn(rawGateTypes, index)) return undefined;
       const type: unknown = rawGateTypes[index];
-      if (
-        typeof type !== 'string' ||
-        !WORKFLOW_NODE_TYPES.includes(type as (typeof WORKFLOW_NODE_TYPES)[number])
-      )
-        return undefined;
+      if (typeof type !== 'string' || !GATE_NODE_TYPES.has(type)) return undefined;
       requiredGateTypes.push(type);
     }
     if (new Set(requiredGateTypes).size !== requiredGateTypes.length) return undefined;
