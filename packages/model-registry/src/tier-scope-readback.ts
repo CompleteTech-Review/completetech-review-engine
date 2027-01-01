@@ -164,6 +164,10 @@ export async function validateTierReadback(
   const repositoryId = input.repositoryId;
   const getTierMapping = store.getTierMapping;
 
+  const seenPins = new Map<
+    string,
+    { tier: string; poolId: string; poolVersion: number; sourceKey: string }
+  >();
   const groups = input.groups.map((group) => {
     if (
       !group ||
@@ -199,6 +203,18 @@ export async function validateTierReadback(
             sourceScope.repositoryId === repositoryId &&
             (sourceScope.kind === 'repository' || sourceScope.agentId === group.agentId);
       if (!allowed) fail();
+      const seenPin = seenPins.get(ownerKey);
+      if (seenPin) {
+        if (
+          seenPin.tier !== tier ||
+          seenPin.poolId !== poolId ||
+          seenPin.poolVersion !== poolVersion ||
+          seenPin.sourceKey !== sourceKey
+        )
+          fail();
+      } else {
+        seenPins.set(ownerKey, { tier, poolId, poolVersion, sourceKey });
+      }
       const pinnedScope = copyScope(sourceScope);
       return { id, version, tier, poolId, poolVersion, sourceScope: pinnedScope };
     });
@@ -228,34 +244,52 @@ export async function validateTierReadback(
   });
 
   // Every pin has passed scope ownership before the first read.
+  const validatedRevisions = new Map<
+    string,
+    readonly (TierScopeReadbackMember & TierScopeTrustedModel)[]
+  >();
   const resolvedGroups: TierScopeReadbackGroup[] = [];
   for (const group of groups) {
     const resolved: TierScopeReadbackMapping[] = [];
     for (const pin of group.mappings) {
-      const stored = await getTierMapping.call(store, tenant, { id: pin.id, version: pin.version });
-      if (stored === null) throw new TypeError('Invalid tier mapping readback');
-      if (
-        stored.id !== pin.id ||
-        stored.version !== pin.version ||
-        stored.tierKey !== pin.tier ||
-        stored.poolId !== pin.poolId ||
-        stored.poolVersion !== pin.poolVersion ||
-        !Array.isArray(stored.members) ||
-        stored.members.length < 1 ||
-        stored.members.length > 128
-      )
-        fail();
-      const seenMembers = new Set<string>();
-      const members = stored.members.map((member) => {
-        if (!member || !validText(member.modelId, 200) || !validVersion(member.modelVersion))
+      const revisionKey = tierScopeInventoryKey(tenant, pin.id, pin.version);
+      let members = validatedRevisions.get(revisionKey);
+      if (members === undefined) {
+        const stored = await getTierMapping.call(store, tenant, {
+          id: pin.id,
+          version: pin.version,
+        });
+        if (stored === null) throw new TypeError('Invalid tier mapping readback');
+        if (
+          stored.id !== pin.id ||
+          stored.version !== pin.version ||
+          stored.tierKey !== pin.tier ||
+          stored.poolId !== pin.poolId ||
+          stored.poolVersion !== pin.poolVersion ||
+          !Array.isArray(stored.members) ||
+          stored.members.length < 1 ||
+          stored.members.length > 128
+        )
           fail();
-        const key = tierScopeModelInventoryKey(member.modelId, member.modelVersion);
-        if (seenMembers.has(key)) fail();
-        seenMembers.add(key);
-        const trusted = inventory.get(key);
-        if (trusted === undefined) throw new TypeError('Invalid tier mapping readback');
-        return { modelId: member.modelId, modelVersion: member.modelVersion, ...trusted };
-      });
+        const seenMembers = new Set<string>();
+        members = Object.freeze(
+          stored.members.map((member) => {
+            if (!member || !validText(member.modelId, 200) || !validVersion(member.modelVersion))
+              fail();
+            const key = tierScopeModelInventoryKey(member.modelId, member.modelVersion);
+            if (seenMembers.has(key)) fail();
+            seenMembers.add(key);
+            const trusted = inventory.get(key);
+            if (trusted === undefined) throw new TypeError('Invalid tier mapping readback');
+            return Object.freeze({
+              modelId: member.modelId,
+              modelVersion: member.modelVersion,
+              ...trusted,
+            });
+          }),
+        );
+        validatedRevisions.set(revisionKey, members);
+      }
       resolved.push({ ...pin, members });
     }
     validateIndependentPools(
