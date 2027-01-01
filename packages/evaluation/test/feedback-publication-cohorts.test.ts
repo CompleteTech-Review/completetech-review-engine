@@ -5,6 +5,7 @@ import {
   type FeedbackFindingPublication,
   type FeedbackRunPublication,
 } from '../src/feedback-publication-cohorts.js';
+import { scoreFeedbackPrecisionSeries } from '../src/feedback-precision.js';
 
 const run = { reviewRunId: 'run-1', preset: 'fast' };
 const runPublication: FeedbackRunPublication = {
@@ -212,5 +213,79 @@ describe('feedback precision publication cohorts', () => {
         ['2026-11-03T12:01:00Z'],
       ),
     ).toThrow(FeedbackPrecisionError);
+  });
+
+  it('rejects accessor-backed evidence before it can change between validation and filtering', () => {
+    let reads = 0;
+    const unstableFinding = {
+      reviewRunId: 'run-1',
+      agentId: 'reviewer',
+      get findingId() {
+        reads++;
+        return reads === 1 ? 'f1' : 'f2';
+      },
+      modelProvenance: {
+        reviewRunId: 'run-1',
+        provider: 'vendor',
+        model: 'model',
+        get modelRevision() {
+          reads++;
+          return reads === 1 ? 'rev-a' : 'rev-b';
+        },
+      },
+    };
+    expect(() =>
+      scoreFeedbackPrecisionPublicationCohorts(
+        [unstableFinding],
+        [],
+        [run],
+        [runPublication],
+        [findingPublication('f1', '2026-11-03T12:00:00Z')],
+        ['2026-11-03T12:01:00Z'],
+      ),
+    ).toThrow('unsupported_input');
+    expect(reads).toBe(0);
+  });
+
+  it('matches independent per-boundary series across fractional publications and reordered redeliveries', () => {
+    const findings = [finding('early'), finding('late')];
+    const signals = [
+      {
+        ...signal('early', 'resolve', '2026-11-03T12:00:00.900000Z', 'delivery'),
+        source: 'github_review_thread',
+      },
+      {
+        ...signal('early', 'resolve', '2026-11-03T12:00:00.100000Z', 'delivery'),
+        source: 'github_review_thread',
+      },
+      signal('late', 'thumbs_down', '2026-11-03T12:00:01Z', 'late-verdict'),
+    ];
+    const runs = [run];
+    const runPublications = [runPublication];
+    const findingPublications = [
+      findingPublication('early', '2026-11-03T12:00:00Z'),
+      findingPublication('late', '2026-11-03T12:00:00.5000000001Z'),
+    ];
+    const boundaries = ['2026-11-03T12:00:00.5Z', '2026-11-03T12:00:00.5000000001Z'];
+    const rows = scoreFeedbackPrecisionPublicationCohorts(
+      findings,
+      signals,
+      runs,
+      runPublications,
+      findingPublications,
+      boundaries,
+    );
+    const expected = boundaries.flatMap((boundary, index) => {
+      const eligible = index === 0 ? findings.slice(0, 1) : findings;
+      const ids = new Set(eligible.map(({ findingId }) => findingId));
+      const eligibleSignals = signals.filter((item) => ids.has(item.findingId));
+      return scoreFeedbackPrecisionSeries(eligible, eligibleSignals, runs, [boundary]);
+    });
+    expect(rows).toEqual(expected);
+    expect(rows.map(({ asOf, findings: count }) => [asOf, count])).toEqual([
+      ['2026-11-03T12:00:00.5Z', 1],
+      ['2026-11-03T12:00:00.5000000001Z', 2],
+    ]);
+    expect(rows[0]?.accepted).toBe(1);
   });
 });

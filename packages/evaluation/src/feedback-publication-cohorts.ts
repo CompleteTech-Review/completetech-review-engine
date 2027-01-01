@@ -55,14 +55,40 @@ export function scoreFeedbackPrecisionPublicationCohorts(
   findingPublicationInputs: readonly FeedbackFindingPublication[],
   boundaries: readonly string[],
 ): FeedbackPrecisionSeriesPoint[] {
+  // Callers can supply mutable objects, getters, or exotic prototypes. Copy only
+  // plain data before validation so every later cohort uses the exact evidence
+  // that was validated and getters cannot change identity or provenance mid-call.
+  const snapshot = snapshotPlainData([
+    findings,
+    signalInputs,
+    runInputs,
+    runPublicationInputs,
+    findingPublicationInputs,
+    boundaries,
+  ]);
+  const [
+    cleanFindings,
+    cleanSignals,
+    cleanRuns,
+    cleanRunPublications,
+    cleanFindingPublications,
+    cleanBoundaries,
+  ] = snapshot as [
+    FeedbackSeriesFinding[],
+    unknown[],
+    FeedbackRunMetadata[],
+    FeedbackRunPublication[],
+    FeedbackFindingPublication[],
+    string[],
+  ];
   if (
-    findings.length > 100_000 ||
-    signalInputs.length > 100_000 ||
-    runInputs.length > 100_000 ||
-    runPublicationInputs.length > 100_000 ||
-    findingPublicationInputs.length > 100_000 ||
-    boundaries.length > 100_000 ||
-    (findings.length + signalInputs.length) * (boundaries.length + 1) > LIMIT
+    cleanFindings.length > 100_000 ||
+    cleanSignals.length > 100_000 ||
+    cleanRuns.length > 100_000 ||
+    cleanRunPublications.length > 100_000 ||
+    cleanFindingPublications.length > 100_000 ||
+    cleanBoundaries.length > 100_000 ||
+    (cleanFindings.length + cleanSignals.length) * (cleanBoundaries.length + 1) > LIMIT
   ) {
     throw new FeedbackPrecisionError('too_many');
   }
@@ -70,35 +96,35 @@ export function scoreFeedbackPrecisionPublicationCohorts(
   // Validate each full collection before any publication-based exclusion. Empty
   // boundaries make the scorer validate findings, signals, run metadata and all
   // signal attribution without doing a cohort score.
-  scoreFeedbackPrecisionSeries(findings, signalInputs, runInputs, []);
-  scoreFeedbackPrecisionSeries([], [], [], boundaries);
+  scoreFeedbackPrecisionSeries(cleanFindings, cleanSignals, cleanRuns, []);
+  scoreFeedbackPrecisionSeries([], [], [], cleanBoundaries);
 
   const knownRuns = new Set([
-    ...findings.map(({ reviewRunId }) => reviewRunId),
-    ...runInputs.map(({ reviewRunId }) => reviewRunId),
+    ...cleanFindings.map(({ reviewRunId }) => reviewRunId),
+    ...cleanRuns.map(({ reviewRunId }) => reviewRunId),
   ]);
   const runPublications = publicationMap(
-    runPublicationInputs,
+    cleanRunPublications,
     'reviewRunId',
     knownRuns,
     'run_publication',
     'unknown_run_publication',
   );
   const findingPublications = publicationMap(
-    findingPublicationInputs,
+    cleanFindingPublications,
     'findingId',
-    new Set(findings.map(({ findingId }) => findingId)),
+    new Set(cleanFindings.map(({ findingId }) => findingId)),
     'finding_publication',
     'unknown_finding_publication',
   );
   if (runPublications.size !== knownRuns.size) {
     throw new FeedbackPrecisionError('missing_run_publication');
   }
-  if (findingPublications.size !== findings.length) {
+  if (findingPublications.size !== cleanFindings.length) {
     throw new FeedbackPrecisionError('missing_finding_publication');
   }
 
-  const sortedBoundaries = boundaries
+  const sortedBoundaries = cleanBoundaries
     .map((value) => ({ value, at: instant(value) }))
     .sort((a, b) => compare(a.at, b.at));
   const output: { readonly row: FeedbackPrecisionSeriesPoint; readonly at: Instant }[] = [];
@@ -108,13 +134,13 @@ export function scoreFeedbackPrecisionPublicationCohorts(
         .filter(([, at]) => compare(at, boundary.at) <= 0)
         .map(([reviewRunId]) => reviewRunId),
     );
-    const cohort = findings.filter(
+    const cohort = cleanFindings.filter(
       ({ findingId, reviewRunId }) =>
         publishedRuns.has(reviewRunId) &&
         compare(findingPublications.get(findingId)!, boundary.at) <= 0,
     );
     const ids = new Set(cohort.map(({ findingId }) => findingId));
-    const signals = signalInputs.filter(
+    const signals = cleanSignals.filter(
       (input) =>
         typeof input === 'object' &&
         input !== null &&
@@ -123,7 +149,7 @@ export function scoreFeedbackPrecisionPublicationCohorts(
         ids.has(input.findingId),
     );
     const cohortRuns = new Set(cohort.map(({ reviewRunId }) => reviewRunId));
-    const runs = runInputs.filter(({ reviewRunId }) => cohortRuns.has(reviewRunId));
+    const runs = cleanRuns.filter(({ reviewRunId }) => cohortRuns.has(reviewRunId));
     output.push(
       ...scoreFeedbackPrecisionSeries(cohort, signals, runs, [boundary.value]).map((row) => ({
         row,
@@ -144,6 +170,61 @@ export function scoreFeedbackPrecisionPublicationCohorts(
     return compare(a.at, b.at);
   });
   return output.map(({ row }) => row);
+}
+
+function snapshotPlainData(value: unknown): unknown {
+  let visited = 0;
+  const active = new WeakSet<object>();
+  const copy = (input: unknown, depth: number): unknown => {
+    if (input === null || typeof input !== 'object') return input;
+    if (depth > 32 || ++visited > 2_000_000 || active.has(input)) {
+      throw new FeedbackPrecisionError('unsupported_input');
+    }
+    active.add(input);
+    let result: unknown;
+    if (Array.isArray(input)) {
+      const descriptors = Object.getOwnPropertyDescriptors(input);
+      const length = (descriptors.length as unknown as PropertyDescriptor | undefined)?.value;
+      if (!Number.isSafeInteger(length) || length < 0) {
+        throw new FeedbackPrecisionError('unsupported_input');
+      }
+      const output: unknown[] = [];
+      for (let index = 0; index < length; index++) {
+        const descriptor = descriptors[String(index)];
+        if (descriptor === undefined || !('value' in descriptor)) {
+          throw new FeedbackPrecisionError('unsupported_input');
+        }
+        output.push(copy(descriptor.value, depth + 1));
+      }
+      if (
+        Reflect.ownKeys(descriptors).some(
+          (key) => key !== 'length' && !/^(0|[1-9]\d*)$/.test(String(key)),
+        )
+      ) {
+        throw new FeedbackPrecisionError('unsupported_input');
+      }
+      result = output;
+    } else {
+      const prototype = Object.getPrototypeOf(input);
+      if (prototype !== Object.prototype && prototype !== null) {
+        throw new FeedbackPrecisionError('unsupported_input');
+      }
+      const descriptors = Object.getOwnPropertyDescriptors(input);
+      const output: Record<string, unknown> = {};
+      for (const key of Reflect.ownKeys(descriptors)) {
+        if (typeof key !== 'string') throw new FeedbackPrecisionError('unsupported_input');
+        const descriptor = descriptors[key]!;
+        if (!descriptor.enumerable || !('value' in descriptor)) {
+          throw new FeedbackPrecisionError('unsupported_input');
+        }
+        output[key] = copy(descriptor.value, depth + 1);
+      }
+      result = output;
+    }
+    active.delete(input);
+    return result;
+  };
+  return copy(value, 0);
 }
 
 function publicationMap<T extends 'reviewRunId' | 'findingId'>(
