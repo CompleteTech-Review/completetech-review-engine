@@ -368,6 +368,8 @@ export function createAggregateCheckLifecycle(
               },
             );
             signal?.throwIfAborted();
+            verify(await writer.get(checkRunId!, signal), 'in_progress', checkRunId, null);
+            signal?.throwIfAborted();
           }
           response = await writer.update(checkRunId!, request, signal);
         }
