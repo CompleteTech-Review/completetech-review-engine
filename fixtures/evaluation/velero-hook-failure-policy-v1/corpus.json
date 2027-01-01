@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "velero-hook-failure-policy-v1",
+  "cases": [
+    {
+      "id": "defect-two-containers",
+      "base": {
+        "revision": "r1",
+        "complete": true,
+        "hooks": [
+          {
+            "hookId": "flush",
+            "phase": "pre",
+            "namespace": "team-a",
+            "resourceKind": "Deployment",
+            "resourceName": "api",
+            "containerName": "app",
+            "failurePolicy": "fail",
+            "selectorCoverage": "complete"
+          },
+          {
+            "hookId": "flush",
+            "phase": "pre",
+            "namespace": "team-a",
+            "resourceKind": "Deployment",
+            "resourceName": "api",
+            "containerName": "sidecar",
+            "failurePolicy": "fail",
+            "selectorCoverage": "complete"
+          },
+          {
+            "hookId": "flush",
+            "phase": "pre",
+            "namespace": "team-b",
+            "resourceKind": "Deployment",
+            "resourceName": "api",
+            "containerName": "app",
+            "failurePolicy": "fail",
+            "selectorCoverage": "complete"
+          },
+          {
+            "hookId": "cleanup",
+            "phase": "post",
+            "namespace": "team-a",
+            "resourceKind": "Deployment",
+            "resourceName": "api",
+            "containerName": "app",
+            "failurePolicy": "fail",
+            "selectorCoverage": "complete"
+          }
+        ]
+      },
+      "head": {
+        "revision": "r2",
+        "complete": true,
+        "hooks": [
+          {
+            "hookId": "cleanup",
+            "phase": "post",
+            "namespace": "team-a",
+            "resourceKind": "Deployment",
+            "resourceName": "api",
+            "containerName": "app",
+            "failurePolicy": "continue",
+            "selectorCoverage": "complete"
+          },
+          {
+            "hookId": "flush",
+            "phase": "pre",
+            "namespace": "team-b",
+            "resourceKind": "Deployment",
+            "resourceName": "api",
+            "containerName": "app",
+            "failurePolicy": "fail",
+            "selectorCoverage": "complete"
+          },
+          {
+            "hookId": "flush",
+            "phase": "pre",
+            "namespace": "team-a",
+            "resourceKind": "Deployment",
+            "resourceName": "api",
+            "containerName": "sidecar",
+            "failurePolicy": "continue",
+            "selectorCoverage": "complete"
+          },
+          {
+            "hookId": "flush",
+            "phase": "pre",
+            "namespace": "team-a",
+            "resourceKind": "Deployment",
+            "resourceName": "api",
+            "containerName": "app",
+            "failurePolicy": "continue",
+            "selectorCoverage": "complete"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "hookId": "flush",
+          "phase": "pre",
+          "namespace": "team-a",
+          "resourceKind": "Deployment",
+          "resourceName": "api",
+          "containerName": "app",
+          "before": "fail",
+          "after": "continue"
+        },
+        {
+          "hookId": "flush",
+          "phase": "pre",
+          "namespace": "team-a",
+          "resourceKind": "Deployment",
+          "resourceName": "api",
+          "containerName": "sidecar",
+          "before": "fail",
+          "after": "continue"
+        }
+      ]
+    },
+    {
+      "id": "clean-policy-stable",
+      "base": {
+        "revision": "r3",
+        "complete": true,
+        "hooks": [
+          {
+            "hookId": "flush",
+            "phase": "pre",
+            "namespace": "ops",
+            "resourceKind": "StatefulSet",
+            "resourceName": "cache",
+            "containerName": "server",
+            "failurePolicy": "fail",
+            "selectorCoverage": "complete"
+          }
+        ]
+      },
+      "head": {
+        "revision": "r4",
+        "complete": true,
+        "hooks": [
+          {
+            "hookId": "flush",
+            "phase": "pre",
+            "namespace": "ops",
+            "resourceKind": "StatefulSet",
+            "resourceName": "cache",
+            "containerName": "server",
+            "failurePolicy": "fail",
+            "selectorCoverage": "complete"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "partial-selector-unscored",
+      "unscored": "incomplete-selector-coverage",
+      "base": {
+        "revision": "r5",
+        "complete": true,
+        "hooks": [
+          {
+            "hookId": "flush",
+            "phase": "pre",
+            "namespace": "ops",
+            "resourceKind": "Deployment",
+            "resourceName": "worker",
+            "containerName": "main",
+            "failurePolicy": "fail",
+            "selectorCoverage": "complete"
+          }
+        ]
+      },
+      "head": {
+        "revision": "r6",
+        "complete": true,
+        "hooks": [
+          {
+            "hookId": "flush",
+            "phase": "pre",
+            "namespace": "ops",
+            "resourceKind": "Deployment",
+            "resourceName": "worker",
+            "containerName": "main",
+            "failurePolicy": "continue",
+            "selectorCoverage": "partial"
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
