@@ -1,0 +1,9 @@
+# Lock-hold suspension comparison
+
+`compareLockHoldSuspensions` compares two caller-normalized inventories of suspension points and held locks. It is an offline comparison contract: it does not parse source, infer lock semantics, contact GitHub, execute concurrent code, or assert that a deadlock exists.
+
+Each snapshot supplies a completeness flag, a list of lock descriptors (`lockId`, `shared`, and caller-confirmed `semantics`: `'blocking'`, `'async-aware'`, or `'unknown'`), and a list of suspension observations keyed by `(criticalSectionId, siteId)`. Each observation includes its explicit `heldLocks` set, a `lockSetComplete` flag, and source coordinates. Because observations are keyed by both `criticalSectionId` and `siteId`, the same suspension site appearing in different critical sections is tracked independently.
+
+A finding is reported only when both snapshots are complete, the observation lock sets are complete, the held lock is declared `shared: true` with `semantics: 'blocking'`, and the `(criticalSectionId, siteId, lockId)` combination was not already present as a shared blocking lock hold in the before snapshot. Ordering of descriptors, observations, and held locks does not affect the result; outputs are sorted by `criticalSectionId`, `siteId`, and `lockId`.
+
+Locks released before awaiting, non-shared locks, `async-aware` locks, and retained existing suspensions produce no finding. Incomplete snapshots suppress all findings and return `incomplete-snapshot`. Incomplete lock sets, unknown lock semantics, missing lock descriptors, and semantics changes between snapshots produce `inconclusive` entries rather than findings. Invalid inputs, duplicate `(criticalSectionId, siteId)` observations, and pair expansion beyond the bound are rejected. Findings and the report remain `model_inferred`.
