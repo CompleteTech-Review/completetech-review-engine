@@ -1,0 +1,592 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "rendered-job-stalls-corpus-v1",
+  "scope": "Synthetic normalized Helm Job documents for offline InfraSentry recognition evaluation; no cluster or rendered customer data.",
+  "cases": [
+    {
+      "id": "seeded-workers-move-to-batch-a",
+      "input": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/jobs.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "import",
+                "namespace": "ops",
+                "completions": 4,
+                "parallelism": 0,
+                "suspend": false,
+                "completionMode": "NonIndexed"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "export",
+                "namespace": "ops",
+                "completions": 4,
+                "parallelism": 2,
+                "suspend": false,
+                "completionMode": "NonIndexed"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "observations": [
+          {
+            "templatePath": "templates/jobs.yaml",
+            "documentIndex": 1,
+            "namespace": "ops",
+            "job": "export",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 4,
+            "parallelism": 2,
+            "suspend": false,
+            "status": "active",
+            "reason": "positive-parallelism",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          },
+          {
+            "templatePath": "templates/jobs.yaml",
+            "documentIndex": 0,
+            "namespace": "ops",
+            "job": "import",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 4,
+            "parallelism": 0,
+            "suspend": false,
+            "status": "stalled",
+            "reason": "zero-parallelism",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          }
+        ],
+        "findingIds": ["seeded-workers-move-to-batch-a/ops-import"]
+      }
+    },
+    {
+      "id": "seeded-workers-move-to-batch-b",
+      "input": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/jobs.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "import",
+                "namespace": "ops",
+                "completions": 4,
+                "parallelism": 2,
+                "suspend": false,
+                "completionMode": "NonIndexed"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "export",
+                "namespace": "ops",
+                "completions": 4,
+                "parallelism": 0,
+                "suspend": false,
+                "completionMode": "NonIndexed"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "observations": [
+          {
+            "templatePath": "templates/jobs.yaml",
+            "documentIndex": 1,
+            "namespace": "ops",
+            "job": "export",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 4,
+            "parallelism": 0,
+            "suspend": false,
+            "status": "stalled",
+            "reason": "zero-parallelism",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          },
+          {
+            "templatePath": "templates/jobs.yaml",
+            "documentIndex": 0,
+            "namespace": "ops",
+            "job": "import",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 4,
+            "parallelism": 2,
+            "suspend": false,
+            "status": "active",
+            "reason": "positive-parallelism",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          }
+        ],
+        "findingIds": ["seeded-workers-move-to-batch-b/ops-export"]
+      }
+    },
+    {
+      "id": "seeded-same-name-two-namespaces",
+      "input": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/blue.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "reconcile",
+                "namespace": "blue",
+                "completions": 4,
+                "parallelism": 0,
+                "suspend": false,
+                "completionMode": "NonIndexed"
+              }
+            ]
+          },
+          {
+            "path": "templates/green.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "reconcile",
+                "namespace": "green",
+                "completions": 4,
+                "parallelism": 2,
+                "suspend": false,
+                "completionMode": "NonIndexed"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "observations": [
+          {
+            "templatePath": "templates/blue.yaml",
+            "documentIndex": 0,
+            "namespace": "blue",
+            "job": "reconcile",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 4,
+            "parallelism": 0,
+            "suspend": false,
+            "status": "stalled",
+            "reason": "zero-parallelism",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          },
+          {
+            "templatePath": "templates/green.yaml",
+            "documentIndex": 0,
+            "namespace": "green",
+            "job": "reconcile",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 4,
+            "parallelism": 2,
+            "suspend": false,
+            "status": "active",
+            "reason": "positive-parallelism",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          }
+        ],
+        "findingIds": ["seeded-same-name-two-namespaces/blue-reconcile"]
+      }
+    },
+    {
+      "id": "seeded-multi-document-location",
+      "input": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/other.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "healthy",
+                "namespace": "ops",
+                "completions": 4,
+                "parallelism": 2,
+                "suspend": false,
+                "completionMode": "NonIndexed"
+              }
+            ]
+          },
+          {
+            "path": "templates/batch.yaml",
+            "documents": [
+              {
+                "documentIndex": 3,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "cleanup",
+                "namespace": "ops",
+                "completions": 4,
+                "parallelism": 0,
+                "suspend": false,
+                "completionMode": "NonIndexed"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "observations": [
+          {
+            "templatePath": "templates/batch.yaml",
+            "documentIndex": 3,
+            "namespace": "ops",
+            "job": "cleanup",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 4,
+            "parallelism": 0,
+            "suspend": false,
+            "status": "stalled",
+            "reason": "zero-parallelism",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          },
+          {
+            "templatePath": "templates/other.yaml",
+            "documentIndex": 0,
+            "namespace": "ops",
+            "job": "healthy",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 4,
+            "parallelism": 2,
+            "suspend": false,
+            "status": "active",
+            "reason": "positive-parallelism",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          }
+        ],
+        "findingIds": ["seeded-multi-document-location/ops-cleanup"]
+      }
+    },
+    {
+      "id": "clean-positive-parallelism",
+      "input": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/worker.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "worker",
+                "namespace": "ops",
+                "completions": 4,
+                "parallelism": 2,
+                "suspend": false,
+                "completionMode": "NonIndexed"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "observations": [
+          {
+            "templatePath": "templates/worker.yaml",
+            "documentIndex": 0,
+            "namespace": "ops",
+            "job": "worker",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 4,
+            "parallelism": 2,
+            "suspend": false,
+            "status": "active",
+            "reason": "positive-parallelism",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          }
+        ],
+        "findingIds": []
+      }
+    },
+    {
+      "id": "clean-zero-completions",
+      "input": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/zero.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "empty",
+                "namespace": "ops",
+                "completions": 0,
+                "parallelism": 0,
+                "suspend": false,
+                "completionMode": "NonIndexed"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "observations": [
+          {
+            "templatePath": "templates/zero.yaml",
+            "documentIndex": 0,
+            "namespace": "ops",
+            "job": "empty",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 0,
+            "parallelism": 0,
+            "suspend": false,
+            "status": "no-target",
+            "reason": "zero-completion-target",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          }
+        ],
+        "findingIds": []
+      }
+    },
+    {
+      "id": "clean-explicit-suspension",
+      "input": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/paused.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "paused",
+                "namespace": "ops",
+                "completions": 4,
+                "parallelism": 0,
+                "suspend": true,
+                "completionMode": "NonIndexed"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "observations": [
+          {
+            "templatePath": "templates/paused.yaml",
+            "documentIndex": 0,
+            "namespace": "ops",
+            "job": "paused",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 4,
+            "parallelism": 0,
+            "suspend": true,
+            "status": "suspended",
+            "reason": "explicitly-suspended",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          }
+        ],
+        "findingIds": []
+      }
+    },
+    {
+      "id": "clean-missing-effective-count",
+      "input": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/missing.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "unknown",
+                "namespace": "ops",
+                "parallelism": 0,
+                "suspend": false,
+                "completionMode": "NonIndexed"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "observations": [
+          {
+            "templatePath": "templates/missing.yaml",
+            "documentIndex": 0,
+            "namespace": "ops",
+            "job": "unknown",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "parallelism": 0,
+            "suspend": false,
+            "status": "uncertain",
+            "reason": "missing-effective-count",
+            "evidenceLevel": "static_tool",
+            "completionMode": "NonIndexed"
+          }
+        ],
+        "findingIds": []
+      }
+    },
+    {
+      "id": "clean-unsupported-mode",
+      "input": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/indexed.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "indexed",
+                "namespace": "ops",
+                "completions": 4,
+                "parallelism": 0,
+                "suspend": false,
+                "completionMode": "Indexed"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "observations": [
+          {
+            "templatePath": "templates/indexed.yaml",
+            "documentIndex": 0,
+            "namespace": "ops",
+            "job": "indexed",
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "completions": 4,
+            "parallelism": 0,
+            "suspend": false,
+            "status": "uncertain",
+            "reason": "unsupported-completion-mode",
+            "evidenceLevel": "static_tool",
+            "completionMode": "Indexed"
+          }
+        ],
+        "findingIds": []
+      }
+    },
+    {
+      "id": "incomplete-render",
+      "input": {
+        "completeness": "incomplete",
+        "templates": []
+      },
+      "expected": {
+        "observations": [],
+        "findingIds": []
+      }
+    }
+  ],
+  "expectedLabels": [
+    {
+      "caseId": "seeded-workers-move-to-batch-a",
+      "templatePath": "templates/jobs.yaml",
+      "documentIndex": 0,
+      "namespace": "ops",
+      "job": "import",
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "completions": 4,
+      "parallelism": 0,
+      "suspend": false,
+      "status": "stalled",
+      "reason": "zero-parallelism",
+      "evidenceLevel": "static_tool",
+      "completionMode": "NonIndexed"
+    },
+    {
+      "caseId": "seeded-workers-move-to-batch-b",
+      "templatePath": "templates/jobs.yaml",
+      "documentIndex": 1,
+      "namespace": "ops",
+      "job": "export",
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "completions": 4,
+      "parallelism": 0,
+      "suspend": false,
+      "status": "stalled",
+      "reason": "zero-parallelism",
+      "evidenceLevel": "static_tool",
+      "completionMode": "NonIndexed"
+    },
+    {
+      "caseId": "seeded-same-name-two-namespaces",
+      "templatePath": "templates/blue.yaml",
+      "documentIndex": 0,
+      "namespace": "blue",
+      "job": "reconcile",
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "completions": 4,
+      "parallelism": 0,
+      "suspend": false,
+      "status": "stalled",
+      "reason": "zero-parallelism",
+      "evidenceLevel": "static_tool",
+      "completionMode": "NonIndexed"
+    },
+    {
+      "caseId": "seeded-multi-document-location",
+      "templatePath": "templates/batch.yaml",
+      "documentIndex": 3,
+      "namespace": "ops",
+      "job": "cleanup",
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "completions": 4,
+      "parallelism": 0,
+      "suspend": false,
+      "status": "stalled",
+      "reason": "zero-parallelism",
+      "evidenceLevel": "static_tool",
+      "completionMode": "NonIndexed"
+    }
+  ]
+}
