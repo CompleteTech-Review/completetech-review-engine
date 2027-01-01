@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "inventory": {
+    "version": "range-parity-1",
+    "roles": [
+      { "role": "slider", "defaultMin": 0, "defaultMax": 100, "rule": "aria/range" },
+      { "role": "progressbar", "defaultMin": 0, "defaultMax": 100, "rule": "aria/range" },
+      { "role": "spinbutton", "defaultMin": null, "defaultMax": null, "rule": "aria/range" }
+    ]
+  },
+  "cases": [
+    {
+      "id": "explicit-decimal-valid",
+      "location": { "path": "src/ranges.tsx", "line": 8, "column": 5 },
+      "role": "slider",
+      "values": { "min": "-2.5", "max": "3.75", "now": "3.75" },
+      "attributesComplete": true,
+      "labels": { "semantics": [], "consistency": [] }
+    },
+    {
+      "id": "explicit-decimal-reversed",
+      "location": { "path": "src/ranges.tsx", "line": 9, "column": 5 },
+      "role": "slider",
+      "values": { "min": "1.25", "max": "1.2", "now": "1.22" },
+      "attributesComplete": true,
+      "labels": {
+        "semantics": [{ "column": 5, "code": "reversed_bounds" }],
+        "consistency": [{ "column": 5, "code": "reversed_bounds" }]
+      }
+    },
+    {
+      "id": "explicit-decimal-out-of-range",
+      "location": { "path": "src/ranges.tsx", "line": 10, "column": 5 },
+      "role": "slider",
+      "values": { "min": "0.1", "max": "2.4", "now": "2.41" },
+      "attributesComplete": true,
+      "labels": {
+        "semantics": [{ "column": 5, "code": "value_out_of_range" }],
+        "consistency": [{ "column": 5, "code": "value_above_max" }]
+      }
+    },
+    {
+      "id": "two-controls-same-line-first",
+      "location": { "path": "src/ranges.tsx", "line": 11, "column": 7 },
+      "role": "slider",
+      "values": { "min": "0", "max": "10", "now": "11" },
+      "attributesComplete": true,
+      "labels": {
+        "semantics": [{ "column": 7, "code": "value_out_of_range" }],
+        "consistency": [{ "column": 7, "code": "value_above_max" }]
+      }
+    },
+    {
+      "id": "two-controls-same-line-second",
+      "location": { "path": "src/ranges.tsx", "line": 11, "column": 46 },
+      "role": "slider",
+      "values": { "min": "0", "max": "10", "now": "-1" },
+      "attributesComplete": true,
+      "labels": {
+        "semantics": [{ "column": 46, "code": "value_out_of_range" }],
+        "consistency": [{ "column": 46, "code": "value_below_min" }]
+      }
+    },
+    {
+      "id": "role-default-inferred-violation",
+      "location": { "path": "src/ranges.tsx", "line": 12, "column": 5 },
+      "role": "slider",
+      "values": { "now": "101" },
+      "attributesComplete": true,
+      "labels": {
+        "semantics": [{ "column": 5, "code": "value_out_of_range" }],
+        "consistency": []
+      }
+    },
+    {
+      "id": "unknown-omitted-bounds",
+      "location": { "path": "src/ranges.tsx", "line": 13, "column": 5 },
+      "role": "spinbutton",
+      "values": { "now": "7" },
+      "attributesComplete": true,
+      "labels": { "semantics": [], "consistency": [] }
+    },
+    {
+      "id": "dynamic-bound",
+      "location": { "path": "src/ranges.tsx", "line": 14, "column": 5 },
+      "role": "slider",
+      "values": { "min": { "dynamic": true }, "max": "100", "now": "20" },
+      "attributesComplete": true,
+      "labels": { "semantics": [], "consistency": [] }
+    },
+    {
+      "id": "indeterminate-progress",
+      "location": { "path": "src/ranges.tsx", "line": 15, "column": 5 },
+      "role": "progressbar",
+      "values": { "min": "0", "max": "100" },
+      "attributesComplete": true,
+      "labels": { "semantics": [], "consistency": [] }
+    }
+  ]
+}
