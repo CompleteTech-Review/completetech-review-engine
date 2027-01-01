@@ -1,0 +1,635 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "retained-producer-swap",
+      "input": {
+        "before": {
+          "producer": {
+            "complete": true,
+            "contract": {
+              "version": "payments-1",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "consumer": {
+            "complete": true,
+            "contract": {
+              "version": "audit-7",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "after": {
+          "producer": {
+            "complete": true,
+            "contract": {
+              "version": "payments-2",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "consumer": {
+            "complete": true,
+            "contract": {
+              "version": "audit-8",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "beforeProducerVersion": "payments-1",
+        "afterProducerVersion": "payments-2",
+        "beforeConsumerVersion": "audit-7",
+        "afterConsumerVersion": "audit-8",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "lost-accepted-type",
+            "event": "payment",
+            "discriminatorValue": "wire",
+            "path": ["code"],
+            "witnessType": "string",
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "code": "lost-accepted-type",
+            "event": "payment",
+            "discriminatorValue": "card",
+            "path": ["code"],
+            "witnessType": "number",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "coordinated-swap",
+      "input": {
+        "before": {
+          "producer": {
+            "complete": true,
+            "contract": {
+              "version": "payments-1",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "consumer": {
+            "complete": true,
+            "contract": {
+              "version": "audit-7",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "after": {
+          "producer": {
+            "complete": true,
+            "contract": {
+              "version": "payments-3",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "consumer": {
+            "complete": true,
+            "contract": {
+              "version": "audit-8",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "beforeProducerVersion": "payments-1",
+        "afterProducerVersion": "payments-3",
+        "beforeConsumerVersion": "audit-7",
+        "afterConsumerVersion": "audit-8",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "producer-stopped-type",
+            "event": "payment",
+            "discriminatorValue": "card",
+            "path": ["code"],
+            "witnessType": "number",
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "code": "producer-stopped-type",
+            "event": "payment",
+            "discriminatorValue": "wire",
+            "path": ["code"],
+            "witnessType": "string",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "multiple-field-losses",
+      "input": {
+        "before": {
+          "producer": {
+            "complete": true,
+            "contract": {
+              "version": "payments-4",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [
+                        {
+                          "name": "amount",
+                          "types": ["number", "string", "null"],
+                          "required": true
+                        },
+                        { "name": "reference", "types": ["string", "number"], "required": true }
+                      ]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [
+                        {
+                          "name": "amount",
+                          "types": ["number", "string", "null"],
+                          "required": true
+                        },
+                        { "name": "reference", "types": ["string", "number"], "required": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "consumer": {
+            "complete": true,
+            "contract": {
+              "version": "ledger-1",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [
+                        {
+                          "name": "amount",
+                          "types": ["number", "string", "null"],
+                          "required": true
+                        },
+                        { "name": "reference", "types": ["string", "number"], "required": true }
+                      ]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [
+                        {
+                          "name": "amount",
+                          "types": ["number", "string", "null"],
+                          "required": true
+                        },
+                        { "name": "reference", "types": ["string", "number"], "required": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "after": {
+          "producer": {
+            "complete": true,
+            "contract": {
+              "version": "payments-5",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [
+                        {
+                          "name": "amount",
+                          "types": ["number", "string", "null"],
+                          "required": true
+                        },
+                        { "name": "reference", "types": ["string", "number"], "required": true }
+                      ]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [
+                        {
+                          "name": "amount",
+                          "types": ["number", "string", "null"],
+                          "required": true
+                        },
+                        { "name": "reference", "types": ["string", "number"], "required": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "consumer": {
+            "complete": true,
+            "contract": {
+              "version": "ledger-2",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [
+                        { "name": "amount", "types": ["number"], "required": true },
+                        { "name": "reference", "types": ["number"], "required": true }
+                      ]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [
+                        {
+                          "name": "amount",
+                          "types": ["number", "string", "null"],
+                          "required": true
+                        },
+                        { "name": "reference", "types": ["string", "number"], "required": true }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "beforeProducerVersion": "payments-4",
+        "afterProducerVersion": "payments-5",
+        "beforeConsumerVersion": "ledger-1",
+        "afterConsumerVersion": "ledger-2",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "lost-accepted-type",
+            "event": "payment",
+            "discriminatorValue": "card",
+            "path": ["amount"],
+            "witnessType": "string",
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "code": "lost-accepted-type",
+            "event": "payment",
+            "discriminatorValue": "card",
+            "path": ["amount"],
+            "witnessType": "null",
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "code": "lost-accepted-type",
+            "event": "payment",
+            "discriminatorValue": "card",
+            "path": ["reference"],
+            "witnessType": "string",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unsupported-before",
+      "input": {
+        "before": {
+          "producer": {
+            "complete": true,
+            "contract": {
+              "version": "payments-6",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [
+                        { "name": "code", "types": ["string", "number"], "required": true }
+                      ]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["number", "null"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "consumer": {
+            "complete": true,
+            "contract": {
+              "version": "audit-9",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["string", "null"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["number", "null"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "after": {
+          "producer": {
+            "complete": true,
+            "contract": {
+              "version": "payments-7",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [
+                        { "name": "code", "types": ["string", "number", "null"], "required": true }
+                      ]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["number", "null"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "consumer": {
+            "complete": true,
+            "contract": {
+              "version": "audit-10",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["number", "null"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "beforeProducerVersion": "payments-6",
+        "afterProducerVersion": "payments-7",
+        "beforeConsumerVersion": "audit-9",
+        "afterConsumerVersion": "audit-10",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "incomplete-producer",
+      "input": {
+        "before": {
+          "producer": {
+            "complete": true,
+            "contract": {
+              "version": "payments-1",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "consumer": {
+            "complete": true,
+            "contract": {
+              "version": "audit-7",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "after": {
+          "producer": {
+            "complete": false,
+            "contract": {
+              "version": "payments-2",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "consumer": {
+            "complete": true,
+            "contract": {
+              "version": "audit-8",
+              "events": [
+                {
+                  "name": "payment",
+                  "variants": [
+                    {
+                      "discriminatorValue": "card",
+                      "fields": [{ "name": "code", "types": ["string"], "required": true }]
+                    },
+                    {
+                      "discriminatorValue": "wire",
+                      "fields": [{ "name": "code", "types": ["number"], "required": true }]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "beforeProducerVersion": "payments-1",
+        "afterProducerVersion": "payments-2",
+        "beforeConsumerVersion": "audit-7",
+        "afterConsumerVersion": "audit-8",
+        "status": "inconclusive",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [{ "code": "inconclusive" }]
+      }
+    }
+  ]
+}
