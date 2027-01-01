@@ -1,0 +1,739 @@
+{
+  "version": 1,
+  "revisions": {
+    "batch-base": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/batch.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "orders",
+              "name": "sweep",
+              "schedule": "*/5 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 240
+            }
+          ]
+        },
+        {
+          "path": "templates/maintenance.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "orders",
+              "name": "rotate",
+              "schedule": "*/10 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 480
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "archive",
+              "name": "sweep",
+              "schedule": "*/15 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 1200
+            }
+          ]
+        }
+      ],
+      "fixedIntervals": [
+        {
+          "namespace": "archive",
+          "name": "sweep",
+          "schedule": "*/15 * * * *",
+          "intervalSeconds": 900
+        },
+        {
+          "namespace": "orders",
+          "name": "sweep",
+          "schedule": "*/5 * * * *",
+          "intervalSeconds": 300
+        },
+        {
+          "namespace": "orders",
+          "name": "rotate",
+          "schedule": "*/10 * * * *",
+          "intervalSeconds": 600
+        }
+      ]
+    },
+    "batch-moved": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/maintenance.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "orders",
+              "name": "rotate",
+              "schedule": "*/10 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 480
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "orders",
+              "name": "sweep",
+              "schedule": "*/5 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 240
+            }
+          ]
+        },
+        {
+          "path": "templates/batch.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "archive",
+              "name": "sweep",
+              "schedule": "*/15 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 1200
+            }
+          ]
+        }
+      ],
+      "fixedIntervals": [
+        {
+          "namespace": "orders",
+          "name": "rotate",
+          "schedule": "*/10 * * * *",
+          "intervalSeconds": 600
+        },
+        {
+          "namespace": "orders",
+          "name": "sweep",
+          "schedule": "*/5 * * * *",
+          "intervalSeconds": 300
+        },
+        {
+          "namespace": "archive",
+          "name": "sweep",
+          "schedule": "*/15 * * * *",
+          "intervalSeconds": 900
+        }
+      ]
+    },
+    "batch-longer": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/maintenance.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "orders",
+              "name": "rotate",
+              "schedule": "*/10 * * * *",
+              "concurrencyPolicy": "Forbid"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "orders",
+              "name": "sweep",
+              "schedule": "*/5 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 301
+            }
+          ]
+        },
+        {
+          "path": "templates/batch.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "archive",
+              "name": "sweep",
+              "schedule": "*/15 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 1200
+            }
+          ]
+        }
+      ],
+      "fixedIntervals": [
+        {
+          "namespace": "orders",
+          "name": "rotate",
+          "schedule": "*/10 * * * *",
+          "intervalSeconds": 600
+        },
+        {
+          "namespace": "orders",
+          "name": "sweep",
+          "schedule": "*/5 * * * *",
+          "intervalSeconds": 300
+        },
+        {
+          "namespace": "archive",
+          "name": "sweep",
+          "schedule": "*/15 * * * *",
+          "intervalSeconds": 900
+        }
+      ]
+    },
+    "batch-equal": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/batch.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "orders",
+              "name": "sweep",
+              "schedule": "*/5 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 300
+            }
+          ]
+        },
+        {
+          "path": "templates/maintenance.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "orders",
+              "name": "rotate",
+              "schedule": "*/10 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 480
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "archive",
+              "name": "sweep",
+              "schedule": "*/15 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 1200
+            }
+          ]
+        }
+      ],
+      "fixedIntervals": [
+        {
+          "namespace": "archive",
+          "name": "sweep",
+          "schedule": "*/15 * * * *",
+          "intervalSeconds": 900
+        },
+        {
+          "namespace": "orders",
+          "name": "sweep",
+          "schedule": "*/5 * * * *",
+          "intervalSeconds": 300
+        },
+        {
+          "namespace": "orders",
+          "name": "rotate",
+          "schedule": "*/10 * * * *",
+          "intervalSeconds": 600
+        }
+      ]
+    },
+    "quarter-hour": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/reports.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "reports",
+              "name": "rollup",
+              "schedule": "*/15 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 600
+            }
+          ]
+        }
+      ],
+      "fixedIntervals": [
+        {
+          "namespace": "reports",
+          "name": "rollup",
+          "schedule": "*/15 * * * *",
+          "intervalSeconds": 900
+        }
+      ]
+    },
+    "five-minutes": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/reports.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "reports",
+              "name": "rollup",
+              "schedule": "*/5 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 600
+            }
+          ]
+        }
+      ],
+      "fixedIntervals": [
+        {
+          "namespace": "reports",
+          "name": "rollup",
+          "schedule": "*/5 * * * *",
+          "intervalSeconds": 300
+        }
+      ]
+    },
+    "monthly": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/reports.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "reports",
+              "name": "rollup",
+              "schedule": "0 0 1 * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 600
+            }
+          ]
+        }
+      ],
+      "fixedIntervals": []
+    },
+    "deadline-omitted": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/reports.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "reports",
+              "name": "rollup",
+              "schedule": "*/5 * * * *",
+              "concurrencyPolicy": "Forbid"
+            }
+          ]
+        }
+      ],
+      "fixedIntervals": [
+        {
+          "namespace": "reports",
+          "name": "rollup",
+          "schedule": "*/5 * * * *",
+          "intervalSeconds": 300
+        }
+      ]
+    },
+    "sync-allowed": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/sync.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "catalog",
+              "name": "sync",
+              "schedule": "*/10 * * * *",
+              "concurrencyPolicy": "Allow",
+              "activeDeadlineSeconds": 660
+            }
+          ]
+        }
+      ],
+      "fixedIntervals": [
+        {
+          "namespace": "catalog",
+          "name": "sync",
+          "schedule": "*/10 * * * *",
+          "intervalSeconds": 600
+        }
+      ]
+    },
+    "sync-forbidden": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/sync.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "namespace": "catalog",
+              "name": "sync",
+              "schedule": "*/10 * * * *",
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 660
+            }
+          ]
+        }
+      ],
+      "fixedIntervals": [
+        {
+          "namespace": "catalog",
+          "name": "sync",
+          "schedule": "*/10 * * * *",
+          "intervalSeconds": 600
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "seeded-deadline-increase",
+      "beforeRevision": "batch-base",
+      "afterRevision": "batch-longer",
+      "labels": {
+        "findings": [
+          {
+            "namespace": "orders",
+            "name": "sweep",
+            "code": "newly-introduced-overlap",
+            "reason": "deadline-exceeds-interval",
+            "before": {
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 240,
+              "intervalSeconds": 300
+            },
+            "after": {
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 301,
+              "intervalSeconds": 300
+            },
+            "location": {
+              "templatePath": "templates/maintenance.yaml",
+              "documentIndex": 1
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "assessments": [
+          {
+            "namespace": "archive",
+            "name": "sweep",
+            "beforeStatus": "overlap",
+            "afterStatus": "overlap",
+            "status": "overlap",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "namespace": "orders",
+            "name": "rotate",
+            "beforeStatus": "within-interval",
+            "afterStatus": "unknown",
+            "status": "unknown",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "namespace": "orders",
+            "name": "sweep",
+            "beforeStatus": "within-interval",
+            "afterStatus": "overlap",
+            "status": "overlap",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": [
+          {
+            "namespace": "orders",
+            "name": "rotate",
+            "code": "missing-active-deadline",
+            "side": "after",
+            "location": {
+              "templatePath": "templates/maintenance.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-equality",
+      "beforeRevision": "batch-base",
+      "afterRevision": "batch-equal",
+      "labels": {
+        "findings": [],
+        "assessments": [
+          {
+            "namespace": "archive",
+            "name": "sweep",
+            "beforeStatus": "overlap",
+            "afterStatus": "overlap",
+            "status": "overlap",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "namespace": "orders",
+            "name": "rotate",
+            "beforeStatus": "within-interval",
+            "afterStatus": "within-interval",
+            "status": "within-interval",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "namespace": "orders",
+            "name": "sweep",
+            "beforeStatus": "within-interval",
+            "afterStatus": "within-interval",
+            "status": "within-interval",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "clean-moved-overlap",
+      "beforeRevision": "batch-base",
+      "afterRevision": "batch-moved",
+      "labels": {
+        "findings": [],
+        "assessments": [
+          {
+            "namespace": "archive",
+            "name": "sweep",
+            "beforeStatus": "overlap",
+            "afterStatus": "overlap",
+            "status": "overlap",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "namespace": "orders",
+            "name": "rotate",
+            "beforeStatus": "within-interval",
+            "afterStatus": "within-interval",
+            "status": "within-interval",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "namespace": "orders",
+            "name": "sweep",
+            "beforeStatus": "within-interval",
+            "afterStatus": "within-interval",
+            "status": "within-interval",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "seeded-shorter-interval",
+      "beforeRevision": "quarter-hour",
+      "afterRevision": "five-minutes",
+      "labels": {
+        "findings": [
+          {
+            "namespace": "reports",
+            "name": "rollup",
+            "code": "newly-introduced-overlap",
+            "reason": "deadline-exceeds-interval",
+            "before": {
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 600,
+              "intervalSeconds": 900
+            },
+            "after": {
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 600,
+              "intervalSeconds": 300
+            },
+            "location": {
+              "templatePath": "templates/reports.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "assessments": [
+          {
+            "namespace": "reports",
+            "name": "rollup",
+            "beforeStatus": "within-interval",
+            "afterStatus": "overlap",
+            "status": "overlap",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "repaired-schedule",
+      "beforeRevision": "five-minutes",
+      "afterRevision": "quarter-hour",
+      "labels": {
+        "findings": [],
+        "assessments": [
+          {
+            "namespace": "reports",
+            "name": "rollup",
+            "beforeStatus": "overlap",
+            "afterStatus": "within-interval",
+            "status": "within-interval",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "seeded-policy-change",
+      "beforeRevision": "sync-allowed",
+      "afterRevision": "sync-forbidden",
+      "labels": {
+        "findings": [
+          {
+            "namespace": "catalog",
+            "name": "sync",
+            "code": "newly-introduced-overlap",
+            "reason": "policy-changed-to-forbid",
+            "before": {
+              "concurrencyPolicy": "Allow",
+              "activeDeadlineSeconds": 660,
+              "intervalSeconds": 600
+            },
+            "after": {
+              "concurrencyPolicy": "Forbid",
+              "activeDeadlineSeconds": 660,
+              "intervalSeconds": 600
+            },
+            "location": {
+              "templatePath": "templates/sync.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "assessments": [
+          {
+            "namespace": "catalog",
+            "name": "sync",
+            "beforeStatus": "not-forbidden",
+            "afterStatus": "overlap",
+            "status": "overlap",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unknown-current-interval",
+      "beforeRevision": "quarter-hour",
+      "afterRevision": "monthly",
+      "labels": {
+        "findings": [],
+        "assessments": [
+          {
+            "namespace": "reports",
+            "name": "rollup",
+            "beforeStatus": "within-interval",
+            "afterStatus": "unknown",
+            "status": "unknown",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": [
+          {
+            "namespace": "reports",
+            "name": "rollup",
+            "code": "missing-fixed-interval",
+            "side": "after",
+            "location": {
+              "templatePath": "templates/reports.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-prior-deadline",
+      "beforeRevision": "deadline-omitted",
+      "afterRevision": "five-minutes",
+      "labels": {
+        "findings": [],
+        "assessments": [
+          {
+            "namespace": "reports",
+            "name": "rollup",
+            "beforeStatus": "unknown",
+            "afterStatus": "overlap",
+            "status": "unknown",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": [
+          {
+            "namespace": "reports",
+            "name": "rollup",
+            "code": "missing-active-deadline",
+            "side": "before",
+            "location": {
+              "templatePath": "templates/reports.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "namespace": "reports",
+            "name": "rollup",
+            "code": "prior-state-unknown",
+            "side": "before",
+            "location": {
+              "templatePath": "templates/reports.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    }
+  ]
+}
