@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "reordered-key-is-clean",
+      "base": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.ledger",
+            "keyComponents": [
+              {
+                "expression": "account_id",
+                "source": { "modelId": "model.analytics.ledger", "columnName": "account_id" }
+              },
+              {
+                "expression": "period_id",
+                "source": { "modelId": "model.analytics.ledger", "columnName": "period_id" }
+              }
+            ]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.analytics.ledger",
+            "columnName": "account_id",
+            "classificationIds": ["pii"]
+          },
+          {
+            "modelId": "model.analytics.ledger",
+            "columnName": "period_id",
+            "classificationIds": ["internal"]
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.ledger",
+            "keyComponents": [
+              {
+                "expression": "period_id",
+                "source": { "modelId": "model.analytics.ledger", "columnName": "period_id" }
+              },
+              {
+                "expression": "account_id",
+                "source": { "modelId": "model.analytics.ledger", "columnName": "account_id" }
+              }
+            ]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.analytics.ledger",
+            "columnName": "account_id",
+            "classificationIds": ["pii"]
+          },
+          {
+            "modelId": "model.analytics.ledger",
+            "columnName": "period_id",
+            "classificationIds": ["internal"]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "partial-composite-key-addition",
+      "base": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.orders",
+            "keyComponents": [
+              {
+                "expression": "order_id",
+                "source": { "modelId": "model.analytics.orders", "columnName": "order_id" }
+              },
+              {
+                "expression": "tenant_id",
+                "source": { "modelId": "model.analytics.orders", "columnName": "tenant_id" }
+              }
+            ]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.analytics.orders",
+            "columnName": "order_id",
+            "classificationIds": ["internal"]
+          },
+          {
+            "modelId": "model.analytics.orders",
+            "columnName": "tenant_id",
+            "classificationIds": ["restricted"]
+          },
+          {
+            "modelId": "model.analytics.orders",
+            "columnName": "region_id",
+            "classificationIds": ["pii"]
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.orders",
+            "keyComponents": [
+              {
+                "expression": "region_id",
+                "source": { "modelId": "model.analytics.orders", "columnName": "region_id" }
+              },
+              {
+                "expression": "tenant_id",
+                "source": { "modelId": "model.analytics.orders", "columnName": "tenant_id" }
+              },
+              {
+                "expression": "order_id",
+                "source": { "modelId": "model.analytics.orders", "columnName": "order_id" }
+              }
+            ]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.analytics.orders",
+            "columnName": "order_id",
+            "classificationIds": ["internal"]
+          },
+          {
+            "modelId": "model.analytics.orders",
+            "columnName": "tenant_id",
+            "classificationIds": ["restricted"]
+          },
+          {
+            "modelId": "model.analytics.orders",
+            "columnName": "region_id",
+            "classificationIds": ["pii"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "snapshotId": "snapshot.analytics.orders",
+          "sourceModelId": "model.analytics.orders",
+          "sourceColumnName": "region_id",
+          "classificationIds": ["pii"],
+          "causes": ["key_changed"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "new-classification-on-existing-component",
+      "base": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.customers",
+            "keyComponents": [
+              {
+                "expression": "email",
+                "source": { "modelId": "model.analytics.customers", "columnName": "email" }
+              }
+            ]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.analytics.customers",
+            "columnName": "email",
+            "classificationIds": ["internal"]
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.customers",
+            "keyComponents": [
+              {
+                "expression": "email",
+                "source": { "modelId": "model.analytics.customers", "columnName": "email" }
+              }
+            ]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.analytics.customers",
+            "columnName": "email",
+            "classificationIds": ["internal", "pii"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "snapshotId": "snapshot.analytics.customers",
+          "sourceModelId": "model.analytics.customers",
+          "sourceColumnName": "email",
+          "classificationIds": ["internal", "pii"],
+          "causes": ["classification_changed"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "same-column-name-distinct-package-identities",
+      "base": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.accounts",
+            "keyComponents": [
+              {
+                "expression": "id",
+                "source": { "modelId": "model.pkg_one.accounts", "columnName": "id" }
+              }
+            ]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.pkg_one.accounts",
+            "columnName": "id",
+            "classificationIds": ["internal"]
+          },
+          { "modelId": "model.pkg_two.accounts", "columnName": "id", "classificationIds": ["pii"] }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.accounts",
+            "keyComponents": [
+              {
+                "expression": "id",
+                "source": { "modelId": "model.pkg_two.accounts", "columnName": "id" }
+              }
+            ]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.pkg_one.accounts",
+            "columnName": "id",
+            "classificationIds": ["internal"]
+          },
+          { "modelId": "model.pkg_two.accounts", "columnName": "id", "classificationIds": ["pii"] }
+        ]
+      },
+      "expected": [
+        {
+          "snapshotId": "snapshot.analytics.accounts",
+          "sourceModelId": "model.pkg_two.accounts",
+          "sourceColumnName": "id",
+          "classificationIds": ["pii"],
+          "causes": ["key_changed"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "shared-source-distinct-retained-snapshots",
+      "base": {
+        "complete": true,
+        "snapshots": [
+          { "uniqueId": "snapshot.pkg_alpha.contact", "keyComponents": [] },
+          { "uniqueId": "snapshot.pkg_beta.contact", "keyComponents": [] }
+        ],
+        "classifiedColumns": [
+          { "modelId": "model.shared.people", "columnName": "email", "classificationIds": ["pii"] }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.pkg_beta.contact",
+            "keyComponents": [
+              {
+                "expression": "email",
+                "source": { "modelId": "model.shared.people", "columnName": "email" }
+              }
+            ]
+          },
+          {
+            "uniqueId": "snapshot.pkg_alpha.contact",
+            "keyComponents": [
+              {
+                "expression": "email",
+                "source": { "modelId": "model.shared.people", "columnName": "email" }
+              }
+            ]
+          }
+        ],
+        "classifiedColumns": [
+          { "modelId": "model.shared.people", "columnName": "email", "classificationIds": ["pii"] }
+        ]
+      },
+      "expected": [
+        {
+          "snapshotId": "snapshot.pkg_alpha.contact",
+          "sourceModelId": "model.shared.people",
+          "sourceColumnName": "email",
+          "classificationIds": ["pii"],
+          "causes": ["key_changed"],
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "snapshotId": "snapshot.pkg_beta.contact",
+          "sourceModelId": "model.shared.people",
+          "sourceColumnName": "email",
+          "classificationIds": ["pii"],
+          "causes": ["key_changed"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "removed-key-component",
+      "base": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.events",
+            "keyComponents": [
+              {
+                "expression": "email",
+                "source": { "modelId": "model.analytics.events", "columnName": "email" }
+              },
+              {
+                "expression": "tenant_id",
+                "source": { "modelId": "model.analytics.events", "columnName": "tenant_id" }
+              }
+            ]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.analytics.events",
+            "columnName": "email",
+            "classificationIds": ["pii"]
+          },
+          {
+            "modelId": "model.analytics.events",
+            "columnName": "tenant_id",
+            "classificationIds": ["internal"]
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.events",
+            "keyComponents": [
+              {
+                "expression": "tenant_id",
+                "source": { "modelId": "model.analytics.events", "columnName": "tenant_id" }
+              }
+            ]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.analytics.events",
+            "columnName": "email",
+            "classificationIds": ["pii"]
+          },
+          {
+            "modelId": "model.analytics.events",
+            "columnName": "tenant_id",
+            "classificationIds": ["internal"]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unresolved-expression-lineage",
+      "base": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.events",
+            "keyComponents": [{ "expression": "lower(email)" }]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.analytics.events",
+            "columnName": "email",
+            "classificationIds": ["pii"]
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "snapshots": [
+          {
+            "uniqueId": "snapshot.analytics.events",
+            "keyComponents": [{ "expression": "lower(email)" }]
+          }
+        ],
+        "classifiedColumns": [
+          {
+            "modelId": "model.analytics.events",
+            "columnName": "email",
+            "classificationIds": ["pii"]
+          }
+        ]
+      },
+      "expected": [],
+      "unavailable": {
+        "unresolvedLineageComponents": 1,
+        "reason": "expression has no explicit source coordinate; no clean comparison claim"
+      }
+    }
+  ]
+}
