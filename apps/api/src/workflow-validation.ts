@@ -80,11 +80,16 @@ function capturePolicySnapshot(
         if (typeof pin !== 'object' || pin === null || Array.isArray(pin)) return undefined;
         const entry = pin as Record<string, unknown>;
         const entryKeys = Object.keys(entry);
+        const requiredPinKeys = ['provider', 'model', 'modelRevision'];
+        if (
+          entryKeys.length !== requiredPinKeys.length ||
+          requiredPinKeys.some((key) => !Object.hasOwn(entry, key) || !entryKeys.includes(key))
+        )
+          return undefined;
         const provider: unknown = entry.provider;
         const model: unknown = entry.model;
         const modelRevision: unknown = entry.modelRevision;
         if (
-          entryKeys.length !== 3 ||
           typeof provider !== 'string' ||
           typeof model !== 'string' ||
           typeof modelRevision !== 'string' ||
