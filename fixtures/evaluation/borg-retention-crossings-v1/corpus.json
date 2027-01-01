@@ -1,0 +1,354 @@
+{
+  "version": 1,
+  "corpusId": "borg-retention-crossings-v1",
+  "cases": [
+    {
+      "id": "daily-count-crosses-floor-with-weekly-sibling",
+      "description": "The daily scope falls below its explicit floor while a distinct weekly scope stays healthy.",
+      "requiredSeries": [
+        {
+          "repository": "primary",
+          "series": "daily",
+          "archiveSelector": "daily-*",
+          "interval": "day",
+          "minimumRetainedCount": 3
+        },
+        {
+          "repository": "primary",
+          "series": "weekly",
+          "archiveSelector": "weekly-*",
+          "interval": "week",
+          "minimumRetainedCount": 2
+        }
+      ],
+      "previous": {
+        "inventoryComplete": true,
+        "jobs": [
+          {
+            "repository": "primary",
+            "series": "daily",
+            "archiveSelector": "daily-*",
+            "selectorKind": "exact",
+            "interval": "day",
+            "retainedCount": 4,
+            "source": { "file": "backup.yaml", "line": 10 }
+          },
+          {
+            "repository": "primary",
+            "series": "weekly",
+            "archiveSelector": "weekly-*",
+            "selectorKind": "exact",
+            "interval": "week",
+            "retainedCount": 3,
+            "source": { "file": "backup.yaml", "line": 20 }
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "jobs": [
+          {
+            "repository": "primary",
+            "series": "daily",
+            "archiveSelector": "daily-*",
+            "selectorKind": "exact",
+            "interval": "day",
+            "retainedCount": 2,
+            "source": { "file": "backup.yaml", "line": 11 }
+          },
+          {
+            "repository": "primary",
+            "series": "weekly",
+            "archiveSelector": "weekly-*",
+            "selectorKind": "exact",
+            "interval": "week",
+            "retainedCount": 3,
+            "source": { "file": "backup.yaml", "line": 21 }
+          }
+        ]
+      },
+      "expected": {
+        "regressions": [
+          {
+            "repository": "primary",
+            "series": "daily",
+            "archiveSelector": "daily-*",
+            "interval": "day",
+            "previousStatus": "covered",
+            "headStatus": "insufficient",
+            "previousSources": [{ "file": "backup.yaml", "line": 10 }],
+            "headSources": [{ "file": "backup.yaml", "line": 11 }],
+            "previousRetainedCount": 4,
+            "headRetainedCount": 2,
+            "minimumRetainedCount": 3,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "uncertainSelectors": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "complete-disappearance",
+      "description": "A previously covered required archive scope disappears from a complete head inventory.",
+      "requiredSeries": [
+        {
+          "repository": "primary",
+          "series": "monthly",
+          "archiveSelector": "monthly-*",
+          "interval": "month",
+          "minimumRetainedCount": 2
+        }
+      ],
+      "previous": {
+        "inventoryComplete": true,
+        "jobs": [
+          {
+            "repository": "primary",
+            "series": "monthly",
+            "archiveSelector": "monthly-*",
+            "selectorKind": "exact",
+            "interval": "month",
+            "retainedCount": 4,
+            "source": { "file": "backup.yaml", "line": 30 }
+          }
+        ]
+      },
+      "head": { "inventoryComplete": true, "jobs": [] },
+      "expected": {
+        "regressions": [
+          {
+            "repository": "primary",
+            "series": "monthly",
+            "archiveSelector": "monthly-*",
+            "interval": "month",
+            "previousStatus": "covered",
+            "headStatus": "absent",
+            "previousSources": [{ "file": "backup.yaml", "line": 30 }],
+            "headSources": [],
+            "previousRetainedCount": 4,
+            "minimumRetainedCount": 2,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "uncertainSelectors": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "changed-selector-is-separately-uncertain",
+      "description": "The required selector is absent and a changed pattern selector is retained as uncertainty with its source.",
+      "requiredSeries": [
+        {
+          "repository": "primary",
+          "series": "daily",
+          "archiveSelector": "daily-*",
+          "interval": "day",
+          "minimumRetainedCount": 2
+        }
+      ],
+      "previous": {
+        "inventoryComplete": true,
+        "jobs": [
+          {
+            "repository": "primary",
+            "series": "daily",
+            "archiveSelector": "daily-*",
+            "selectorKind": "exact",
+            "interval": "day",
+            "retainedCount": 3,
+            "source": { "file": "backup.yaml", "line": 40 }
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "jobs": [
+          {
+            "repository": "primary",
+            "series": "daily",
+            "archiveSelector": "daily-.*",
+            "selectorKind": "pattern",
+            "interval": "day",
+            "retainedCount": 5,
+            "source": { "file": "backup.yaml", "line": 41 }
+          }
+        ]
+      },
+      "expected": {
+        "regressions": [
+          {
+            "repository": "primary",
+            "series": "daily",
+            "archiveSelector": "daily-*",
+            "interval": "day",
+            "previousStatus": "covered",
+            "headStatus": "absent",
+            "previousSources": [{ "file": "backup.yaml", "line": 40 }],
+            "headSources": [],
+            "previousRetainedCount": 3,
+            "minimumRetainedCount": 2,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "uncertainSelectors": [
+          {
+            "repository": "primary",
+            "series": "daily",
+            "interval": "day",
+            "requiredSelector": "daily-*",
+            "previousSources": [{ "file": "backup.yaml", "line": 40 }],
+            "headAssessments": [
+              {
+                "repository": "primary",
+                "series": "daily",
+                "archiveSelector": "daily-.*",
+                "interval": "day",
+                "status": "unknown",
+                "declaredRetainedCount": 5,
+                "sources": [{ "file": "backup.yaml", "line": 41 }],
+                "uncertaintyReasons": ["unrequired-job-scope", "unsupported-selector"],
+                "evidenceLevel": "model_inferred"
+              }
+            ],
+            "reason": "selector-changed-or-unsupported",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "incomplete-head-suppresses-regression",
+      "description": "An incomplete head cannot confirm the observed shortfall, so regression conclusions are suppressed.",
+      "requiredSeries": [
+        {
+          "repository": "primary",
+          "series": "daily",
+          "archiveSelector": "daily-*",
+          "interval": "day",
+          "minimumRetainedCount": 3
+        }
+      ],
+      "previous": {
+        "inventoryComplete": true,
+        "jobs": [
+          {
+            "repository": "primary",
+            "series": "daily",
+            "archiveSelector": "daily-*",
+            "selectorKind": "exact",
+            "interval": "day",
+            "retainedCount": 4,
+            "source": { "file": "backup.yaml", "line": 50 }
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": false,
+        "jobs": [
+          {
+            "repository": "primary",
+            "series": "daily",
+            "archiveSelector": "daily-*",
+            "selectorKind": "exact",
+            "interval": "day",
+            "retainedCount": 1,
+            "source": { "file": "backup.yaml", "line": 51 }
+          }
+        ]
+      },
+      "expected": {
+        "regressions": [],
+        "uncertainSelectors": [],
+        "diagnostics": [
+          "Head inventory is incomplete; absence and regression conclusions are suppressed."
+        ]
+      }
+    },
+    {
+      "id": "unchanged-shortfall-is-not-new-regression",
+      "description": "A scope already below its floor remains a shortfall but does not become a newly confirmed regression.",
+      "requiredSeries": [
+        {
+          "repository": "primary",
+          "series": "daily",
+          "archiveSelector": "daily-*",
+          "interval": "day",
+          "minimumRetainedCount": 3
+        }
+      ],
+      "previous": {
+        "inventoryComplete": true,
+        "jobs": [
+          {
+            "repository": "primary",
+            "series": "daily",
+            "archiveSelector": "daily-*",
+            "selectorKind": "exact",
+            "interval": "day",
+            "retainedCount": 2,
+            "source": { "file": "backup.yaml", "line": 60 }
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "jobs": [
+          {
+            "repository": "primary",
+            "series": "daily",
+            "archiveSelector": "daily-*",
+            "selectorKind": "exact",
+            "interval": "day",
+            "retainedCount": 2,
+            "source": { "file": "backup.yaml", "line": 61 }
+          }
+        ]
+      },
+      "expected": { "regressions": [], "uncertainSelectors": [], "diagnostics": [] }
+    },
+    {
+      "id": "healthy-clean-control",
+      "description": "A covered scope that stays above its floor produces no regression.",
+      "requiredSeries": [
+        {
+          "repository": "primary",
+          "series": "yearly",
+          "archiveSelector": "yearly-*",
+          "interval": "year",
+          "minimumRetainedCount": 2
+        }
+      ],
+      "previous": {
+        "inventoryComplete": true,
+        "jobs": [
+          {
+            "repository": "primary",
+            "series": "yearly",
+            "archiveSelector": "yearly-*",
+            "selectorKind": "exact",
+            "interval": "year",
+            "retainedCount": 4,
+            "source": { "file": "backup.yaml", "line": 70 }
+          }
+        ]
+      },
+      "head": {
+        "inventoryComplete": true,
+        "jobs": [
+          {
+            "repository": "primary",
+            "series": "yearly",
+            "archiveSelector": "yearly-*",
+            "selectorKind": "exact",
+            "interval": "year",
+            "retainedCount": 3,
+            "source": { "file": "backup.yaml", "line": 71 }
+          }
+        ]
+      },
+      "expected": { "regressions": [], "uncertainSelectors": [], "diagnostics": [] }
+    }
+  ]
+}
