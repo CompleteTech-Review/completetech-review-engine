@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "description": "Independently authored expected labels for retry-chain-corpus-v1. Stored separately from normalized fixture inputs and computed checker outputs.",
+  "labels": [
+    {
+      "id": "seeded-three-layer-excess",
+      "scored": true,
+      "status": "potential-excess",
+      "totalAttemptBudget": "12",
+      "maxPossibleAttempts": "30",
+      "firstExceedingLayerIndex": 1,
+      "diagnostics": [
+        {
+          "code": "budget-exceeded",
+          "layerIndex": 1,
+          "maxPossibleAttempts": "15",
+          "totalAttemptBudget": "12",
+          "sources": [
+            {
+              "repository": "sample-service",
+              "revision": "rev1",
+              "path": "src/client/order-gateway.ts",
+              "line": 14
+            },
+            {
+              "repository": "sample-service",
+              "revision": "rev1",
+              "path": "src/client/http-transport.ts",
+              "line": 42
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seeded-late-crossing-excess",
+      "scored": true,
+      "status": "potential-excess",
+      "totalAttemptBudget": "10",
+      "maxPossibleAttempts": "12",
+      "firstExceedingLayerIndex": 2,
+      "diagnostics": [
+        {
+          "code": "budget-exceeded",
+          "layerIndex": 2,
+          "maxPossibleAttempts": "12",
+          "totalAttemptBudget": "10",
+          "sources": [
+            {
+              "repository": "sample-service",
+              "revision": "rev1",
+              "path": "src/worker/dispatch.ts",
+              "line": 18
+            },
+            {
+              "repository": "sample-service",
+              "revision": "rev1",
+              "path": "src/worker/job-runner.ts",
+              "line": 31
+            },
+            {
+              "repository": "sample-service",
+              "revision": "rev1",
+              "path": "src/worker/api-adapter.ts",
+              "line": 55
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seeded-big-integer-excess",
+      "scored": true,
+      "status": "potential-excess",
+      "totalAttemptBudget": "9007199254740991",
+      "maxPossibleAttempts": "162259276829213327362780991324162",
+      "firstExceedingLayerIndex": 1,
+      "diagnostics": [
+        {
+          "code": "budget-exceeded",
+          "layerIndex": 1,
+          "maxPossibleAttempts": "81129638414606663681390495662081",
+          "totalAttemptBudget": "9007199254740991",
+          "sources": [
+            {
+              "repository": "sample-service",
+              "revision": "rev1",
+              "path": "src/batch/coordinator.ts",
+              "line": 12
+            },
+            {
+              "repository": "sample-service",
+              "revision": "rev1",
+              "path": "src/batch/shard-client.ts",
+              "line": 27
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corrected-three-layer-budget",
+      "scored": true,
+      "status": "within-budget",
+      "totalAttemptBudget": "12",
+      "maxPossibleAttempts": "12",
+      "firstExceedingLayerIndex": null,
+      "diagnostics": []
+    },
+    {
+      "id": "clean-exact-equality",
+      "scored": true,
+      "status": "within-budget",
+      "totalAttemptBudget": "18",
+      "maxPossibleAttempts": "18",
+      "firstExceedingLayerIndex": null,
+      "diagnostics": []
+    },
+    {
+      "id": "clean-single-attempt-middle",
+      "scored": true,
+      "status": "within-budget",
+      "totalAttemptBudget": "6",
+      "maxPossibleAttempts": "6",
+      "firstExceedingLayerIndex": null,
+      "diagnostics": []
+    },
+    {
+      "id": "clean-well-under-budget",
+      "scored": true,
+      "status": "within-budget",
+      "totalAttemptBudget": "12",
+      "maxPossibleAttempts": "4",
+      "firstExceedingLayerIndex": null,
+      "diagnostics": []
+    },
+    {
+      "id": "indeterminate-unconfirmed-nesting",
+      "scored": false,
+      "status": "indeterminate",
+      "totalAttemptBudget": "12",
+      "maxPossibleAttempts": null,
+      "firstExceedingLayerIndex": null,
+      "diagnostics": [
+        {
+          "code": "unknown",
+          "layerIndex": 0,
+          "sources": [
+            {
+              "repository": "sample-service",
+              "revision": "rev1",
+              "path": "src/client/order-gateway.ts",
+              "line": 14
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "indeterminate-mixed-identity",
+      "scored": false,
+      "status": "indeterminate",
+      "totalAttemptBudget": "12",
+      "maxPossibleAttempts": null,
+      "firstExceedingLayerIndex": null,
+      "diagnostics": [
+        {
+          "code": "mixed-identity",
+          "layerIndex": 1,
+          "sources": [
+            {
+              "repository": "sample-service",
+              "revision": "rev1",
+              "path": "src/client/order-gateway.ts",
+              "line": 14
+            },
+            {
+              "repository": "other-service",
+              "revision": "rev9",
+              "path": "src/client/http-transport.ts",
+              "line": 42
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

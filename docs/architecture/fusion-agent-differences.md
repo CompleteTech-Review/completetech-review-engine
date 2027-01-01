@@ -1,0 +1,9 @@
+# Paired fusion agent differences
+
+`fusion-agent-differences.ts` is an internal offline summary around `comparePairedFusionInputs`. It first delegates input provenance checks and the existing quality comparison, then reports one row for each agent participating in a complete paired comparison. Each row counts cases where the agent participated on both sides, its dedicated and fused findings, lost findings, extra findings, and transfers out of and into that agent when a shared finding changes owner.
+
+Finding identities are scoped by case ID, so the same finding ID in different cases is counted independently. A lost finding belongs to its dedicated owner; an extra belongs to its fused owner. A transfer out is attributed to the dedicated owner, and a transfer in to the fused owner. Rows reconcile with the scorer: fused findings equal dedicated findings minus losses and transfers out, plus extras and transfers in. The rows are sorted by agent ID and do not depend on case or input-binding order.
+
+The returned `comparison` is the original comparison result, including its tolerance and verdict. When input provenance is unavailable or paired runs are incomplete, `agentDifferences` is `null`; absence of evidence is never represented as zero differences. A complete comparison may include agents with zero findings, and their rows still report participating case counts.
+
+The caller must provide authentic, independently recorded corpus revisions, case input digests, stable finding identities and accurate completion and membership data. This helper does not validate provenance, execute models, choose or enforce a quality threshold, establish semantic correctness of ownership, or make a rollout decision. Synthetic tests establish only the summary arithmetic over supplied records; approved corpus replay and fusion quality acceptance remain with the evaluation and release owners.

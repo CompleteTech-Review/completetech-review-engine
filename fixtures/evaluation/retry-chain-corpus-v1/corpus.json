@@ -1,0 +1,378 @@
+{
+  "version": 1,
+  "description": "Offline normalized nested retry chain fixtures for ResilienceGuard amplification assessment. Contains no production data and performs no timed execution.",
+  "cases": [
+    {
+      "id": "seeded-three-layer-excess",
+      "category": "seeded-excess",
+      "input": {
+        "totalAttemptBudget": 12,
+        "layers": [
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/client/order-gateway.ts",
+                "line": 14
+              },
+              "maxAttempts": 3
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/client/http-transport.ts",
+                "line": 42
+              },
+              "maxAttempts": 5
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/client/socket-pool.ts",
+                "line": 88
+              },
+              "maxAttempts": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "seeded-late-crossing-excess",
+      "category": "seeded-excess",
+      "input": {
+        "totalAttemptBudget": 10,
+        "layers": [
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/worker/dispatch.ts",
+                "line": 18
+              },
+              "maxAttempts": 2
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/worker/job-runner.ts",
+                "line": 31
+              },
+              "maxAttempts": 3
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/worker/api-adapter.ts",
+                "line": 55
+              },
+              "maxAttempts": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "seeded-big-integer-excess",
+      "category": "seeded-excess",
+      "input": {
+        "totalAttemptBudget": 9007199254740991,
+        "layers": [
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/batch/coordinator.ts",
+                "line": 12
+              },
+              "maxAttempts": 9007199254740991
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/batch/shard-client.ts",
+                "line": 27
+              },
+              "maxAttempts": 9007199254740991
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/batch/storage-call.ts",
+                "line": 63
+              },
+              "maxAttempts": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-three-layer-budget",
+      "category": "corrected-revision",
+      "input": {
+        "totalAttemptBudget": 12,
+        "layers": [
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev2",
+                "path": "src/client/order-gateway.ts",
+                "line": 14
+              },
+              "maxAttempts": 3
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev2",
+                "path": "src/client/http-transport.ts",
+                "line": 42
+              },
+              "maxAttempts": 2
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev2",
+                "path": "src/client/socket-pool.ts",
+                "line": 88
+              },
+              "maxAttempts": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-exact-equality",
+      "category": "clean-equality",
+      "input": {
+        "totalAttemptBudget": 18,
+        "layers": [
+          {
+            "policy": {
+              "source": {
+                "repository": "billing-api",
+                "revision": "rev1",
+                "path": "src/payments/checkout.ts",
+                "line": 22
+              },
+              "maxAttempts": 3
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "billing-api",
+                "revision": "rev1",
+                "path": "src/payments/ledger-client.ts",
+                "line": 47
+              },
+              "maxAttempts": 3
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "billing-api",
+                "revision": "rev1",
+                "path": "src/payments/rpc.ts",
+                "line": 91
+              },
+              "maxAttempts": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-single-attempt-middle",
+      "category": "clean-change",
+      "input": {
+        "totalAttemptBudget": 6,
+        "layers": [
+          {
+            "policy": {
+              "source": {
+                "repository": "billing-api",
+                "revision": "rev2",
+                "path": "src/webhooks/sender.ts",
+                "line": 15
+              },
+              "maxAttempts": 3
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "billing-api",
+                "revision": "rev2",
+                "path": "src/webhooks/serializer.ts",
+                "line": 29
+              },
+              "maxAttempts": 1
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "billing-api",
+                "revision": "rev2",
+                "path": "src/webhooks/http.ts",
+                "line": 64
+              },
+              "maxAttempts": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-well-under-budget",
+      "category": "clean-change",
+      "input": {
+        "totalAttemptBudget": 12,
+        "layers": [
+          {
+            "policy": {
+              "source": {
+                "repository": "inventory-sync",
+                "revision": "rev1",
+                "path": "src/sync/scheduler.ts",
+                "line": 11
+              },
+              "maxAttempts": 2
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "inventory-sync",
+                "revision": "rev1",
+                "path": "src/sync/reader.ts",
+                "line": 34
+              },
+              "maxAttempts": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "indeterminate-unconfirmed-nesting",
+      "category": "indeterminate",
+      "input": {
+        "totalAttemptBudget": 12,
+        "layers": [
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/client/order-gateway.ts",
+                "line": 14
+              },
+              "maxAttempts": 3
+            },
+            "retriesWholeNextOperation": false
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/client/http-transport.ts",
+                "line": 42
+              },
+              "maxAttempts": 5
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/client/socket-pool.ts",
+                "line": 88
+              },
+              "maxAttempts": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "indeterminate-mixed-identity",
+      "category": "indeterminate",
+      "input": {
+        "totalAttemptBudget": 12,
+        "layers": [
+          {
+            "policy": {
+              "source": {
+                "repository": "sample-service",
+                "revision": "rev1",
+                "path": "src/client/order-gateway.ts",
+                "line": 14
+              },
+              "maxAttempts": 3
+            },
+            "retriesWholeNextOperation": true
+          },
+          {
+            "policy": {
+              "source": {
+                "repository": "other-service",
+                "revision": "rev9",
+                "path": "src/client/http-transport.ts",
+                "line": 42
+              },
+              "maxAttempts": 5
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
