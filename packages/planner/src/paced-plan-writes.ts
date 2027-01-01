@@ -102,10 +102,19 @@ export async function driveProjectPartialWriteReceipt(
       const previousStart = [...receipt.verified]
         .reverse()
         .find(({ startedAtMs }) => startedAtMs !== null)?.startedAtMs;
-      const deadline = Math.max(
-        notBefore,
-        previousStart === null || previousStart === undefined ? 0 : previousStart + interval,
-      );
+      if (
+        previousStart !== null &&
+        previousStart !== undefined &&
+        (!Number.isSafeInteger(previousStart) ||
+          previousStart < 0 ||
+          interval > Number.MAX_SAFE_INTEGER - previousStart)
+      )
+        throw new Error('invalid pacing deadline');
+      const spacingDeadline =
+        previousStart === null || previousStart === undefined ? 0 : previousStart + interval;
+      const deadline = Math.max(notBefore, spacingDeadline);
+      if (!Number.isSafeInteger(deadline) || deadline < 0)
+        throw new Error('invalid pacing deadline');
       await waitUntil(deadline);
       const atMs = now();
       if (!Number.isSafeInteger(atMs) || atMs < deadline)
