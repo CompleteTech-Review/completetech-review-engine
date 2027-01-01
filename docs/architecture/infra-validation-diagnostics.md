@@ -1,0 +1,7 @@
+# InfraSentry validation diagnostics
+
+`assessInfraSentryCi` accepts only sanitized Terraform/OpenTofu validate metadata. A diagnostic contains its stable identity, severity, module address, relative file path and start/end range. The strict metadata schema rejects all other fields, including source excerpts, variable values and raw payloads; validation errors are replaced with a fixed message so rejected content is not echoed.
+
+Each caller supplied mapping is independent of the validator report and binds the same diagnostic identity, module, file and range to a finding, tenant, repository, installation, validate tool and review head. Scope mismatches fail closed. Location matching includes the module, so equal paths in separate modules do not collide. The caller remains responsible for authorizing the tenant, authenticating the mapping, and establishing its current-head freshness.
+
+The result reports error and warning counts separately, and represents failed collection distinctly from a complete report. Ordinary validation diagnostics do not establish runtime execution and cannot promote evidence. Promotion to `test_reproduced` requires an exact error diagnostic match and an independent mapping marked `test-reproduced`; warning-only reports, unmatched diagnostics and failed collection do not promote. Existing stronger evidence is preserved. This offline assessment does not ingest customer CI, verify credentials, install provider plugins or publish review output; those integrations remain open for the engine and Action maintainers.
