@@ -1,0 +1,785 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "range-operator",
+      "kind": "seeded",
+      "revisions": {
+        "base": "range-v1",
+        "head": "range-v2a"
+      },
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          },
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.="
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/021_operator.sql",
+          "line": 11
+        }
+      ],
+      "expected": [
+        {
+          "code": "exclusion-constraint-changed",
+          "schema": "east",
+          "table": "reservations",
+          "name": "no_overlap",
+          "changed": ["elements"],
+          "sources": [
+            {
+              "path": "migrations/021_operator.sql",
+              "line": 11
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "expression-order",
+      "kind": "seeded",
+      "revisions": {
+        "base": "range-v1",
+        "head": "range-v2b"
+      },
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              },
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/022_order.sql",
+          "line": 14
+        }
+      ],
+      "expected": [
+        {
+          "code": "exclusion-constraint-changed",
+          "schema": "west",
+          "table": "reservations",
+          "name": "no_overlap",
+          "changed": ["elements"],
+          "sources": [
+            {
+              "path": "migrations/022_order.sql",
+              "line": 14
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "effective-predicate",
+      "kind": "seeded",
+      "revisions": {
+        "base": "range-v1",
+        "head": "range-v2c"
+      },
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/023_predicate.sql",
+          "line": 9
+        }
+      ],
+      "expected": [
+        {
+          "code": "exclusion-constraint-changed",
+          "schema": "east",
+          "table": "reservations",
+          "name": "no_overlap",
+          "changed": ["predicate"],
+          "sources": [
+            {
+              "path": "migrations/023_predicate.sql",
+              "line": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "remove-one-schema",
+      "kind": "seeded",
+      "revisions": {
+        "base": "range-v1",
+        "head": "range-v2d"
+      },
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/024_remove.sql",
+          "line": 6
+        }
+      ],
+      "expected": [
+        {
+          "code": "exclusion-constraint-removed",
+          "schema": "west",
+          "table": "reservations",
+          "name": "no_overlap",
+          "sources": [
+            {
+              "path": "migrations/024_remove.sql",
+              "line": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inventory-order",
+      "kind": "clean",
+      "revisions": {
+        "base": "range-v1",
+        "head": "range-v2e"
+      },
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          },
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/025_catalog.sql",
+          "line": 8
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "unchanged-pair",
+      "kind": "clean",
+      "revisions": {
+        "base": "range-v1",
+        "head": "range-v2f"
+      },
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/026_comment.sql",
+          "line": 3
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "absent-predicate",
+      "kind": "inconclusive",
+      "revisions": {
+        "base": "range-v1",
+        "head": "range-v2g"
+      },
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          },
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/027_partial.sql",
+          "line": 12
+        }
+      ],
+      "expected": [
+        {
+          "code": "exclusion-constraint-inconclusive",
+          "side": "after",
+          "reason": "unknown-predicate",
+          "schema": "east",
+          "table": "reservations",
+          "name": "no_overlap",
+          "sources": [
+            {
+              "path": "migrations/027_partial.sql",
+              "line": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blank-predicate",
+      "kind": "inconclusive",
+      "revisions": {
+        "base": "range-partial-v1",
+        "head": "range-v2h"
+      },
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "   "
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "east",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "active:v1"
+          },
+          {
+            "schema": "west",
+            "table": "reservations",
+            "name": "no_overlap",
+            "elements": [
+              {
+                "expressionIdentity": "room_id:v1",
+                "operatorIdentity": "pg_catalog.="
+              },
+              {
+                "expressionIdentity": "during:tsrange:v1",
+                "operatorIdentity": "pg_catalog.&&"
+              }
+            ],
+            "predicateIdentity": "all_rows:v1"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/028_partial.sql",
+          "line": 7
+        }
+      ],
+      "expected": [
+        {
+          "code": "exclusion-constraint-inconclusive",
+          "side": "before",
+          "reason": "unknown-predicate",
+          "schema": "west",
+          "table": "reservations",
+          "name": "no_overlap",
+          "sources": [
+            {
+              "path": "migrations/028_partial.sql",
+              "line": 7
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
