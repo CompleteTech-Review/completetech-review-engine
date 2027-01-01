@@ -1,0 +1,397 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "restic-window-guarantees-v1",
+  "agentId": "recovery-guard",
+  "checkerVersion": "1.0.0",
+  "description": "Synthetic normalized restic keep-within comparisons; no backups or restores are performed.",
+  "cases": [
+    {
+      "id": "same-group-host-and-reference-isolation",
+      "requirements": [
+        {
+          "repository": "repo-amber",
+          "hostId": "host-api",
+          "groupId": "shared",
+          "referencePoint": "daily-snapshot",
+          "minimum": {
+            "value": 30,
+            "unit": "day"
+          }
+        },
+        {
+          "repository": "repo-amber",
+          "hostId": "host-api",
+          "groupId": "shared",
+          "referencePoint": "weekly-snapshot",
+          "minimum": {
+            "value": 30,
+            "unit": "day"
+          }
+        },
+        {
+          "repository": "repo-amber",
+          "hostId": "host-worker",
+          "groupId": "shared",
+          "referencePoint": "daily-snapshot",
+          "minimum": {
+            "value": 30,
+            "unit": "day"
+          }
+        }
+      ],
+      "before": {
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "repository": "repo-amber",
+            "hostId": "host-api",
+            "groupId": "shared",
+            "referencePoint": "daily-snapshot",
+            "groupingStatus": "resolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 40,
+              "unit": "day"
+            },
+            "source": {
+              "file": "hosts/api/restic.yaml",
+              "line": 12
+            }
+          },
+          {
+            "repository": "repo-amber",
+            "hostId": "host-api",
+            "groupId": "shared",
+            "referencePoint": "weekly-snapshot",
+            "groupingStatus": "resolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 40,
+              "unit": "day"
+            },
+            "source": {
+              "file": "hosts/api/restic.yaml",
+              "line": 19
+            }
+          },
+          {
+            "repository": "repo-amber",
+            "hostId": "host-worker",
+            "groupId": "shared",
+            "referencePoint": "daily-snapshot",
+            "groupingStatus": "resolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 20,
+              "unit": "day"
+            },
+            "source": {
+              "file": "hosts/worker/restic.yaml",
+              "line": 8
+            }
+          }
+        ]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "repository": "repo-amber",
+            "hostId": "host-api",
+            "groupId": "shared",
+            "referencePoint": "daily-snapshot",
+            "groupingStatus": "resolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 20,
+              "unit": "day"
+            },
+            "source": {
+              "file": "hosts/api/restic.yaml",
+              "line": 13
+            }
+          },
+          {
+            "repository": "repo-amber",
+            "hostId": "host-api",
+            "groupId": "shared",
+            "referencePoint": "weekly-snapshot",
+            "groupingStatus": "resolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 40,
+              "unit": "day"
+            },
+            "source": {
+              "file": "hosts/api/restic.yaml",
+              "line": 19
+            }
+          },
+          {
+            "repository": "repo-amber",
+            "hostId": "host-worker",
+            "groupId": "shared",
+            "referencePoint": "daily-snapshot",
+            "groupingStatus": "resolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 40,
+              "unit": "day"
+            },
+            "source": {
+              "file": "hosts/worker/restic.yaml",
+              "line": 8
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "kind": "shortened",
+          "repository": "repo-amber",
+          "hostId": "host-api",
+          "groupId": "shared",
+          "referencePoint": "daily-snapshot",
+          "beforeSeconds": "3456000",
+          "afterSeconds": "1728000",
+          "minimumSeconds": "2592000",
+          "sources": [
+            {
+              "file": "hosts/api/restic.yaml",
+              "line": 12
+            },
+            {
+              "file": "hosts/api/restic.yaml",
+              "line": 13
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "complete-inventory-removal",
+      "requirements": [
+        {
+          "repository": "repo-cobalt",
+          "hostId": "host-db",
+          "groupId": "primary",
+          "referencePoint": "latest-snapshot",
+          "minimum": {
+            "value": 7,
+            "unit": "day"
+          }
+        }
+      ],
+      "before": {
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "repository": "repo-cobalt",
+            "hostId": "host-db",
+            "groupId": "primary",
+            "referencePoint": "latest-snapshot",
+            "groupingStatus": "resolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 14,
+              "unit": "day"
+            },
+            "source": {
+              "file": "hosts/db/retention.yaml",
+              "line": 5
+            }
+          }
+        ]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "declarations": []
+      },
+      "expected": [
+        {
+          "kind": "lost",
+          "repository": "repo-cobalt",
+          "hostId": "host-db",
+          "groupId": "primary",
+          "referencePoint": "latest-snapshot",
+          "beforeSeconds": "1209600",
+          "sources": [
+            {
+              "file": "hosts/db/retention.yaml",
+              "line": 5
+            }
+          ],
+          "minimumSeconds": "604800"
+        }
+      ]
+    },
+    {
+      "id": "equivalent-fixed-units-and-minimum-equality",
+      "requirements": [
+        {
+          "repository": "repo-jade",
+          "hostId": "host-web",
+          "groupId": "daily",
+          "referencePoint": "snapshot-head",
+          "minimum": {
+            "value": 30,
+            "unit": "day"
+          }
+        }
+      ],
+      "before": {
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "repository": "repo-jade",
+            "hostId": "host-web",
+            "groupId": "daily",
+            "referencePoint": "snapshot-head",
+            "groupingStatus": "resolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 720,
+              "unit": "hour"
+            },
+            "source": {
+              "file": "web/backup.yaml",
+              "line": 4
+            }
+          }
+        ]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "repository": "repo-jade",
+            "hostId": "host-web",
+            "groupId": "daily",
+            "referencePoint": "snapshot-head",
+            "groupingStatus": "resolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 30,
+              "unit": "day"
+            },
+            "source": {
+              "file": "web/backup.yaml",
+              "line": 4
+            }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "calendar-unresolved-and-count-only-uncertainty",
+      "requirements": [
+        {
+          "repository": "repo-lilac",
+          "hostId": "host-files",
+          "groupId": "monthly",
+          "referencePoint": "snapshot-head",
+          "minimum": {
+            "value": 30,
+            "unit": "day"
+          }
+        },
+        {
+          "repository": "repo-lilac",
+          "hostId": "host-files",
+          "groupId": "unresolved",
+          "referencePoint": "snapshot-head",
+          "minimum": {
+            "value": 30,
+            "unit": "day"
+          }
+        },
+        {
+          "repository": "repo-lilac",
+          "hostId": "host-files",
+          "groupId": "count-only",
+          "referencePoint": "snapshot-head",
+          "minimum": {
+            "value": 30,
+            "unit": "day"
+          }
+        }
+      ],
+      "before": {
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "repository": "repo-lilac",
+            "hostId": "host-files",
+            "groupId": "monthly",
+            "referencePoint": "snapshot-head",
+            "groupingStatus": "resolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 1,
+              "unit": "month"
+            },
+            "source": {
+              "file": "files/policy.yaml",
+              "line": 21
+            }
+          },
+          {
+            "repository": "repo-lilac",
+            "hostId": "host-files",
+            "groupId": "unresolved",
+            "referencePoint": "snapshot-head",
+            "groupingStatus": "unresolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 45,
+              "unit": "day"
+            },
+            "source": {
+              "file": "files/policy.yaml",
+              "line": 28
+            }
+          }
+        ]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "repository": "repo-lilac",
+            "hostId": "host-files",
+            "groupId": "monthly",
+            "referencePoint": "snapshot-head",
+            "groupingStatus": "resolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 20,
+              "unit": "day"
+            },
+            "source": {
+              "file": "files/policy.yaml",
+              "line": 21
+            }
+          },
+          {
+            "repository": "repo-lilac",
+            "hostId": "host-files",
+            "groupId": "unresolved",
+            "referencePoint": "snapshot-head",
+            "groupingStatus": "unresolved",
+            "filterScope": "known",
+            "keepWithin": {
+              "value": 20,
+              "unit": "day"
+            },
+            "source": {
+              "file": "files/policy.yaml",
+              "line": 28
+            }
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
