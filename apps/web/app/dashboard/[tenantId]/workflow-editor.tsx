@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   parseDraft,
   previewDraft,
@@ -8,6 +8,7 @@ import {
   validateDraft,
   type Validation,
 } from './workflow-data';
+import { modelSelections, type ModelSelection } from './model-diagnostics';
 import { remainingLifetime, type Snapshot } from './data';
 
 type Identity = { userId: string; login: string; csrf: string };
@@ -25,29 +26,41 @@ export default function WorkflowEditor({
   onSourceChange: (source: string) => void;
   onInvalid: (state: 'unavailable') => void;
 }) {
-  const [result, setResult] = useState<Validation | null>(null);
+  const [result, setResult] = useState<(Validation & { models: ModelSelection[] }) | null>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
   const [message, setMessage] = useState('');
   const [preview, setPreview] = useState('');
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
-  useEffect(
-    () => () => {
-      generation.current++;
-      controller.current?.abort();
-    },
-    [],
-  );
-  const invalidate = () => {
+  const cancel = useCallback(() => {
     generation.current++;
     controller.current?.abort();
+    controller.current = null;
+  }, []);
+  const clear = useCallback(() => {
     setResult(null);
     setPreview('');
     setMessage('');
     setBusy(false);
-  };
+  }, []);
+  useEffect(() => {
+    clear();
+    return cancel;
+  }, [
+    source,
+    tenantId,
+    identity.userId,
+    identity.login,
+    identity.csrf,
+    identity.snapshot,
+    clear,
+    cancel,
+  ]);
+
   const validate = async () => {
-    invalidate();
+    cancel();
+    clear();
     let draft: unknown;
     try {
       draft = parseDraft(source);
@@ -65,22 +78,28 @@ export default function WorkflowEditor({
     const request = new AbortController();
     controller.current = request;
     setBusy(true);
+    const active = () =>
+      generation.current === current &&
+      !request.signal.aborted &&
+      document.visibilityState === 'visible' &&
+      remainingLifetime(identity.snapshot) > 0;
     try {
       const diagnostics = await validateDraft(tenantId, identity, draft, fetch, request.signal);
-      if (generation.current === current) setResult(diagnostics);
+      if (active()) {
+        setResult({ ...diagnostics, models: modelSelections(source, diagnostics) });
+      }
     } catch (error) {
-      if (
-        generation.current === current &&
-        !request.signal.aborted &&
-        document.visibilityState === 'visible' &&
-        remainingLifetime(identity.snapshot) > 0
-      ) {
+      if (active()) {
         if (error instanceof SessionError) onInvalid('unavailable');
         else setMessage('Validation is unavailable or access has changed.');
       }
     } finally {
       if (generation.current === current) setBusy(false);
     }
+  };
+  const editModel = (pin: ModelSelection) => {
+    editor.current?.focus();
+    editor.current?.setSelectionRange(pin.start, pin.end);
   };
   return (
     <section aria-label="Workflow editor">
@@ -89,19 +108,30 @@ export default function WorkflowEditor({
         Edit a JSON draft and validate it. Validation is diagnostic and does not activate a
         workflow.
       </p>
-      <p>
-        Model availability for your organization cannot be verified yet. Model choices cannot be
-        approved, and this editor cannot activate a workflow.
-      </p>
+      {result ? (
+        <p>Graph checks do not authorize models. This editor cannot activate a workflow.</p>
+      ) : (
+        <p>
+          Model availability for your organization cannot be verified yet. Model choices cannot be
+          approved, and this editor cannot activate a workflow.
+        </p>
+      )}
       <label htmlFor="workflow-draft">Workflow JSON</label>
       <br />
       <textarea
+        ref={editor}
         id="workflow-draft"
+        aria-invalid={
+          result
+            ? !result.graphValid || result.models.some((pin) => pin.reasons.length > 0)
+            : undefined
+        }
         rows={16}
         cols={65}
         value={source}
         onChange={(event) => {
-          invalidate();
+          cancel();
+          clear();
           onSourceChange(event.target.value);
         }}
         aria-describedby="workflow-diagnostics"
@@ -120,7 +150,7 @@ export default function WorkflowEditor({
               {result.graphValid ? 'Graph checks passed.' : 'Graph or document checks failed.'}{' '}
               {result.complete
                 ? 'Checks complete.'
-                : 'Policy checks are incomplete; this draft is not certified.'}
+                : 'Policy checks are incomplete. This draft is not certified.'}
             </p>
             <ul>
               {result.errors.map((issue, index) => (
@@ -136,9 +166,47 @@ export default function WorkflowEditor({
       {preview && (
         <>
           <h3>Draft preview</h3>
+          <div aria-live="polite">
+            {result && result.models.length > 0 && (
+              <>
+                <h4>Model selections</h4>
+                <p>
+                  If the tenant inventory is unavailable, model availability stays unverified. Only
+                  explicit denials appear as blocked.
+                </p>
+                <ul aria-label="Model selections">
+                  {result.models.map((pin) => (
+                    <ModelRow key={pin.index} pin={pin} onEdit={editModel} />
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
           <pre>{preview}</pre>
         </>
       )}
     </section>
+  );
+}
+
+function ModelRow({ pin, onEdit }: { pin: ModelSelection; onEdit: (pin: ModelSelection) => void }) {
+  const reasonId = `model-block-${pin.index}`;
+  return (
+    <li>
+      <strong>{pin.id}</strong> · Provider <code>{pin.provider}</code> · Model{' '}
+      <code>{pin.model}</code> · Revision <code>{pin.modelRevision}</code>
+      {pin.reasons.length ? (
+        <>
+          <p id={reasonId}>
+            <strong>Blocked</strong> {pin.reasons.join(' ')}
+          </p>
+          <button type="button" aria-describedby={reasonId} onClick={() => onEdit(pin)}>
+            Edit model for {pin.id}
+          </button>
+        </>
+      ) : (
+        <p>Unverified</p>
+      )}
+    </li>
   );
 }
