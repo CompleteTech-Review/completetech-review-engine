@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "pipeline-two-head-page-loss-v1",
+  "scope": "Synthetic offline two-head Actions page histories. Evaluates observation coverage under independently complete or truncated page readers; it does not infer workflow deletion.",
+  "repositoryId": 42,
+  "workflowIds": ["retained.yml", "added.yml", "removed.yml", "never-observed.yml"],
+  "heads": {
+    "before": {
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "pages": [
+        {
+          "records": [
+            {
+              "workflowId": "removed.yml",
+              "runId": 101,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "records": [
+            {
+              "workflowId": "retained.yml",
+              "runId": 102,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "failure"
+            },
+            {
+              "workflowId": "removed.yml",
+              "runId": 101,
+              "attempt": 2,
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ]
+    },
+    "after": {
+      "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "pages": [
+        {
+          "records": [
+            {
+              "workflowId": "added.yml",
+              "runId": 203,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "failure"
+            }
+          ]
+        },
+        {
+          "records": [
+            {
+              "workflowId": "retained.yml",
+              "runId": 202,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "workflowId": "added.yml",
+              "runId": 203,
+              "attempt": 2,
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "labels": {
+    "retained": ["retained.yml"],
+    "added": ["added.yml"],
+    "removed": ["removed.yml"],
+    "neverObserved": ["never-observed.yml"]
+  }
+}
