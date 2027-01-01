@@ -1,0 +1,5 @@
+# ARIA tab panel visibility evidence
+
+`inspectAriaTabPanelVisibility` compares a bounded normalized snapshot of explicit tablist, tab, and tabpanel facts. Callers provide document completeness and dynamic-content flags, tree-scope identities, explicit tab selection and controls, effective panel visibility (including ancestor effects), source locations, and versioned WCAG mappings. A definite finding requires a complete non-dynamic single-select list, one selected tab, unique tab and panel IDs in the same tree scope, and known visibility for each controlled panel.
+
+The comparator reports a selected tab whose panel is hidden and an unselected tab whose panel is exposed. Ambiguous controls, unknown visibility, incomplete snapshots, dynamic content, multi-select lists, and missing explicit state do not produce definite observations. It does not inspect a browser, infer visibility or selection, or claim conformance. Evidence is capped at `static_tool` (tier 0); supplied mappings are carried through without assigning criteria.
