@@ -1,0 +1,806 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "gherkin-trace-merge-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic normalized Gherkin scenario merges with independently authored literal defect, clean, and unknown labels. No feature parser, test execution, external evaluation repo, or release floor is included.",
+  "cases": [
+    {
+      "id": "merge-drops-outcome-keeps-all-tags",
+      "classification": "defect",
+      "description": "Two scenarios for distinct requirements merge into one scenario that keeps every tag, but drops the second requirement's separate Then outcome.",
+      "input": {
+        "previous": {
+          "scenarios": [
+            {
+              "id": "prev-loyalty",
+              "path": "features/billing.feature",
+              "featureTitle": "Order billing",
+              "line": 8,
+              "name": "applies loyalty credit",
+              "references": [{ "kind": "issue", "identifier": "north/billing#101" }],
+              "outcomes": [
+                { "id": "then_loyalty_credit_applied", "line": 12 },
+                { "id": "then_order_total_recorded", "line": 13 }
+              ]
+            },
+            {
+              "id": "prev-vat",
+              "path": "features/billing.feature",
+              "featureTitle": "Order billing",
+              "line": 20,
+              "name": "records VAT breakdown",
+              "references": [
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-201" }
+              ],
+              "outcomes": [
+                { "id": "then_vat_breakdown_persisted", "line": 24 },
+                { "id": "then_order_total_recorded", "line": 25 }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "scenarios": [
+            {
+              "id": "head-merged",
+              "path": "features/billing.feature",
+              "featureTitle": "Order billing",
+              "line": 8,
+              "name": "applies loyalty credit and VAT rules",
+              "references": [
+                { "kind": "issue", "identifier": "north/billing#101" },
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-201" }
+              ],
+              "outcomes": [
+                { "id": "then_loyalty_credit_applied", "line": 12 },
+                { "id": "then_order_total_recorded", "line": 13 }
+              ]
+            }
+          ]
+        },
+        "mappings": [
+          {
+            "successorId": "head-merged",
+            "predecessorIds": ["prev-loyalty", "prev-vat"]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "north/billing#101" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-201" }
+        ],
+        "inventoryComplete": true
+      },
+      "expectedFindings": [
+        {
+          "requirement": {
+            "kind": "project_requirement",
+            "identifier": "north/roadmap/REQ-201"
+          },
+          "missingOutcomeId": "then_vat_breakdown_persisted",
+          "formerAssertions": [
+            {
+              "scenarioId": "prev-vat",
+              "path": "features/billing.feature",
+              "featureTitle": "Order billing",
+              "scenarioLine": 20,
+              "scenarioName": "records VAT breakdown",
+              "assertionLine": 24
+            }
+          ],
+          "retainedScenario": {
+            "scenarioId": "head-merged",
+            "path": "features/billing.feature",
+            "featureTitle": "Order billing",
+            "line": 8,
+            "name": "applies loyalty credit and VAT rules"
+          },
+          "successorRetainsRequirementLink": true,
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedUnassessed": []
+    },
+    {
+      "id": "two-features-same-title",
+      "classification": "defect",
+      "description": "Two separate feature files share the exact same feature title, scenario names, and line numbers; only the web checkout merge loses a requirement outcome while the api checkout merge stays clean.",
+      "input": {
+        "previous": {
+          "scenarios": [
+            {
+              "id": "web-prev-discount",
+              "path": "features/web/checkout.feature",
+              "featureTitle": "Checkout",
+              "line": 8,
+              "name": "submits order",
+              "references": [{ "kind": "issue", "identifier": "north/checkout#11" }],
+              "outcomes": [{ "id": "then_discount_shown", "line": 12 }]
+            },
+            {
+              "id": "web-prev-receipt",
+              "path": "features/web/checkout.feature",
+              "featureTitle": "Checkout",
+              "line": 18,
+              "name": "archives receipt",
+              "references": [{ "kind": "issue", "identifier": "north/checkout#12" }],
+              "outcomes": [{ "id": "then_receipt_archived", "line": 22 }]
+            },
+            {
+              "id": "api-prev-discount",
+              "path": "features/api/checkout.feature",
+              "featureTitle": "Checkout",
+              "line": 8,
+              "name": "submits order",
+              "references": [{ "kind": "issue", "identifier": "north/checkout#21" }],
+              "outcomes": [{ "id": "then_discount_shown", "line": 12 }]
+            },
+            {
+              "id": "api-prev-receipt",
+              "path": "features/api/checkout.feature",
+              "featureTitle": "Checkout",
+              "line": 18,
+              "name": "archives receipt",
+              "references": [{ "kind": "issue", "identifier": "north/checkout#22" }],
+              "outcomes": [{ "id": "then_receipt_archived", "line": 22 }]
+            }
+          ]
+        },
+        "head": {
+          "scenarios": [
+            {
+              "id": "web-head-merged",
+              "path": "features/web/checkout.feature",
+              "featureTitle": "Checkout",
+              "line": 8,
+              "name": "submits order",
+              "references": [
+                { "kind": "issue", "identifier": "north/checkout#11" },
+                { "kind": "issue", "identifier": "north/checkout#12" }
+              ],
+              "outcomes": [{ "id": "then_discount_shown", "line": 12 }]
+            },
+            {
+              "id": "api-head-merged",
+              "path": "features/api/checkout.feature",
+              "featureTitle": "Checkout",
+              "line": 8,
+              "name": "submits order",
+              "references": [
+                { "kind": "issue", "identifier": "north/checkout#21" },
+                { "kind": "issue", "identifier": "north/checkout#22" }
+              ],
+              "outcomes": [
+                { "id": "then_discount_shown", "line": 12 },
+                { "id": "then_receipt_archived", "line": 13 }
+              ]
+            }
+          ]
+        },
+        "mappings": [
+          {
+            "successorId": "web-head-merged",
+            "predecessorIds": ["web-prev-discount", "web-prev-receipt"]
+          },
+          {
+            "successorId": "api-head-merged",
+            "predecessorIds": ["api-prev-discount", "api-prev-receipt"]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "north/checkout#11" },
+          { "kind": "issue", "identifier": "north/checkout#12" },
+          { "kind": "issue", "identifier": "north/checkout#21" },
+          { "kind": "issue", "identifier": "north/checkout#22" }
+        ],
+        "inventoryComplete": true
+      },
+      "expectedFindings": [
+        {
+          "requirement": {
+            "kind": "issue",
+            "identifier": "north/checkout#12"
+          },
+          "missingOutcomeId": "then_receipt_archived",
+          "formerAssertions": [
+            {
+              "scenarioId": "web-prev-receipt",
+              "path": "features/web/checkout.feature",
+              "featureTitle": "Checkout",
+              "scenarioLine": 18,
+              "scenarioName": "archives receipt",
+              "assertionLine": 22
+            }
+          ],
+          "retainedScenario": {
+            "scenarioId": "web-head-merged",
+            "path": "features/web/checkout.feature",
+            "featureTitle": "Checkout",
+            "line": 8,
+            "name": "submits order"
+          },
+          "successorRetainsRequirementLink": true,
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedUnassessed": []
+    },
+    {
+      "id": "merge-drops-outcome-and-link",
+      "classification": "defect",
+      "description": "Three predecessors merge into one successor that drops both the requirement tag and separate assertion for the third requirement.",
+      "input": {
+        "previous": {
+          "scenarios": [
+            {
+              "id": "prev-auth",
+              "path": "features/payments.feature",
+              "featureTitle": "Card payments",
+              "line": 7,
+              "name": "authorizes card",
+              "references": [{ "kind": "issue", "identifier": "north/payments#301" }],
+              "outcomes": [{ "id": "then_hold_created", "line": 11 }]
+            },
+            {
+              "id": "prev-capture",
+              "path": "features/payments.feature",
+              "featureTitle": "Card payments",
+              "line": 17,
+              "name": "captures payment",
+              "references": [{ "kind": "issue", "identifier": "north/payments#302" }],
+              "outcomes": [{ "id": "then_ledger_posted", "line": 21 }]
+            },
+            {
+              "id": "prev-fraud",
+              "path": "features/payments.feature",
+              "featureTitle": "Card payments",
+              "line": 27,
+              "name": "emits fraud alert",
+              "references": [
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-305" }
+              ],
+              "outcomes": [{ "id": "then_fraud_alert_dispatched", "line": 31 }]
+            }
+          ]
+        },
+        "head": {
+          "scenarios": [
+            {
+              "id": "head-payment-flow",
+              "path": "features/payments.feature",
+              "featureTitle": "Card payments",
+              "line": 7,
+              "name": "processes full card payment",
+              "references": [
+                { "kind": "issue", "identifier": "north/payments#301" },
+                { "kind": "issue", "identifier": "north/payments#302" }
+              ],
+              "outcomes": [
+                { "id": "then_hold_created", "line": 11 },
+                { "id": "then_ledger_posted", "line": 12 }
+              ]
+            }
+          ]
+        },
+        "mappings": [
+          {
+            "successorId": "head-payment-flow",
+            "predecessorIds": ["prev-auth", "prev-capture", "prev-fraud"]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "north/payments#301" },
+          { "kind": "issue", "identifier": "north/payments#302" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-305" }
+        ],
+        "inventoryComplete": true
+      },
+      "expectedFindings": [
+        {
+          "requirement": {
+            "kind": "project_requirement",
+            "identifier": "north/roadmap/REQ-305"
+          },
+          "missingOutcomeId": "then_fraud_alert_dispatched",
+          "formerAssertions": [
+            {
+              "scenarioId": "prev-fraud",
+              "path": "features/payments.feature",
+              "featureTitle": "Card payments",
+              "scenarioLine": 27,
+              "scenarioName": "emits fraud alert",
+              "assertionLine": 31
+            }
+          ],
+          "retainedScenario": {
+            "scenarioId": "head-payment-flow",
+            "path": "features/payments.feature",
+            "featureTitle": "Card payments",
+            "line": 7,
+            "name": "processes full card payment"
+          },
+          "successorRetainsRequirementLink": false,
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedUnassessed": []
+    },
+    {
+      "id": "outcome-retained-through-other-mapped-scenario",
+      "classification": "clean",
+      "description": "An outcome dropped from the merged scenario is still covered for the same linked requirement in another explicitly mapped scenario.",
+      "input": {
+        "previous": {
+          "scenarios": [
+            {
+              "id": "prev-charge",
+              "path": "features/settlement.feature",
+              "featureTitle": "Settlement",
+              "line": 6,
+              "name": "charges customer",
+              "references": [{ "kind": "issue", "identifier": "north/billing#401" }],
+              "outcomes": [{ "id": "then_charge_settled", "line": 10 }]
+            },
+            {
+              "id": "prev-audit",
+              "path": "features/settlement.feature",
+              "featureTitle": "Settlement",
+              "line": 16,
+              "name": "records settlement audit",
+              "references": [
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-402" }
+              ],
+              "outcomes": [
+                { "id": "then_charge_settled", "line": 20 },
+                { "id": "then_audit_entry_written", "line": 21 }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "scenarios": [
+            {
+              "id": "head-merged-charge",
+              "path": "features/settlement.feature",
+              "featureTitle": "Settlement",
+              "line": 6,
+              "name": "charges and settles customer",
+              "references": [
+                { "kind": "issue", "identifier": "north/billing#401" },
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-402" }
+              ],
+              "outcomes": [{ "id": "then_charge_settled", "line": 10 }]
+            },
+            {
+              "id": "head-dedicated-audit",
+              "path": "features/settlement.feature",
+              "featureTitle": "Settlement",
+              "line": 24,
+              "name": "writes audit trail for settlement",
+              "references": [
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-402" }
+              ],
+              "outcomes": [{ "id": "then_audit_entry_written", "line": 28 }]
+            }
+          ]
+        },
+        "mappings": [
+          {
+            "successorId": "head-merged-charge",
+            "predecessorIds": ["prev-charge", "prev-audit"]
+          },
+          {
+            "successorId": "head-dedicated-audit",
+            "predecessorIds": ["prev-audit"]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "north/billing#401" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-402" }
+        ],
+        "inventoryComplete": true
+      },
+      "expectedFindings": [],
+      "expectedUnassessed": []
+    },
+    {
+      "id": "harmless-deduplication",
+      "classification": "clean",
+      "description": "Two merged scenarios share a common Then assertion that is deduplicated to one occurrence while every requirement retains its full outcome set.",
+      "input": {
+        "previous": {
+          "scenarios": [
+            {
+              "id": "prev-email",
+              "path": "features/notifications.feature",
+              "featureTitle": "Notifications",
+              "line": 5,
+              "name": "emails receipt",
+              "references": [{ "kind": "issue", "identifier": "north/billing#501" }],
+              "outcomes": [
+                { "id": "then_receipt_emailed", "line": 9 },
+                { "id": "then_delivery_logged", "line": 10 }
+              ]
+            },
+            {
+              "id": "prev-sms",
+              "path": "features/notifications.feature",
+              "featureTitle": "Notifications",
+              "line": 15,
+              "name": "texts receipt",
+              "references": [
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-502" }
+              ],
+              "outcomes": [
+                { "id": "then_receipt_texted", "line": 19 },
+                { "id": "then_delivery_logged", "line": 20 }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "scenarios": [
+            {
+              "id": "head-notify",
+              "path": "features/notifications.feature",
+              "featureTitle": "Notifications",
+              "line": 5,
+              "name": "delivers multi-channel receipt",
+              "references": [
+                { "kind": "issue", "identifier": "north/billing#501" },
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-502" }
+              ],
+              "outcomes": [
+                { "id": "then_receipt_emailed", "line": 9 },
+                { "id": "then_receipt_texted", "line": 10 },
+                { "id": "then_delivery_logged", "line": 11 }
+              ]
+            }
+          ]
+        },
+        "mappings": [
+          {
+            "successorId": "head-notify",
+            "predecessorIds": ["prev-email", "prev-sms"]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "north/billing#501" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-502" }
+        ],
+        "inventoryComplete": true
+      },
+      "expectedFindings": [],
+      "expectedUnassessed": []
+    },
+    {
+      "id": "ambiguous-authorized-link",
+      "classification": "unknown",
+      "description": "A merged requirement link matches two competing authorized targets, so it stays unassessed rather than producing a defect finding.",
+      "input": {
+        "previous": {
+          "scenarios": [
+            {
+              "id": "prev-clean",
+              "path": "features/refunds.feature",
+              "featureTitle": "Refunds",
+              "line": 5,
+              "name": "refunds balance",
+              "references": [{ "kind": "issue", "identifier": "north/billing#601" }],
+              "outcomes": [{ "id": "then_balance_refunded", "line": 9 }]
+            },
+            {
+              "id": "prev-ambig",
+              "path": "features/refunds.feature",
+              "featureTitle": "Refunds",
+              "line": 14,
+              "name": "notifies dispute team",
+              "references": [{ "kind": "issue", "identifier": "north/billing#602" }],
+              "outcomes": [{ "id": "then_dispute_notified", "line": 18 }]
+            }
+          ]
+        },
+        "head": {
+          "scenarios": [
+            {
+              "id": "head-refund",
+              "path": "features/refunds.feature",
+              "featureTitle": "Refunds",
+              "line": 5,
+              "name": "processes refund",
+              "references": [
+                { "kind": "issue", "identifier": "north/billing#601" },
+                { "kind": "issue", "identifier": "north/billing#602" }
+              ],
+              "outcomes": [{ "id": "then_balance_refunded", "line": 9 }]
+            }
+          ]
+        },
+        "mappings": [
+          {
+            "successorId": "head-refund",
+            "predecessorIds": ["prev-clean", "prev-ambig"]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "north/billing#601" },
+          { "kind": "issue", "identifier": "north/billing#602", "source": "issue-body" },
+          { "kind": "issue", "identifier": "north/billing#602", "source": "projects" }
+        ],
+        "inventoryComplete": true
+      },
+      "expectedFindings": [],
+      "expectedUnassessed": [
+        {
+          "stage": "head",
+          "reason": "ambiguous_link",
+          "scenario": {
+            "scenarioId": "head-refund",
+            "path": "features/refunds.feature",
+            "featureTitle": "Refunds",
+            "line": 5,
+            "name": "processes refund"
+          },
+          "requirement": {
+            "kind": "issue",
+            "identifier": "north/billing#602"
+          },
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "stage": "previous",
+          "reason": "ambiguous_link",
+          "scenario": {
+            "scenarioId": "prev-ambig",
+            "path": "features/refunds.feature",
+            "featureTitle": "Refunds",
+            "line": 14,
+            "name": "notifies dispute team"
+          },
+          "requirement": {
+            "kind": "issue",
+            "identifier": "north/billing#602"
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "partial-step-inventory-successor",
+      "classification": "unknown",
+      "description": "A merged successor with a partial step inventory stays unassessed instead of reporting an uncertain missing outcome.",
+      "input": {
+        "previous": {
+          "scenarios": [
+            {
+              "id": "prev-a",
+              "path": "features/shipping.feature",
+              "featureTitle": "Shipping",
+              "line": 6,
+              "name": "creates label",
+              "references": [{ "kind": "issue", "identifier": "north/shipping#701" }],
+              "outcomes": [{ "id": "then_label_created", "line": 10 }]
+            },
+            {
+              "id": "prev-b",
+              "path": "features/shipping.feature",
+              "featureTitle": "Shipping",
+              "line": 15,
+              "name": "schedules pickup",
+              "references": [
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-702" }
+              ],
+              "outcomes": [{ "id": "then_pickup_scheduled", "line": 19 }]
+            }
+          ]
+        },
+        "head": {
+          "scenarios": [
+            {
+              "id": "head-merged-shipping",
+              "path": "features/shipping.feature",
+              "featureTitle": "Shipping",
+              "line": 6,
+              "name": "ships order",
+              "references": [
+                { "kind": "issue", "identifier": "north/shipping#701" },
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-702" }
+              ],
+              "outcomes": [{ "id": "then_label_created", "line": 10 }],
+              "stepInventoryComplete": false
+            }
+          ]
+        },
+        "mappings": [
+          {
+            "successorId": "head-merged-shipping",
+            "predecessorIds": ["prev-a", "prev-b"]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "north/shipping#701" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-702" }
+        ],
+        "inventoryComplete": true
+      },
+      "expectedFindings": [],
+      "expectedUnassessed": [
+        {
+          "stage": "head",
+          "reason": "partial_step_inventory",
+          "scenario": {
+            "scenarioId": "head-merged-shipping",
+            "path": "features/shipping.feature",
+            "featureTitle": "Shipping",
+            "line": 6,
+            "name": "ships order"
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "partial-step-inventory-predecessor",
+      "classification": "unknown",
+      "description": "A predecessor with a partial step inventory stays unassessed without emitting findings for its linked requirement.",
+      "input": {
+        "previous": {
+          "scenarios": [
+            {
+              "id": "prev-complete",
+              "path": "features/returns.feature",
+              "featureTitle": "Returns",
+              "line": 5,
+              "name": "restocks item",
+              "references": [{ "kind": "issue", "identifier": "north/returns#801" }],
+              "outcomes": [{ "id": "then_inventory_restocked", "line": 9 }]
+            },
+            {
+              "id": "prev-partial",
+              "path": "features/returns.feature",
+              "featureTitle": "Returns",
+              "line": 15,
+              "name": "notifies warehouse",
+              "references": [
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-802" }
+              ],
+              "outcomes": [{ "id": "then_warehouse_notified", "line": 19 }],
+              "stepInventoryComplete": false
+            }
+          ]
+        },
+        "head": {
+          "scenarios": [
+            {
+              "id": "head-return",
+              "path": "features/returns.feature",
+              "featureTitle": "Returns",
+              "line": 5,
+              "name": "processes return",
+              "references": [
+                { "kind": "issue", "identifier": "north/returns#801" },
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-802" }
+              ],
+              "outcomes": [{ "id": "then_inventory_restocked", "line": 9 }]
+            }
+          ]
+        },
+        "mappings": [
+          {
+            "successorId": "head-return",
+            "predecessorIds": ["prev-complete", "prev-partial"]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "north/returns#801" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-802" }
+        ],
+        "inventoryComplete": true
+      },
+      "expectedFindings": [],
+      "expectedUnassessed": [
+        {
+          "stage": "previous",
+          "reason": "partial_step_inventory",
+          "scenario": {
+            "scenarioId": "prev-partial",
+            "path": "features/returns.feature",
+            "featureTitle": "Returns",
+            "line": 15,
+            "name": "notifies warehouse"
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-target-inventory-unknown-link",
+      "classification": "unknown",
+      "description": "When the authorized target inventory is incomplete, an unmatched requirement reference stays unassessed rather than being treated as authorized or missing.",
+      "input": {
+        "previous": {
+          "scenarios": [
+            {
+              "id": "prev-known",
+              "path": "features/retention.feature",
+              "featureTitle": "Retention",
+              "line": 5,
+              "name": "archives account",
+              "references": [{ "kind": "issue", "identifier": "north/retention#901" }],
+              "outcomes": [{ "id": "then_account_archived", "line": 9 }]
+            },
+            {
+              "id": "prev-unknown",
+              "path": "features/retention.feature",
+              "featureTitle": "Retention",
+              "line": 14,
+              "name": "purges tokens",
+              "references": [
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-902" }
+              ],
+              "outcomes": [{ "id": "then_tokens_purged", "line": 18 }]
+            }
+          ]
+        },
+        "head": {
+          "scenarios": [
+            {
+              "id": "head-retention",
+              "path": "features/retention.feature",
+              "featureTitle": "Retention",
+              "line": 5,
+              "name": "closes account",
+              "references": [
+                { "kind": "issue", "identifier": "north/retention#901" },
+                { "kind": "project_requirement", "identifier": "north/roadmap/REQ-902" }
+              ],
+              "outcomes": [{ "id": "then_account_archived", "line": 9 }]
+            }
+          ]
+        },
+        "mappings": [
+          {
+            "successorId": "head-retention",
+            "predecessorIds": ["prev-known", "prev-unknown"]
+          }
+        ],
+        "linkedTargets": [{ "kind": "issue", "identifier": "north/retention#901" }],
+        "inventoryComplete": false
+      },
+      "expectedFindings": [],
+      "expectedUnassessed": [
+        {
+          "stage": "head",
+          "reason": "incomplete_inventory",
+          "scenario": {
+            "scenarioId": "head-retention",
+            "path": "features/retention.feature",
+            "featureTitle": "Retention",
+            "line": 5,
+            "name": "closes account"
+          },
+          "requirement": {
+            "kind": "project_requirement",
+            "identifier": "north/roadmap/REQ-902"
+          },
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "stage": "previous",
+          "reason": "incomplete_inventory",
+          "scenario": {
+            "scenarioId": "prev-unknown",
+            "path": "features/retention.feature",
+            "featureTitle": "Retention",
+            "line": 14,
+            "name": "purges tokens"
+          },
+          "requirement": {
+            "kind": "project_requirement",
+            "identifier": "north/roadmap/REQ-902"
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
