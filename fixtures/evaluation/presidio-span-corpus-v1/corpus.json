@@ -1,0 +1,393 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "presidio-span-corpus-v1",
+  "summaryVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "duplicate-nested-overlapping-multi-entity",
+      "description": "Duplicate, nested and overlapping half-open spans across multiple inert entity labels with ignored synthetic text properties.",
+      "evaluationKind": "determinate",
+      "input": {
+        "authorizedOutputIds": ["syn-output-01"],
+        "outputId": "syn-output-01",
+        "reviewedRevision": "rev-101",
+        "analysisRevision": "rev-101",
+        "coordinateSystem": "utf16_code_unit",
+        "characterLength": 24,
+        "explanation": "SYNTHETIC_IGNORED_TOP_EXPLANATION_01",
+        "analysis": {
+          "state": "completed",
+          "matchedText": "SYNTHETIC_IGNORED_MATCHED_TEXT_01",
+          "spans": [
+            {
+              "entity": "SYN_ENTITY_B",
+              "start": 2,
+              "end": 8,
+              "text": "SYNTHETIC_IGNORED_SPAN_TEXT_01"
+            },
+            {
+              "entity": "SYN_ENTITY_B",
+              "start": 2,
+              "end": 8,
+              "text": "SYNTHETIC_IGNORED_SPAN_TEXT_02"
+            },
+            {
+              "entity": "SYN_ENTITY_B",
+              "start": 3,
+              "end": 6,
+              "explanation": "SYNTHETIC_IGNORED_NESTED_EXPLANATION_01"
+            },
+            {
+              "entity": "SYN_ENTITY_B",
+              "start": 5,
+              "end": 11
+            },
+            {
+              "entity": "SYN_ENTITY_A",
+              "start": 2,
+              "end": 8
+            },
+            {
+              "entity": "SYN_ENTITY_A",
+              "start": 12,
+              "end": 16
+            },
+            {
+              "entity": "SYN_ENTITY_C",
+              "start": 20,
+              "end": 24
+            }
+          ]
+        }
+      },
+      "forbiddenSubstrings": [
+        "SYNTHETIC_IGNORED_TOP_EXPLANATION_01",
+        "SYNTHETIC_IGNORED_MATCHED_TEXT_01",
+        "SYNTHETIC_IGNORED_SPAN_TEXT_01",
+        "SYNTHETIC_IGNORED_SPAN_TEXT_02",
+        "SYNTHETIC_IGNORED_NESTED_EXPLANATION_01"
+      ],
+      "expected": {
+        "summaryVersion": "1.0.0",
+        "outputId": "syn-output-01",
+        "reviewedRevision": "rev-101",
+        "coordinateSystem": "utf16_code_unit",
+        "characterLength": 24,
+        "analysisState": "completed",
+        "entityCounts": [
+          { "entity": "SYN_ENTITY_A", "count": 2 },
+          { "entity": "SYN_ENTITY_B", "count": 3 },
+          { "entity": "SYN_ENTITY_C", "count": 1 }
+        ],
+        "evidenceLevel": "model_inferred",
+        "evidence": { "source": "model", "tier": 0 }
+      }
+    },
+    {
+      "id": "clean-completed-analysis",
+      "description": "Explicitly completed analysis with zero spans, distinct from missing or incomplete analysis.",
+      "evaluationKind": "determinate",
+      "input": {
+        "authorizedOutputIds": ["syn-output-02"],
+        "outputId": "syn-output-02",
+        "reviewedRevision": "rev-102",
+        "analysisRevision": "rev-102",
+        "coordinateSystem": "utf16_code_unit",
+        "characterLength": 16,
+        "analysis": {
+          "state": "completed",
+          "spans": []
+        }
+      },
+      "forbiddenSubstrings": [],
+      "expected": {
+        "summaryVersion": "1.0.0",
+        "outputId": "syn-output-02",
+        "reviewedRevision": "rev-102",
+        "coordinateSystem": "utf16_code_unit",
+        "characterLength": 16,
+        "analysisState": "completed",
+        "entityCounts": [],
+        "evidenceLevel": "model_inferred",
+        "evidence": { "source": "model", "tier": 0 }
+      }
+    },
+    {
+      "id": "boundary-utf16-code-unit",
+      "description": "Start, end and full-length boundary spans in utf16_code_unit coordinates.",
+      "evaluationKind": "determinate",
+      "input": {
+        "authorizedOutputIds": ["syn-output-03"],
+        "outputId": "syn-output-03",
+        "reviewedRevision": "rev-103",
+        "analysisRevision": "rev-103",
+        "coordinateSystem": "utf16_code_unit",
+        "characterLength": 12,
+        "analysis": {
+          "state": "completed",
+          "spans": [
+            { "entity": "SYN_BOUNDARY_A", "start": 0, "end": 1 },
+            { "entity": "SYN_BOUNDARY_A", "start": 11, "end": 12 },
+            { "entity": "SYN_BOUNDARY_B", "start": 0, "end": 12 }
+          ]
+        }
+      },
+      "forbiddenSubstrings": [],
+      "expected": {
+        "summaryVersion": "1.0.0",
+        "outputId": "syn-output-03",
+        "reviewedRevision": "rev-103",
+        "coordinateSystem": "utf16_code_unit",
+        "characterLength": 12,
+        "analysisState": "completed",
+        "entityCounts": [
+          { "entity": "SYN_BOUNDARY_A", "count": 2 },
+          { "entity": "SYN_BOUNDARY_B", "count": 1 }
+        ],
+        "evidenceLevel": "model_inferred",
+        "evidence": { "source": "model", "tier": 0 }
+      }
+    },
+    {
+      "id": "boundary-unicode-code-point",
+      "description": "Start, end and full-length boundary spans in unicode_code_point coordinates.",
+      "evaluationKind": "determinate",
+      "input": {
+        "authorizedOutputIds": ["syn-output-04"],
+        "outputId": "syn-output-04",
+        "reviewedRevision": "rev-104",
+        "analysisRevision": "rev-104",
+        "coordinateSystem": "unicode_code_point",
+        "characterLength": 8,
+        "analysis": {
+          "state": "completed",
+          "spans": [
+            { "entity": "SYN_CP_START", "start": 0, "end": 1 },
+            { "entity": "SYN_CP_END", "start": 7, "end": 8 },
+            { "entity": "SYN_CP_FULL", "start": 0, "end": 8 }
+          ]
+        }
+      },
+      "forbiddenSubstrings": [],
+      "expected": {
+        "summaryVersion": "1.0.0",
+        "outputId": "syn-output-04",
+        "reviewedRevision": "rev-104",
+        "coordinateSystem": "unicode_code_point",
+        "characterLength": 8,
+        "analysisState": "completed",
+        "entityCounts": [
+          { "entity": "SYN_CP_END", "count": 1 },
+          { "entity": "SYN_CP_FULL", "count": 1 },
+          { "entity": "SYN_CP_START", "count": 1 }
+        ],
+        "evidenceLevel": "model_inferred",
+        "evidence": { "source": "model", "tier": 0 }
+      }
+    },
+    {
+      "id": "boundary-utf8-byte",
+      "description": "Start, end and full-length boundary spans in utf8_byte coordinates.",
+      "evaluationKind": "determinate",
+      "input": {
+        "authorizedOutputIds": ["syn-output-05"],
+        "outputId": "syn-output-05",
+        "reviewedRevision": "rev-105",
+        "analysisRevision": "rev-105",
+        "coordinateSystem": "utf8_byte",
+        "characterLength": 18,
+        "analysis": {
+          "state": "completed",
+          "spans": [
+            { "entity": "SYN_BYTE_EDGE", "start": 0, "end": 4 },
+            { "entity": "SYN_BYTE_EDGE", "start": 14, "end": 18 },
+            { "entity": "SYN_BYTE_FULL", "start": 0, "end": 18 }
+          ]
+        }
+      },
+      "forbiddenSubstrings": [],
+      "expected": {
+        "summaryVersion": "1.0.0",
+        "outputId": "syn-output-05",
+        "reviewedRevision": "rev-105",
+        "coordinateSystem": "utf8_byte",
+        "characterLength": 18,
+        "analysisState": "completed",
+        "entityCounts": [
+          { "entity": "SYN_BYTE_EDGE", "count": 2 },
+          { "entity": "SYN_BYTE_FULL", "count": 1 }
+        ],
+        "evidenceLevel": "model_inferred",
+        "evidence": { "source": "model", "tier": 0 }
+      }
+    },
+    {
+      "id": "absent-analysis",
+      "description": "Omitted analysis is treated as missing and reported separately from determinate precision/recall.",
+      "evaluationKind": "unknown",
+      "input": {
+        "authorizedOutputIds": ["syn-output-06"],
+        "outputId": "syn-output-06",
+        "reviewedRevision": "rev-106",
+        "analysisRevision": "rev-106",
+        "coordinateSystem": "utf16_code_unit",
+        "characterLength": 10
+      },
+      "forbiddenSubstrings": [],
+      "expected": {
+        "summaryVersion": "1.0.0",
+        "outputId": "syn-output-06",
+        "reviewedRevision": "rev-106",
+        "coordinateSystem": "utf16_code_unit",
+        "characterLength": 10,
+        "analysisState": "missing",
+        "entityCounts": [],
+        "evidenceLevel": "model_inferred",
+        "evidence": { "source": "model", "tier": 0 }
+      }
+    },
+    {
+      "id": "incomplete-analysis",
+      "description": "Incomplete analysis preserves partial counts and is reported separately from determinate precision/recall.",
+      "evaluationKind": "unknown",
+      "input": {
+        "authorizedOutputIds": ["syn-output-07"],
+        "outputId": "syn-output-07",
+        "reviewedRevision": "rev-107",
+        "analysisRevision": "rev-107",
+        "coordinateSystem": "unicode_code_point",
+        "characterLength": 10,
+        "analysis": {
+          "state": "incomplete",
+          "spans": [{ "entity": "SYN_PARTIAL_A", "start": 0, "end": 2 }]
+        }
+      },
+      "forbiddenSubstrings": [],
+      "expected": {
+        "summaryVersion": "1.0.0",
+        "outputId": "syn-output-07",
+        "reviewedRevision": "rev-107",
+        "coordinateSystem": "unicode_code_point",
+        "characterLength": 10,
+        "analysisState": "incomplete",
+        "entityCounts": [{ "entity": "SYN_PARTIAL_A", "count": 1 }],
+        "evidenceLevel": "model_inferred",
+        "evidence": { "source": "model", "tier": 0 }
+      }
+    },
+    {
+      "id": "rejected-stale-revision",
+      "description": "Analysis revision older than reviewed revision is rejected.",
+      "evaluationKind": "rejected",
+      "input": {
+        "authorizedOutputIds": ["syn-output-08"],
+        "outputId": "syn-output-08",
+        "reviewedRevision": "rev-202",
+        "analysisRevision": "rev-201",
+        "coordinateSystem": "utf16_code_unit",
+        "characterLength": 10,
+        "analysis": {
+          "state": "completed",
+          "spans": []
+        }
+      },
+      "forbiddenSubstrings": ["rev-201", "rev-202"],
+      "expectedError": "invalid normalized input"
+    },
+    {
+      "id": "rejected-mismatched-output-id",
+      "description": "Output ID missing from authorizedOutputIds is rejected.",
+      "evaluationKind": "rejected",
+      "input": {
+        "authorizedOutputIds": ["syn-output-authorized"],
+        "outputId": "syn-output-unauthorized",
+        "reviewedRevision": "rev-109",
+        "analysisRevision": "rev-109",
+        "coordinateSystem": "utf8_byte",
+        "characterLength": 10,
+        "analysis": {
+          "state": "completed",
+          "spans": []
+        }
+      },
+      "forbiddenSubstrings": ["syn-output-unauthorized"],
+      "expectedError": "invalid normalized input"
+    },
+    {
+      "id": "rejected-invalid-offset-negative-start",
+      "description": "Negative start offset is rejected.",
+      "evaluationKind": "rejected",
+      "input": {
+        "authorizedOutputIds": ["syn-output-10"],
+        "outputId": "syn-output-10",
+        "reviewedRevision": "rev-110",
+        "analysisRevision": "rev-110",
+        "coordinateSystem": "utf16_code_unit",
+        "characterLength": 10,
+        "analysis": {
+          "state": "completed",
+          "spans": [{ "entity": "SYN_BAD_NEG", "start": -1, "end": 2 }]
+        }
+      },
+      "forbiddenSubstrings": ["SYN_BAD_NEG"],
+      "expectedError": "invalid normalized input"
+    },
+    {
+      "id": "rejected-invalid-offset-zero-width",
+      "description": "Zero-width half-open offset span is rejected.",
+      "evaluationKind": "rejected",
+      "input": {
+        "authorizedOutputIds": ["syn-output-11"],
+        "outputId": "syn-output-11",
+        "reviewedRevision": "rev-111",
+        "analysisRevision": "rev-111",
+        "coordinateSystem": "unicode_code_point",
+        "characterLength": 10,
+        "analysis": {
+          "state": "completed",
+          "spans": [{ "entity": "SYN_BAD_ZERO", "start": 3, "end": 3 }]
+        }
+      },
+      "forbiddenSubstrings": ["SYN_BAD_ZERO"],
+      "expectedError": "invalid normalized input"
+    },
+    {
+      "id": "rejected-invalid-offset-reversed",
+      "description": "Span where end precedes start is rejected.",
+      "evaluationKind": "rejected",
+      "input": {
+        "authorizedOutputIds": ["syn-output-12"],
+        "outputId": "syn-output-12",
+        "reviewedRevision": "rev-112",
+        "analysisRevision": "rev-112",
+        "coordinateSystem": "utf8_byte",
+        "characterLength": 10,
+        "analysis": {
+          "state": "completed",
+          "spans": [{ "entity": "SYN_BAD_REV", "start": 6, "end": 4 }]
+        }
+      },
+      "forbiddenSubstrings": ["SYN_BAD_REV"],
+      "expectedError": "invalid normalized input"
+    },
+    {
+      "id": "rejected-invalid-offset-beyond-length",
+      "description": "Span end exceeding characterLength is rejected.",
+      "evaluationKind": "rejected",
+      "input": {
+        "authorizedOutputIds": ["syn-output-13"],
+        "outputId": "syn-output-13",
+        "reviewedRevision": "rev-113",
+        "analysisRevision": "rev-113",
+        "coordinateSystem": "utf16_code_unit",
+        "characterLength": 10,
+        "analysis": {
+          "state": "completed",
+          "spans": [{ "entity": "SYN_BAD_LEN", "start": 8, "end": 11 }]
+        }
+      },
+      "forbiddenSubstrings": ["SYN_BAD_LEN"],
+      "expectedError": "invalid normalized input"
+    }
+  ]
+}
