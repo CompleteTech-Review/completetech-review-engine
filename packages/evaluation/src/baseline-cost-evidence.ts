@@ -4,6 +4,7 @@ import {
   type CostPerPullRequestPresetSummary,
 } from '@ctr/core';
 import { evaluationDocumentDigest, type EvaluationReceipt } from '@ctr/db';
+import { isProxy } from 'node:util/types';
 import {
   groupedReceiptReport,
   type GroupedReceiptInput,
@@ -68,6 +69,8 @@ const groupIdentity = (corpusDigest: string, configuration: GroupedReceiptInput[
 
 /** Validate each row before JSON conversion can normalize it. */
 function snapshotRows<T>(rows: readonly T[]): T[] {
+  if (!Array.isArray(rows) || isProxy(rows) || rows.length > 10_000)
+    throw new Error('Invalid baseline cost evidence rows');
   const ownKeys = Reflect.ownKeys(rows);
   const keys = Object.keys(rows);
   if (
@@ -86,6 +89,26 @@ function snapshotRows<T>(rows: readonly T[]): T[] {
   });
 }
 
+function capturedInputRows(input: BaselineCostEvidenceInput): {
+  evaluations: GroupedReceiptInput[];
+  mappings: EvaluationCasePullRequestMapping[];
+  observations: EvaluationCaseCostObservation[];
+} {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || isProxy(input))
+    throw new Error('Invalid baseline cost evidence input');
+  const read = (key: keyof BaselineCostEvidenceInput): readonly unknown[] => {
+    const descriptor = Object.getOwnPropertyDescriptor(input, key);
+    if (!descriptor?.enumerable || !('value' in descriptor) || !Array.isArray(descriptor.value))
+      throw new Error('Invalid baseline cost evidence input');
+    return descriptor.value;
+  };
+  return {
+    evaluations: snapshotRows(read('evaluations')) as GroupedReceiptInput[],
+    mappings: snapshotRows(read('mappings')) as EvaluationCasePullRequestMapping[],
+    observations: snapshotRows(read('observations')) as EvaluationCaseCostObservation[],
+  };
+}
+
 /**
  * Add cost evidence to the offline grouped receipt report. Both the mapping and
  * cost observations are caller-trusted, same-tenant inputs; this function does
@@ -94,21 +117,16 @@ function snapshotRows<T>(rows: readonly T[]): T[] {
 export function baselineCostEvidenceReport(
   input: BaselineCostEvidenceInput,
 ): BaselineCostEvidenceReport {
-  if (
-    !input ||
-    !Array.isArray(input.evaluations) ||
-    !Array.isArray(input.mappings) ||
-    !Array.isArray(input.observations)
-  )
-    throw new Error('Invalid baseline cost evidence input');
+  const {
+    evaluations,
+    mappings: mappingSnapshot,
+    observations: observationSnapshot,
+  } = capturedInputRows(input);
 
-  const mappingSnapshot = snapshotRows(input.mappings);
-  const observationSnapshot = snapshotRows(input.observations);
-
-  const precision = groupedReceiptReport(input.evaluations);
+  const precision = groupedReceiptReport(evaluations);
   const runs = new Map<string, EvaluationReceipt>();
   const configurations = new Map<string, GroupedReceiptInput['configuration']>();
-  for (const { receipt, configuration } of input.evaluations) {
+  for (const { receipt, configuration } of evaluations) {
     if (runs.has(receipt.runId)) continue;
     runs.set(receipt.runId, receipt);
     configurations.set(receipt.runId, configuration);
