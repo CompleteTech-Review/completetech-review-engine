@@ -165,6 +165,25 @@ function unscored(
   };
 }
 
+function matchesReceiptBinding(
+  receipt: EvaluationReceipt,
+  expectedRunId: string,
+  corpusDigest: string,
+  configurationDigest: string,
+): boolean {
+  if (
+    receipt.runId !== expectedRunId ||
+    receipt.corpusDigest !== corpusDigest ||
+    receipt.configurationDigest !== configurationDigest
+  )
+    return false;
+  try {
+    return evaluationDocumentDigest(receipt.configuration) === configurationDigest;
+  } catch {
+    return false;
+  }
+}
+
 /** Fixed local-reference execution; corpus data cannot choose a model, tenant or executable. */
 export async function runEvaluation(
   input: EvaluationRunRequest,
@@ -287,9 +306,14 @@ export async function runEvaluation(
         finalizeSignal,
       );
     }
-    // The label is bound to this invocation's fixed configuration, including on replay.
-    // A digest by itself is never used to infer a preset.
-    if (receipt.configurationDigest !== configurationDigest)
+    // Both first completion and replay must bind the receipt to this invocation's
+    // requested run, corpus, configuration and baseline association before reporting
+    // a preset label or requesting a baseline comparison.
+    const expectedBaselineRunId = request.baselineRunId ?? null;
+    if (
+      !matchesReceiptBinding(receipt, request.runId, corpusDigest, configurationDigest) ||
+      receipt.baselineRunId !== expectedBaselineRunId
+    )
       throw new EvaluationRuntimeError('conflict');
     const presetReport: EvaluationReport['presetReport'] = {
       version: 1,
@@ -316,6 +340,11 @@ export async function runEvaluation(
     );
     if (stopped && receipt.outcome.status === 'completed')
       throw new EvaluationRuntimeError(stopped);
+    if (
+      original.runId === request.runId ||
+      !matchesReceiptBinding(original, request.baselineRunId, corpusDigest, configurationDigest)
+    )
+      throw new EvaluationRuntimeError('invalid_baseline');
     const comparison = comparePrecision(receipt, original);
     return { receipt, presetReport, baseline: { ...comparison, runId: original.runId } };
   } catch (error) {
