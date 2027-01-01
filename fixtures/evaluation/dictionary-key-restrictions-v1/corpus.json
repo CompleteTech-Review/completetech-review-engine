@@ -1,0 +1,277 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "remove-all-score-restrictions",
+      "before": {
+        "type": "object",
+        "properties": {
+          "analysis": {
+            "type": "object",
+            "properties": {
+              "scores": {
+                "type": "object",
+                "additionalProperties": { "type": "number" },
+                "propertyNames": { "enum": ["risk", "impact"], "minLength": 4, "maxLength": 6 }
+              }
+            }
+          },
+          "analysis.scores": {
+            "type": "object",
+            "additionalProperties": { "type": "number" },
+            "propertyNames": { "enum": ["risk", "impact"], "minLength": 4, "maxLength": 6 }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "analysis": {
+            "type": "object",
+            "properties": {
+              "scores": {
+                "type": "object",
+                "additionalProperties": { "type": "number" }
+              }
+            }
+          },
+          "analysis.scores": {
+            "type": "object",
+            "additionalProperties": { "type": "number" },
+            "propertyNames": { "enum": ["risk", "impact"], "minLength": 4, "maxLength": 6 }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-property-name-constraint",
+          "path": ["analysis", "scores"],
+          "constraintKind": "enum",
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "removed-property-name-constraint",
+          "path": ["analysis", "scores"],
+          "constraintKind": "maxLength",
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "removed-property-name-constraint",
+          "path": ["analysis", "scores"],
+          "constraintKind": "minLength",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "drop-separate-length-limits",
+      "before": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "object",
+            "additionalProperties": { "type": "integer" },
+            "propertyNames": { "minLength": 2, "maxLength": 12 }
+          },
+          "notes": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "propertyNames": { "minLength": 2, "maxLength": 12 }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "object",
+            "additionalProperties": { "type": "integer" },
+            "propertyNames": { "maxLength": 12 }
+          },
+          "notes": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "propertyNames": { "minLength": 2 }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-property-name-constraint",
+          "path": ["counts"],
+          "constraintKind": "minLength",
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "removed-property-name-constraint",
+          "path": ["notes"],
+          "constraintKind": "maxLength",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "remove-label-enum",
+      "before": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "object",
+            "additionalProperties": { "type": "integer" },
+            "propertyNames": { "enum": ["urgent", "routine"] }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "object",
+            "additionalProperties": { "type": "integer" },
+            "propertyNames": {}
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-property-name-constraint",
+          "path": ["labels"],
+          "constraintKind": "enum",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "widen-key-domain",
+      "before": {
+        "type": "object",
+        "properties": {
+          "flags": {
+            "type": "object",
+            "additionalProperties": { "type": "boolean" },
+            "propertyNames": { "enum": ["edit", "review"], "minLength": 4, "maxLength": 6 }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "flags": {
+            "type": "object",
+            "additionalProperties": { "type": "boolean" },
+            "propertyNames": {
+              "enum": ["review", "edit", "add", "add", "publish"],
+              "minLength": 3,
+              "maxLength": 7
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "added-permitted-property-names",
+          "path": ["flags"],
+          "constraintKind": "enum",
+          "addedCount": 2,
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "widened-key-max-length",
+          "path": ["flags"],
+          "constraintKind": "maxLength",
+          "beforeMaxLength": 6,
+          "afterMaxLength": 7,
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "widened-key-min-length",
+          "path": ["flags"],
+          "constraintKind": "minLength",
+          "beforeMinLength": 4,
+          "afterMinLength": 3,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "value-type-only",
+      "before": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "object",
+            "additionalProperties": { "type": "integer" },
+            "propertyNames": { "enum": ["urgent", "routine"] }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "object",
+            "additionalProperties": { "type": "number" },
+            "propertyNames": { "enum": ["urgent", "routine"] }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "reorder-and-repeat-names",
+      "before": {
+        "type": "object",
+        "additionalProperties": { "type": "string" },
+        "propertyNames": { "enum": ["author", "reviewer"] }
+      },
+      "after": {
+        "type": "object",
+        "additionalProperties": { "type": "string" },
+        "propertyNames": { "enum": ["reviewer", "author", "reviewer"] }
+      },
+      "expected": []
+    },
+    {
+      "id": "narrow-key-limits",
+      "before": {
+        "type": "object",
+        "additionalProperties": { "type": "integer" },
+        "propertyNames": { "minLength": 1, "maxLength": 16 }
+      },
+      "after": {
+        "type": "object",
+        "additionalProperties": { "type": "integer" },
+        "propertyNames": { "minLength": 3, "maxLength": 10 }
+      },
+      "expected": []
+    },
+    {
+      "id": "unrelated-output-edits",
+      "before": {
+        "type": "object",
+        "properties": {
+          "summary": { "type": "string" },
+          "scores": {
+            "type": "object",
+            "additionalProperties": { "type": "number" },
+            "propertyNames": { "minLength": 2 }
+          }
+        },
+        "required": ["summary"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "scores": {
+            "type": "object",
+            "additionalProperties": { "type": "number" },
+            "propertyNames": { "minLength": 2 }
+          }
+        },
+        "required": ["title"]
+      },
+      "expected": []
+    }
+  ]
+}
