@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "reciprocal-and-selection-match",
+      "description": "Both tabs reciprocate their panel labels and the selected tab is first in sequential focus order.",
+      "document": "pair-match",
+      "relationship": "reciprocal",
+      "selection": "match",
+      "activation": "automatic",
+      "settled": true,
+      "expected": {
+        "relationship": ["consistent", "consistent"],
+        "focus": "matching"
+      }
+    },
+    {
+      "id": "broken-reciprocity-and-selection-match",
+      "description": "Both panel labels point to the other tab while selection agrees with focus order.",
+      "document": "pair-broken-match",
+      "relationship": "broken",
+      "selection": "match",
+      "activation": "automatic",
+      "settled": true,
+      "expected": {
+        "relationship": ["inconsistent", "inconsistent"],
+        "focus": "matching"
+      }
+    },
+    {
+      "id": "reciprocal-and-selection-disagrees",
+      "description": "Panel links reciprocate while the selected tab differs from the first sequential focus stop.",
+      "document": "pair-match-disagree",
+      "relationship": "reciprocal",
+      "selection": "disagree",
+      "activation": "automatic",
+      "settled": true,
+      "expected": {
+        "relationship": ["consistent", "consistent"],
+        "focus": "disagreement"
+      }
+    },
+    {
+      "id": "broken-reciprocity-and-selection-disagrees",
+      "description": "Panel links are crossed and the selected tab differs from the first sequential focus stop.",
+      "document": "pair-broken-disagree",
+      "relationship": "broken",
+      "selection": "disagree",
+      "activation": "automatic",
+      "settled": true,
+      "expected": {
+        "relationship": ["inconsistent", "inconsistent"],
+        "focus": "disagreement"
+      }
+    },
+    {
+      "id": "manual-activation-valid-links",
+      "description": "Reciprocal tab and panel links remain determinate while manual activation makes focus fit unknown.",
+      "document": "manual-valid",
+      "relationship": "reciprocal",
+      "selection": "match",
+      "activation": "manual",
+      "settled": true,
+      "expected": {
+        "relationship": ["consistent", "consistent"],
+        "focus": "unknown",
+        "reason": "manual_activation"
+      }
+    },
+    {
+      "id": "nested-lists",
+      "description": "Outer and nested tablists reuse local tab IDs; pairing scopes and tablist focus evaluation stay separate.",
+      "document": "nested",
+      "relationship": "reciprocal",
+      "selection": "match",
+      "activation": "automatic",
+      "settled": true,
+      "nested": true,
+      "expected": {
+        "relationship": ["consistent", "consistent"],
+        "focus": "matching",
+        "focusResults": ["matching", "matching"]
+      }
+    },
+    {
+      "id": "duplicate-local-ids-isolated-documents",
+      "description": "Two complete documents independently reuse the same local tab and panel IDs.",
+      "document": "duplicate-local",
+      "relationship": "reciprocal",
+      "selection": "match",
+      "activation": "automatic",
+      "settled": true,
+      "secondDocument": true,
+      "expected": {
+        "relationship": ["consistent", "consistent"],
+        "focus": "matching",
+        "focusResults": ["matching"]
+      }
+    },
+    {
+      "id": "unsettled-activation-preserves-relationships",
+      "description": "Automatic activation has not settled, so focus evidence is unknown while both reciprocal links remain checkable.",
+      "document": "unsettled",
+      "relationship": "reciprocal",
+      "selection": "disagree",
+      "activation": "automatic",
+      "settled": false,
+      "expected": {
+        "relationship": ["consistent", "consistent"],
+        "focus": "unknown",
+        "reason": "transient_state"
+      }
+    }
+  ]
+}
