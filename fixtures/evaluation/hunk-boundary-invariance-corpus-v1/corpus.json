@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "binding": {
+    "repository": "example/replay",
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "cases": [
+    {
+      "id": "seeded-boundary-handoff",
+      "classification": "seeded",
+      "reports": [
+        {
+          "testId": "test-left",
+          "lcov": "SF:src/alpha.ts\nDA:10,1\nDA:11,1\nDA:12,1\nDA:20,1\nDA:21,1\nDA:22,1\nDA:30,1\nend_of_record\nSF:src/beta.ts\nDA:10,1\nDA:11,1\nDA:12,1\nend_of_record\n"
+        },
+        {
+          "testId": "test-bridge",
+          "lcov": "SF:src/alpha.ts\nDA:11,1\nDA:14,1\nDA:21,1\nDA:24,1\nend_of_record\nSF:src/beta.ts\nDA:11,1\nDA:14,1\nend_of_record\n"
+        },
+        {
+          "testId": "test-right",
+          "lcov": "SF:src/alpha.ts\nDA:14,1\nDA:15,1\nDA:24,1\nDA:25,1\nDA:30,1\nend_of_record\nSF:src/beta.ts\nDA:14,1\nDA:15,1\nend_of_record\n"
+        }
+      ],
+      "edits": [
+        { "path": "src/alpha.ts", "id": "edit", "start": 10, "end": 15 },
+        { "path": "src/beta.ts", "id": "edit", "start": 10, "end": 15 },
+        { "path": "src/alpha.ts", "id": "second-edit", "start": 20, "end": 25 },
+        { "path": "src/beta.ts", "id": "second-edit", "start": 20, "end": 25 }
+      ],
+      "expected": [
+        {
+          "path": "src/alpha.ts",
+          "id": "edit",
+          "tests": ["test-bridge", "test-left", "test-right"],
+          "coveredLines": 5,
+          "changedLines": 6
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "edit",
+          "tests": ["test-bridge", "test-left", "test-right"],
+          "coveredLines": 5,
+          "changedLines": 6
+        },
+        {
+          "path": "src/alpha.ts",
+          "id": "second-edit",
+          "tests": ["test-bridge", "test-left", "test-right"],
+          "coveredLines": 5,
+          "changedLines": 6
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "second-edit",
+          "tests": [],
+          "coveredLines": 0,
+          "changedLines": 6
+        }
+      ],
+      "expectedChildren": [
+        {
+          "path": "src/alpha.ts",
+          "id": "edit:left",
+          "tests": ["test-bridge", "test-left"],
+          "coveredLines": 3,
+          "changedLines": 3
+        },
+        {
+          "path": "src/alpha.ts",
+          "id": "edit:right",
+          "tests": ["test-bridge", "test-right"],
+          "coveredLines": 2,
+          "changedLines": 3
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "edit:left",
+          "tests": ["test-bridge", "test-left"],
+          "coveredLines": 3,
+          "changedLines": 3
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "edit:right",
+          "tests": ["test-bridge", "test-right"],
+          "coveredLines": 2,
+          "changedLines": 3
+        },
+        {
+          "path": "src/alpha.ts",
+          "id": "second-edit:left",
+          "tests": ["test-bridge", "test-left"],
+          "coveredLines": 3,
+          "changedLines": 3
+        },
+        {
+          "path": "src/alpha.ts",
+          "id": "second-edit:right",
+          "tests": ["test-bridge", "test-right"],
+          "coveredLines": 2,
+          "changedLines": 3
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "second-edit:left",
+          "tests": [],
+          "coveredLines": 0,
+          "changedLines": 3
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "second-edit:right",
+          "tests": [],
+          "coveredLines": 0,
+          "changedLines": 3
+        }
+      ]
+    },
+    {
+      "id": "clean-boundary-handoff",
+      "classification": "clean",
+      "reports": [
+        {
+          "testId": "test-left",
+          "lcov": "SF:src/alpha.ts\nDA:10,1\nDA:11,1\nDA:12,1\nDA:13,1\nDA:14,1\nDA:15,1\nDA:20,1\nDA:21,1\nDA:22,1\nDA:23,1\nDA:24,1\nDA:25,1\nDA:30,1\nend_of_record\nSF:src/beta.ts\nDA:10,1\nDA:11,1\nDA:12,1\nDA:13,1\nDA:14,1\nDA:15,1\nDA:20,1\nDA:21,1\nDA:22,1\nDA:23,1\nDA:24,1\nDA:25,1\nend_of_record\n"
+        },
+        {
+          "testId": "test-right",
+          "lcov": "SF:src/alpha.ts\nDA:11,1\nDA:14,1\nDA:21,1\nDA:24,1\nend_of_record\nSF:src/beta.ts\nDA:11,1\nDA:14,1\nDA:21,1\nDA:24,1\nend_of_record\n"
+        }
+      ],
+      "edits": [
+        { "path": "src/alpha.ts", "id": "edit", "start": 10, "end": 15 },
+        { "path": "src/beta.ts", "id": "edit", "start": 10, "end": 15 },
+        { "path": "src/alpha.ts", "id": "second-edit", "start": 20, "end": 25 },
+        { "path": "src/beta.ts", "id": "second-edit", "start": 20, "end": 25 }
+      ],
+      "expected": [
+        {
+          "path": "src/alpha.ts",
+          "id": "edit",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 6,
+          "changedLines": 6
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "edit",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 6,
+          "changedLines": 6
+        },
+        {
+          "path": "src/alpha.ts",
+          "id": "second-edit",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 6,
+          "changedLines": 6
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "second-edit",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 6,
+          "changedLines": 6
+        }
+      ],
+      "expectedChildren": [
+        {
+          "path": "src/alpha.ts",
+          "id": "edit:left",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 3,
+          "changedLines": 3
+        },
+        {
+          "path": "src/alpha.ts",
+          "id": "edit:right",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 3,
+          "changedLines": 3
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "edit:left",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 3,
+          "changedLines": 3
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "edit:right",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 3,
+          "changedLines": 3
+        },
+        {
+          "path": "src/alpha.ts",
+          "id": "second-edit:left",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 3,
+          "changedLines": 3
+        },
+        {
+          "path": "src/alpha.ts",
+          "id": "second-edit:right",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 3,
+          "changedLines": 3
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "second-edit:left",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 3,
+          "changedLines": 3
+        },
+        {
+          "path": "src/beta.ts",
+          "id": "second-edit:right",
+          "tests": ["test-left", "test-right"],
+          "coveredLines": 3,
+          "changedLines": 3
+        }
+      ]
+    }
+  ]
+}
