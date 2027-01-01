@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "redistributed-between-explicit-branches",
+      "description": "The same variable has three occurrences overall, but one moves from plural one to plural other.",
+      "sourceComplete": true,
+      "targetComplete": true,
+      "source": [
+        {
+          "namespace": "cart",
+          "message": "items",
+          "branch": "plural:one",
+          "text": "{{count}} {{count}} item"
+        },
+        {
+          "namespace": "cart",
+          "message": "items",
+          "branch": "plural:other",
+          "text": "{{count}} items"
+        }
+      ],
+      "target": [
+        {
+          "namespace": "cart",
+          "message": "items",
+          "branch": "plural:one",
+          "text": "{{count}} item"
+        },
+        {
+          "namespace": "cart",
+          "message": "items",
+          "branch": "plural:other",
+          "text": "{{count}} {{count}} items"
+        }
+      ],
+      "labels": {
+        "observations": [
+          {
+            "kind": "count-changed",
+            "namespace": "cart",
+            "message": "items",
+            "branch": "plural:one",
+            "variable": "count",
+            "sourceCount": 2,
+            "targetCount": 1
+          },
+          {
+            "kind": "count-changed",
+            "namespace": "cart",
+            "message": "items",
+            "branch": "plural:other",
+            "variable": "count",
+            "sourceCount": 1,
+            "targetCount": 2
+          }
+        ],
+        "indeterminate": false
+      }
+    },
+    {
+      "id": "redistributed-within-one-branch",
+      "description": "The variable set and total occurrence count remain constant while two variables exchange a repetition in one branch.",
+      "sourceComplete": true,
+      "targetComplete": true,
+      "source": [
+        {
+          "namespace": "profile",
+          "message": "summary",
+          "branch": "select:member",
+          "text": "{{name}} {{name}} — {{date}}"
+        }
+      ],
+      "target": [
+        {
+          "namespace": "profile",
+          "message": "summary",
+          "branch": "select:member",
+          "text": "{{date}} {{date}} — {{name}}"
+        }
+      ],
+      "labels": {
+        "observations": [
+          {
+            "kind": "count-changed",
+            "namespace": "profile",
+            "message": "summary",
+            "branch": "select:member",
+            "variable": "date",
+            "sourceCount": 1,
+            "targetCount": 2
+          },
+          {
+            "kind": "count-changed",
+            "namespace": "profile",
+            "message": "summary",
+            "branch": "select:member",
+            "variable": "name",
+            "sourceCount": 2,
+            "targetCount": 1
+          }
+        ],
+        "indeterminate": false
+      }
+    },
+    {
+      "id": "same-message-key-isolated-by-namespace",
+      "description": "The same message and branch names occur in two namespaces; only billing changes.",
+      "sourceComplete": true,
+      "targetComplete": true,
+      "source": [
+        {
+          "namespace": "common",
+          "message": "status",
+          "branch": "root",
+          "text": "{{state}} {{state}}"
+        },
+        {
+          "namespace": "billing",
+          "message": "status",
+          "branch": "root",
+          "text": "{{state}} {{state}}"
+        }
+      ],
+      "target": [
+        {
+          "namespace": "common",
+          "message": "status",
+          "branch": "root",
+          "text": "{{state}} {{state}}"
+        },
+        { "namespace": "billing", "message": "status", "branch": "root", "text": "{{state}}" }
+      ],
+      "labels": {
+        "observations": [
+          {
+            "kind": "count-changed",
+            "namespace": "billing",
+            "message": "status",
+            "branch": "root",
+            "variable": "state",
+            "sourceCount": 2,
+            "targetCount": 1
+          }
+        ],
+        "indeterminate": false
+      }
+    },
+    {
+      "id": "reordered-text-is-clean",
+      "description": "Reordered prose and placeholders preserve per-branch counts.",
+      "sourceComplete": true,
+      "targetComplete": true,
+      "source": [
+        {
+          "namespace": "common",
+          "message": "welcome",
+          "branch": "root",
+          "text": "{{name}}, you have {{count}} messages."
+        }
+      ],
+      "target": [
+        {
+          "namespace": "common",
+          "message": "welcome",
+          "branch": "root",
+          "text": "{{count}} messages: hello {{name}}."
+        }
+      ],
+      "labels": { "observations": [], "indeterminate": false }
+    },
+    {
+      "id": "empty-messages-are-clean",
+      "description": "Paired empty text and literal-only messages have complete empty occurrence lists.",
+      "sourceComplete": true,
+      "targetComplete": true,
+      "source": [
+        { "namespace": "common", "message": "empty", "branch": "root", "text": "" },
+        { "namespace": "common", "message": "literal", "branch": "root", "text": "Hello" }
+      ],
+      "target": [
+        { "namespace": "common", "message": "empty", "branch": "root", "text": "" },
+        { "namespace": "common", "message": "literal", "branch": "root", "text": "Bonjour" }
+      ],
+      "labels": { "observations": [], "indeterminate": false }
+    },
+    {
+      "id": "incomplete-inventory-is-indeterminate",
+      "description": "An unpaired source branch cannot establish absence from an explicitly incomplete target inventory.",
+      "sourceComplete": true,
+      "targetComplete": false,
+      "source": [
+        {
+          "namespace": "checkout",
+          "message": "receipt",
+          "branch": "select:guest",
+          "text": "{{email}}"
+        }
+      ],
+      "target": [],
+      "labels": { "observations": [], "indeterminate": true }
+    },
+    {
+      "id": "unresolved-dynamic-syntax-is-indeterminate",
+      "description": "A supported source placeholder paired with formatter-like target syntax stays unresolved.",
+      "sourceComplete": true,
+      "targetComplete": true,
+      "source": [
+        { "namespace": "common", "message": "greeting", "branch": "root", "text": "Hello {{name}}" }
+      ],
+      "target": [
+        {
+          "namespace": "common",
+          "message": "greeting",
+          "branch": "root",
+          "text": "Salut {{name || fallback}}"
+        }
+      ],
+      "labels": { "observations": [], "indeterminate": true }
+    }
+  ]
+}
