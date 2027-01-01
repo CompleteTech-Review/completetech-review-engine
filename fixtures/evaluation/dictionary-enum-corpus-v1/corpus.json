@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-nested-map-expansions-same-leaf-name",
+      "kind": "complete",
+      "before": {
+        "type": "object",
+        "properties": {
+          "catalog": {
+            "type": "object",
+            "properties": {
+              "labels": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": ["__SENTINEL_CATALOG_OLD__", "legacy"]
+                }
+              }
+            }
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "labels": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": ["__SENTINEL_SETTINGS_OLD__", "enabled"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "catalog": {
+            "type": "object",
+            "properties": {
+              "labels": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": ["legacy", "__SENTINEL_CATALOG_NEW__", "current"]
+                }
+              }
+            }
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "labels": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": ["enabled", "__SENTINEL_SETTINGS_NEW__", "paused"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "map-enum-expanded",
+          "path": ["catalog", "labels"],
+          "addedCount": 2,
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "map-enum-expanded",
+          "path": ["settings", "labels"],
+          "addedCount": 2,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "removed-map-enum-and-reordered-clean-neighbor",
+      "kind": "complete",
+      "before": {
+        "type": "object",
+        "properties": {
+          "preferences": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": ["__SENTINEL_REMOVED__", "compact", "spacious"]
+            }
+          },
+          "stable": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": ["__SENTINEL_REORDER__", "first", "second"]
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "preferences": { "type": "object", "additionalProperties": { "type": "string" } },
+          "stable": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": ["second", "__SENTINEL_REORDER__", "first"]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "map-enum-constraint-removed",
+          "path": ["preferences"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "narrowing-and-unrelated-property-are-clean",
+      "kind": "complete",
+      "before": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": ["__SENTINEL_NARROW__", "queued", "running", "done"]
+            }
+          },
+          "metadata": { "type": "object", "properties": { "label": { "type": "string" } } }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": ["done", "__SENTINEL_NARROW__", "running"]
+            }
+          },
+          "metadata": {
+            "type": "object",
+            "properties": { "label": { "type": "string" }, "note": { "type": "string" } }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-sibling-invalidates-all-findings",
+      "kind": "incomplete",
+      "before": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "object",
+            "additionalProperties": { "type": "string", "enum": ["__SENTINEL_PARTIAL__", "old"] }
+          },
+          "unsupported": { "$ref": "#/$defs/NotResolved" }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": ["__SENTINEL_PARTIAL_NEW__", "old", "new"]
+            }
+          },
+          "unsupported": { "$ref": "#/$defs/NotResolved" }
+        }
+      },
+      "expected": [{ "code": "inconclusive", "evidenceLevel": "model_inferred" }]
+    }
+  ]
+}
