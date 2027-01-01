@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "dependency-change-corpus-v1",
+  "validatorVersion": "1.0.0",
+  "labels": [
+    {
+      "caseId": "upgrade-pair-two-workspaces",
+      "status": "complete",
+      "binding": {
+        "repository": "acme/review-platform",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "2222222222222222222222222222222222222222"
+      },
+      "changes": [
+        {
+          "ecosystem": "npm",
+          "manifest": "packages/core/package-lock.json",
+          "packageName": "@acme/fictional-codec",
+          "action": "added",
+          "version": "1.4.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "npm",
+          "manifest": "apps/web/package-lock.json",
+          "packageName": "fictional-router",
+          "action": "added",
+          "version": "2.2.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "npm",
+          "manifest": "apps/web/package-lock.json",
+          "packageName": "fictional-router",
+          "action": "removed",
+          "version": "2.1.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "pip",
+          "manifest": "services/worker/requirements.lock",
+          "packageName": "fictional-yaml",
+          "action": "removed",
+          "version": "6.0.1",
+          "source": "dependency-review"
+        }
+      ]
+    },
+    {
+      "caseId": "similar-names-separate-manifests",
+      "status": "complete",
+      "binding": {
+        "repository": "acme/review-platform",
+        "baseSha": "2222222222222222222222222222222222222222",
+        "headSha": "3333333333333333333333333333333333333333"
+      },
+      "changes": [
+        {
+          "ecosystem": "npm",
+          "manifest": "apps/web/package-lock.json",
+          "packageName": "fictional-http",
+          "action": "added",
+          "version": "1.0.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "npm",
+          "manifest": "packages/core/package-lock.json",
+          "packageName": "fictional-http",
+          "action": "added",
+          "version": "1.0.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "npm",
+          "manifest": "apps/web/package-lock.json",
+          "packageName": "fictional-http-client",
+          "action": "added",
+          "version": "1.0.0",
+          "source": "dependency-review"
+        }
+      ]
+    },
+    {
+      "caseId": "corrected-revision",
+      "status": "complete",
+      "binding": {
+        "repository": "acme/review-platform",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "4444444444444444444444444444444444444444"
+      },
+      "changes": [
+        {
+          "ecosystem": "npm",
+          "manifest": "apps/web/package-lock.json",
+          "packageName": "fictional-router",
+          "action": "added",
+          "version": "2.2.0",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "npm",
+          "manifest": "apps/web/package-lock.json",
+          "packageName": "fictional-router",
+          "action": "removed",
+          "version": "2.1.0",
+          "source": "dependency-review"
+        }
+      ]
+    },
+    {
+      "caseId": "clean-empty-comparison",
+      "status": "complete",
+      "binding": {
+        "repository": "acme/review-platform",
+        "baseSha": "4444444444444444444444444444444444444444",
+        "headSha": "5555555555555555555555555555555555555555"
+      },
+      "changes": []
+    },
+    {
+      "caseId": "clean-independent-bump",
+      "status": "complete",
+      "binding": {
+        "repository": "acme/review-platform",
+        "baseSha": "5555555555555555555555555555555555555555",
+        "headSha": "6666666666666666666666666666666666666666"
+      },
+      "changes": [
+        {
+          "ecosystem": "npm",
+          "manifest": "packages/core/package-lock.json",
+          "packageName": "fictional-logger",
+          "action": "added",
+          "version": "3.0.1",
+          "source": "dependency-review"
+        },
+        {
+          "ecosystem": "npm",
+          "manifest": "packages/core/package-lock.json",
+          "packageName": "fictional-logger",
+          "action": "removed",
+          "version": "3.0.0",
+          "source": "dependency-review"
+        }
+      ]
+    },
+    {
+      "caseId": "incomplete-response",
+      "status": "incomplete",
+      "reason": "incomplete-response",
+      "binding": {
+        "repository": "acme/review-platform",
+        "baseSha": "6666666666666666666666666666666666666666",
+        "headSha": "7777777777777777777777777777777777777777"
+      },
+      "changes": [
+        {
+          "ecosystem": "npm",
+          "manifest": "apps/web/package-lock.json",
+          "packageName": "fictional-cache",
+          "action": "added",
+          "version": "0.9.0",
+          "source": "dependency-review"
+        }
+      ]
+    },
+    {
+      "caseId": "stale-head-binding",
+      "status": "rejected",
+      "reason": "stale-head-binding",
+      "error": "invalid dependency review input"
+    },
+    {
+      "caseId": "stale-base-on-change",
+      "status": "rejected",
+      "reason": "stale-base-on-change",
+      "error": "invalid dependency review input"
+    }
+  ]
+}
