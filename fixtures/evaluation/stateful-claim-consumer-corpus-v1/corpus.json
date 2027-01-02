@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "scope": "Offline normalized StatefulSet documents and hand-labeled claim relationship findings. No Helm rendering or storage provisioning.",
+  "cases": [
+    {
+      "id": "shared-claim-names-and-consumer-kinds",
+      "templatePath": "templates/stateful.yaml",
+      "inventory": [
+        { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "search", "namespace": "apps" },
+        { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "ledger", "namespace": "apps" },
+        { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "cache", "namespace": "apps" }
+      ],
+      "documents": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "metadata": { "name": "search", "namespace": "apps" },
+          "spec": {
+            "volumeClaimTemplates": [
+              { "metadata": { "name": "shared" } },
+              { "metadata": { "name": "orphan" } }
+            ],
+            "template": {
+              "spec": {
+                "containers": [
+                  { "name": "main", "volumeMounts": [{ "name": "shared", "mountPath": "/data" }] }
+                ],
+                "initContainers": [
+                  {
+                    "name": "prepare",
+                    "volumeDevices": [{ "name": "orphan", "devicePath": "/dev/data" }]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "metadata": { "name": "ledger", "namespace": "apps" },
+          "spec": {
+            "volumeClaimTemplates": [
+              { "metadata": { "name": "shared" } },
+              { "metadata": { "name": "unused-ledger" } }
+            ],
+            "template": {
+              "spec": {
+                "containers": [
+                  {
+                    "name": "main",
+                    "volumeDevices": [{ "name": "shared", "devicePath": "/dev/data" }]
+                  }
+                ],
+                "initContainers": [
+                  {
+                    "name": "prepare",
+                    "volumeMounts": [{ "name": "shared", "mountPath": "/scratch" }]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "metadata": { "name": "cache", "namespace": "apps" },
+          "spec": {
+            "volumeClaimTemplates": [{ "metadata": { "name": "shared" } }],
+            "template": {
+              "spec": {
+                "containers": [
+                  { "name": "main", "volumeMounts": [{ "name": "shared", "mountPath": "/cache" }] }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expectedFindings": [
+        {
+          "code": "unused-claim-template",
+          "documentIndex": 1,
+          "name": "ledger",
+          "namespace": "apps",
+          "claimName": "unused-ledger"
+        }
+      ],
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "duplicate-collision-and-unaffected-workload",
+      "templatePath": "templates/storage.yaml",
+      "inventory": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "name": "ambiguous",
+          "namespace": "apps"
+        },
+        { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "healthy", "namespace": "apps" }
+      ],
+      "documents": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "metadata": { "name": "ambiguous", "namespace": "apps" },
+          "spec": {
+            "volumeClaimTemplates": [
+              { "metadata": { "name": "dup" } },
+              { "metadata": { "name": "dup" } },
+              { "metadata": { "name": "collision" } }
+            ],
+            "template": {
+              "spec": {
+                "containers": [
+                  {
+                    "name": "main",
+                    "volumeMounts": [
+                      { "name": "dup", "mountPath": "/dup" },
+                      { "name": "collision", "mountPath": "/collision" }
+                    ]
+                  }
+                ],
+                "volumes": [{ "name": "collision", "emptyDir": {} }]
+              }
+            }
+          }
+        },
+        {
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "metadata": { "name": "healthy", "namespace": "apps" },
+          "spec": {
+            "volumeClaimTemplates": [{ "metadata": { "name": "safe-unused" } }],
+            "template": { "spec": { "containers": [{ "name": "main", "volumeMounts": [] }] } }
+          }
+        }
+      ],
+      "expectedFindings": [
+        {
+          "code": "ambiguous-claim-template",
+          "documentIndex": 0,
+          "name": "ambiguous",
+          "namespace": "apps",
+          "claimName": "dup"
+        },
+        {
+          "code": "unused-claim-template",
+          "documentIndex": 1,
+          "name": "healthy",
+          "namespace": "apps",
+          "claimName": "safe-unused"
+        }
+      ],
+      "expectedDiagnostics": [
+        {
+          "code": "claim-name-collides-with-volume",
+          "documentIndex": 0,
+          "name": "ambiguous",
+          "namespace": "apps",
+          "claimName": "collision"
+        }
+      ]
+    },
+    {
+      "id": "swapped-inventory-document-identities",
+      "templatePath": "templates/ordered.yaml",
+      "inventory": [
+        { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "first", "namespace": "apps" },
+        { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "second", "namespace": "apps" },
+        { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "third", "namespace": "apps" }
+      ],
+      "documents": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "metadata": { "name": "second", "namespace": "apps" },
+          "spec": {
+            "volumeClaimTemplates": [{ "metadata": { "name": "wrong-slot" } }],
+            "template": { "spec": { "containers": [{ "name": "main", "volumeMounts": [] }] } }
+          }
+        },
+        {
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "metadata": { "name": "first", "namespace": "apps" },
+          "spec": {
+            "volumeClaimTemplates": [{ "metadata": { "name": "wrong-slot" } }],
+            "template": { "spec": { "containers": [{ "name": "main", "volumeMounts": [] }] } }
+          }
+        },
+        {
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "metadata": { "name": "third", "namespace": "apps" },
+          "spec": {
+            "volumeClaimTemplates": [{ "metadata": { "name": "third-unused" } }],
+            "template": { "spec": { "containers": [{ "name": "main", "volumeMounts": [] }] } }
+          }
+        }
+      ],
+      "expectedFindings": [
+        {
+          "code": "unused-claim-template",
+          "documentIndex": 2,
+          "name": "third",
+          "namespace": "apps",
+          "claimName": "third-unused"
+        }
+      ],
+      "expectedDiagnostics": [
+        {
+          "code": "inventory-document-mismatch",
+          "documentIndex": 0,
+          "name": "first",
+          "namespace": "apps"
+        },
+        {
+          "code": "inventory-document-mismatch",
+          "documentIndex": 1,
+          "name": "second",
+          "namespace": "apps"
+        }
+      ]
+    },
+    {
+      "id": "malformed-inventory-keeps-other-workload-provable",
+      "templatePath": "templates/mixed.yaml",
+      "inventory": [
+        { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "partial", "namespace": "apps" },
+        { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "known", "namespace": "apps" }
+      ],
+      "documents": [
+        {
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "metadata": { "name": "partial", "namespace": "apps" },
+          "spec": {
+            "volumeClaimTemplates": [{ "metadata": { "name": "cannot-prove-unused" } }],
+            "template": {
+              "spec": { "containers": [{ "name": "main", "volumeMounts": "unknown" }] }
+            }
+          }
+        },
+        {
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "metadata": { "name": "known", "namespace": "apps" },
+          "spec": {
+            "volumeClaimTemplates": [{ "metadata": { "name": "known-unused" } }],
+            "template": { "spec": { "containers": [{ "name": "main", "volumeMounts": [] }] } }
+          }
+        }
+      ],
+      "expectedFindings": [
+        {
+          "code": "unused-claim-template",
+          "documentIndex": 1,
+          "name": "known",
+          "namespace": "apps",
+          "claimName": "known-unused"
+        }
+      ],
+      "expectedDiagnostics": [
+        {
+          "code": "incomplete-pod-inventory",
+          "documentIndex": 0,
+          "name": "partial",
+          "namespace": "apps"
+        }
+      ]
+    }
+  ]
+}
