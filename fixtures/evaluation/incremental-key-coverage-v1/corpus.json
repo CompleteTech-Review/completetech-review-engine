@@ -1,0 +1,285 @@
+{
+  "version": 1,
+  "validatorVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "retained-test-id-stale-composite-columns",
+      "label": "defect",
+      "base": {
+        "models": [
+          {
+            "unique_id": "model.shop.orders",
+            "materialized": "incremental",
+            "unique_key": ["tenant_id", "order_id"]
+          }
+        ]
+      },
+      "head": {
+        "models": [
+          {
+            "unique_id": "model.shop.orders",
+            "materialized": "incremental",
+            "unique_key": ["tenant_id", "order_id", "line_id"]
+          }
+        ]
+      },
+      "baseTests": {
+        "complete": true,
+        "tests": [
+          {
+            "test_id": "test.shop.orders_key",
+            "model_id": "model.shop.orders",
+            "kind": "unique_combination",
+            "filter": null,
+            "enabled": true,
+            "resolved": true,
+            "columns": ["order_id", "tenant_id"]
+          }
+        ]
+      },
+      "headTests": {
+        "complete": true,
+        "tests": [
+          {
+            "test_id": "test.shop.orders_key",
+            "model_id": "model.shop.orders",
+            "kind": "unique_combination",
+            "filter": null,
+            "enabled": true,
+            "resolved": true,
+            "columns": ["tenant_id", "order_id"]
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceLevel": "model_inferred",
+        "findings": [
+          {
+            "model_id": "model.shop.orders",
+            "base_columns": ["order_id", "tenant_id"],
+            "head_columns": ["line_id", "order_id", "tenant_id"],
+            "base_test_ids": ["test.shop.orders_key"],
+            "head_test_ids": [],
+            "code": "key-test-coverage-lost",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "replacement-test-reordered-columns",
+      "label": "clean",
+      "base": {
+        "models": [
+          {
+            "unique_id": "model.shop.payments",
+            "materialized": "incremental",
+            "unique_key": ["tenant_id", "payment_id"]
+          }
+        ]
+      },
+      "head": {
+        "models": [
+          {
+            "unique_id": "model.shop.payments",
+            "materialized": "incremental",
+            "unique_key": ["payment_id", "tenant_id", "attempt_id"]
+          }
+        ]
+      },
+      "baseTests": {
+        "complete": true,
+        "tests": [
+          {
+            "test_id": "test.shop.payments_key",
+            "model_id": "model.shop.payments",
+            "kind": "unique_combination",
+            "filter": null,
+            "enabled": true,
+            "resolved": true,
+            "columns": ["payment_id", "tenant_id"]
+          }
+        ]
+      },
+      "headTests": {
+        "complete": true,
+        "tests": [
+          {
+            "test_id": "test.shop.payments_key_replacement",
+            "model_id": "model.shop.payments",
+            "kind": "unique_combination",
+            "filter": null,
+            "enabled": true,
+            "resolved": true,
+            "columns": ["attempt_id", "tenant_id", "payment_id"]
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceLevel": "model_inferred",
+        "findings": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "single-column-filtered-and-sibling-tests-do-not-cover-key",
+      "label": "defect",
+      "base": {
+        "models": [
+          {
+            "unique_id": "model.shop.sessions",
+            "materialized": "incremental",
+            "unique_key": ["tenant_id", "session_id"]
+          },
+          {
+            "unique_id": "model.shop.session_archive",
+            "materialized": "incremental",
+            "unique_key": ["tenant_id", "session_id"]
+          }
+        ]
+      },
+      "head": {
+        "models": [
+          {
+            "unique_id": "model.shop.sessions",
+            "materialized": "incremental",
+            "unique_key": ["tenant_id", "session_id", "region_id"]
+          },
+          {
+            "unique_id": "model.shop.session_archive",
+            "materialized": "incremental",
+            "unique_key": ["tenant_id", "session_id"]
+          }
+        ]
+      },
+      "baseTests": {
+        "complete": true,
+        "tests": [
+          {
+            "test_id": "test.shop.sessions_key",
+            "model_id": "model.shop.sessions",
+            "kind": "unique_combination",
+            "filter": null,
+            "enabled": true,
+            "resolved": true,
+            "columns": ["tenant_id", "session_id"]
+          }
+        ]
+      },
+      "headTests": {
+        "complete": true,
+        "tests": [
+          {
+            "test_id": "test.shop.sessions_tenant",
+            "model_id": "model.shop.sessions",
+            "kind": "unique",
+            "filter": null,
+            "enabled": true,
+            "resolved": true,
+            "columns": ["tenant_id"]
+          },
+          {
+            "test_id": "test.shop.sessions_id",
+            "model_id": "model.shop.sessions",
+            "kind": "unique",
+            "filter": null,
+            "enabled": true,
+            "resolved": true,
+            "columns": ["session_id"]
+          },
+          {
+            "test_id": "test.shop.sessions_region",
+            "model_id": "model.shop.sessions",
+            "kind": "unique",
+            "filter": null,
+            "enabled": true,
+            "resolved": true,
+            "columns": ["region_id"]
+          },
+          {
+            "test_id": "test.shop.sessions_filtered",
+            "model_id": "model.shop.sessions",
+            "kind": "unique_combination",
+            "filter": "filtered",
+            "enabled": true,
+            "resolved": true,
+            "columns": ["tenant_id", "session_id", "region_id"]
+          },
+          {
+            "test_id": "test.shop.archive_key",
+            "model_id": "model.shop.session_archive",
+            "kind": "unique_combination",
+            "filter": null,
+            "enabled": true,
+            "resolved": true,
+            "columns": ["tenant_id", "session_id", "region_id"]
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceLevel": "model_inferred",
+        "findings": [
+          {
+            "model_id": "model.shop.sessions",
+            "base_columns": ["session_id", "tenant_id"],
+            "head_columns": ["region_id", "session_id", "tenant_id"],
+            "base_test_ids": ["test.shop.sessions_key"],
+            "head_test_ids": [],
+            "code": "key-test-coverage-lost",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unresolved-key-expression-kept-as-diagnostic",
+      "label": "inconclusive",
+      "base": {
+        "models": [
+          {
+            "unique_id": "model.shop.events",
+            "materialized": "incremental",
+            "unique_key": ["tenant_id", "event_id"]
+          }
+        ]
+      },
+      "head": {
+        "models": [
+          {
+            "unique_id": "model.shop.events",
+            "materialized": "incremental",
+            "unique_key": ["tenant_id", "coalesce(event_id, 0)"]
+          }
+        ]
+      },
+      "baseTests": {
+        "complete": true,
+        "tests": [
+          {
+            "test_id": "test.shop.events_key",
+            "model_id": "model.shop.events",
+            "kind": "unique_combination",
+            "filter": null,
+            "enabled": true,
+            "resolved": true,
+            "columns": ["event_id", "tenant_id"]
+          }
+        ]
+      },
+      "headTests": { "complete": true, "tests": [] },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceLevel": "model_inferred",
+        "findings": [],
+        "diagnostics": [
+          { "code": "unsupported-key-expression", "model_id": "model.shop.events", "side": "head" }
+        ]
+      }
+    }
+  ]
+}
