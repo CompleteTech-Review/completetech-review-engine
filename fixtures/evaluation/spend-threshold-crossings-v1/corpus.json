@@ -1,0 +1,278 @@
+{
+  "version": 1,
+  "description": "Synthetic versioned PR projections for exact token spend ceiling threshold crossings. Labels are literal per-PR currency results.",
+  "cases": [
+    {
+      "id": "pr-equality-stays-within-v1",
+      "provenance": { "repository": "fixture-costwise", "revision": "pr-equality-v1" },
+      "rates": [
+        {
+          "model": "model-a",
+          "revision": "rate-1",
+          "currency": "USD",
+          "tokensPerRate": "1000",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        }
+      ],
+      "projections": [
+        {
+          "model": "model-a",
+          "revision": "rate-1",
+          "before": { "input": "999", "output": "0" },
+          "after": { "input": "1000", "output": "0" }
+        }
+      ],
+      "ceilings": [{ "currency": "USD", "denominator": "1", "maxMinorNumerator": "1" }],
+      "expected": [
+        {
+          "currency": "USD",
+          "estimateCount": 1,
+          "coverage": "complete",
+          "before": { "numerator": "999", "denominator": "1000" },
+          "after": { "numerator": "1", "denominator": "1" },
+          "ceiling": { "numerator": "1", "denominator": "1" },
+          "beforeExceeded": false,
+          "afterExceeded": false,
+          "beforeOverage": { "numerator": "0", "denominator": "1" },
+          "afterOverage": { "numerator": "0", "denominator": "1" },
+          "changed": "increased",
+          "status": "within-ceiling"
+        }
+      ],
+      "expectedReport": {
+        "coverage": "complete",
+        "estimateCount": 1,
+        "missingPriceCount": 0,
+        "newOverageCount": 0,
+        "existingOverageCount": 0,
+        "uncertainCount": 0
+      }
+    },
+    {
+      "id": "pr-fractional-crossing-v1",
+      "provenance": { "repository": "fixture-costwise", "revision": "pr-fractional-v1" },
+      "rates": [
+        {
+          "model": "model-b",
+          "revision": "rate-1",
+          "currency": "USD",
+          "tokensPerRate": "1000",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        }
+      ],
+      "projections": [
+        {
+          "model": "model-b",
+          "revision": "rate-1",
+          "before": { "input": "1000", "output": "0" },
+          "after": { "input": "1001", "output": "0" }
+        }
+      ],
+      "ceilings": [{ "currency": "USD", "denominator": "1", "maxMinorNumerator": "1" }],
+      "expected": [
+        {
+          "currency": "USD",
+          "estimateCount": 1,
+          "coverage": "complete",
+          "before": { "numerator": "1", "denominator": "1" },
+          "after": { "numerator": "1001", "denominator": "1000" },
+          "ceiling": { "numerator": "1", "denominator": "1" },
+          "beforeExceeded": false,
+          "afterExceeded": true,
+          "beforeOverage": { "numerator": "0", "denominator": "1" },
+          "afterOverage": { "numerator": "1", "denominator": "1000" },
+          "changed": "increased",
+          "status": "new-overage"
+        }
+      ],
+      "expectedReport": {
+        "coverage": "complete",
+        "estimateCount": 1,
+        "missingPriceCount": 0,
+        "newOverageCount": 1,
+        "existingOverageCount": 0,
+        "uncertainCount": 0
+      }
+    },
+    {
+      "id": "pr-reduction-still-over-v1",
+      "provenance": { "repository": "fixture-costwise", "revision": "pr-reduction-v1" },
+      "rates": [
+        {
+          "model": "model-c",
+          "revision": "rate-1",
+          "currency": "EUR",
+          "tokensPerRate": "2",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        }
+      ],
+      "projections": [
+        {
+          "model": "model-c",
+          "revision": "rate-1",
+          "before": { "input": "6", "output": "0" },
+          "after": { "input": "5", "output": "0" }
+        }
+      ],
+      "ceilings": [{ "currency": "EUR", "denominator": "1", "maxMinorNumerator": "2" }],
+      "expected": [
+        {
+          "currency": "EUR",
+          "estimateCount": 1,
+          "coverage": "complete",
+          "before": { "numerator": "3", "denominator": "1" },
+          "after": { "numerator": "5", "denominator": "2" },
+          "ceiling": { "numerator": "2", "denominator": "1" },
+          "beforeExceeded": true,
+          "afterExceeded": true,
+          "beforeOverage": { "numerator": "1", "denominator": "1" },
+          "afterOverage": { "numerator": "1", "denominator": "2" },
+          "changed": "decreased",
+          "status": "existing-overage"
+        }
+      ],
+      "expectedReport": {
+        "coverage": "complete",
+        "estimateCount": 1,
+        "missingPriceCount": 0,
+        "newOverageCount": 0,
+        "existingOverageCount": 1,
+        "uncertainCount": 0
+      }
+    },
+    {
+      "id": "pr-mixed-currency-distinct-limits-v1",
+      "provenance": { "repository": "fixture-costwise", "revision": "pr-mixed-v1" },
+      "rates": [
+        {
+          "model": "model-usd",
+          "revision": "rate-1",
+          "currency": "USD",
+          "tokensPerRate": "2",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        },
+        {
+          "model": "model-eur",
+          "revision": "rate-1",
+          "currency": "EUR",
+          "tokensPerRate": "1",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        }
+      ],
+      "projections": [
+        {
+          "model": "model-usd",
+          "revision": "rate-1",
+          "before": { "input": "2", "output": "0" },
+          "after": { "input": "3", "output": "0" }
+        },
+        {
+          "model": "model-eur",
+          "revision": "rate-1",
+          "before": { "input": "3", "output": "0" },
+          "after": { "input": "4", "output": "0" }
+        }
+      ],
+      "ceilings": [
+        { "currency": "USD", "denominator": "1", "maxMinorNumerator": "1" },
+        { "currency": "EUR", "denominator": "1", "maxMinorNumerator": "5" }
+      ],
+      "expected": [
+        {
+          "currency": "EUR",
+          "estimateCount": 1,
+          "coverage": "complete",
+          "before": { "numerator": "3", "denominator": "1" },
+          "after": { "numerator": "4", "denominator": "1" },
+          "ceiling": { "numerator": "5", "denominator": "1" },
+          "beforeExceeded": false,
+          "afterExceeded": false,
+          "beforeOverage": { "numerator": "0", "denominator": "1" },
+          "afterOverage": { "numerator": "0", "denominator": "1" },
+          "changed": "increased",
+          "status": "within-ceiling"
+        },
+        {
+          "currency": "USD",
+          "estimateCount": 1,
+          "coverage": "complete",
+          "before": { "numerator": "1", "denominator": "1" },
+          "after": { "numerator": "3", "denominator": "2" },
+          "ceiling": { "numerator": "1", "denominator": "1" },
+          "beforeExceeded": false,
+          "afterExceeded": true,
+          "beforeOverage": { "numerator": "0", "denominator": "1" },
+          "afterOverage": { "numerator": "1", "denominator": "2" },
+          "changed": "increased",
+          "status": "new-overage"
+        }
+      ],
+      "expectedReport": {
+        "coverage": "complete",
+        "estimateCount": 2,
+        "missingPriceCount": 0,
+        "newOverageCount": 1,
+        "existingOverageCount": 0,
+        "uncertainCount": 0
+      }
+    },
+    {
+      "id": "pr-missing-rate-known-overage-v1",
+      "provenance": { "repository": "fixture-costwise", "revision": "pr-partial-v1" },
+      "rates": [
+        {
+          "model": "model-priced",
+          "revision": "rate-1",
+          "currency": "USD",
+          "tokensPerRate": "1",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        }
+      ],
+      "projections": [
+        {
+          "model": "model-priced",
+          "revision": "rate-1",
+          "before": { "input": "25", "output": "0" },
+          "after": { "input": "30", "output": "0" }
+        },
+        {
+          "model": "model-unpriced",
+          "revision": "rate-missing",
+          "before": { "input": "1", "output": "0" },
+          "after": { "input": "2", "output": "0" }
+        }
+      ],
+      "ceilings": [{ "currency": "USD", "denominator": "1", "maxMinorNumerator": "20" }],
+      "expected": [
+        {
+          "currency": "USD",
+          "estimateCount": 1,
+          "coverage": "partial",
+          "before": { "numerator": "25", "denominator": "1" },
+          "after": { "numerator": "30", "denominator": "1" },
+          "ceiling": { "numerator": "20", "denominator": "1" },
+          "beforeExceeded": true,
+          "afterExceeded": true,
+          "beforeOverage": { "numerator": "5", "denominator": "1" },
+          "afterOverage": { "numerator": "10", "denominator": "1" },
+          "changed": "increased",
+          "status": "existing-overage"
+        }
+      ],
+      "expectedReport": {
+        "coverage": "partial",
+        "estimateCount": 1,
+        "missingPriceCount": 1,
+        "newOverageCount": 0,
+        "existingOverageCount": 1,
+        "uncertainCount": 0
+      }
+    }
+  ]
+}
