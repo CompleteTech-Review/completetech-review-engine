@@ -101,9 +101,10 @@ class PagedRepairTests(unittest.TestCase):
         self.assertEqual(result['status'], 'denied')
         self.assertEqual(self.writes, [])
         result = self.run_repair(post_at=self.NOW + 1)
-        self.assertEqual(result['status'], 'failed_confirmation')
+        self.assertEqual(result['status'], 'denied')
+        self.assertEqual(result['reason'], 'readback_stale')
         self.assertIsNone(result['receipt'])
-        self.assertEqual(len(self.writes), 1)
+        self.assertEqual(self.writes, [])
 
     def test_ambiguous_name_is_unresolved_without_write(self):
         self.mode = 'ambiguous'
